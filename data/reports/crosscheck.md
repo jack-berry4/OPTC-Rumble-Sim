@@ -1,8 +1,8 @@
 # Cross-check: OPTC-DB (2Shankz) vs the game's master data
 
-OPTC-DB: 2Shankz/optc-db.github.io@a5689c133722e8ab7f80e02cb4be306e47824fc7 (2026-11-23T23:46:57Z, "Nov EoM Batch PVP Filters")
+OPTC-DB: 2Shankz/optc-db.github.io@1f28d9828c6355a2215fae69972e9a1d23f78e2c (2026-11-29T02:24:39Z, "Nov Rumble Batch PVP Filters")
 Game: sakura.db sha256 aa8c0dfb917618c3..., 6803 characters, newest row 2026-11-19T05:03:34.000Z
-Built: 2026-11-25T19:05:20.357Z
+Built: 2026-11-30T19:10:55.781Z
 
 Units compared: **4653** (joined to a game row).
 

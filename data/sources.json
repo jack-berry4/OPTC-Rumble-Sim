@@ -1,18 +1,18 @@
 {
-  "builtAt": "2026-11-25T19:05:20.357Z",
+  "builtAt": "2026-11-30T19:10:55.781Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
-    "sha": "a5689c133722e8ab7f80e02cb4be306e47824fc7",
-    "date": "2026-11-23T23:46:57Z",
-    "message": "Nov EoM Batch PVP Filters",
+    "sha": "1f28d9828c6355a2215fae69972e9a1d23f78e2c",
+    "date": "2026-11-29T02:24:39Z",
+    "message": "Nov Rumble Batch PVP Filters",
     "files": {
-      "rumble.json": "53d9b75f84cc37ae78098a8448d242aa44e716610fbb550e5181c5628f3263ca",
-      "units.js": "911fcd5cd798f934c10c454971ac09abc109915346bcd2c26ad1778b7b932b38",
-      "families.js": "51a671dffa710aab815a70f8f1b1378006dc42de1601d7d95a9abfd3253855ab",
-      "tags.js": "5244fc412c6de11525814b1d3948b4c106b80579104446bf5931d1d732b0de26",
-      "details.js": "a847ef0f2d6eafcdd7babdc1f812ff5c94e9d8e82d1af8be1205559ee6978dad",
-      "flags.js": "cf05159b77c818266704a44379c496b5d1a003e9a2eb0f9b6ab7d90b17ec04ec",
-      "cooldowns.js": "4d6bfcf4714d82194e5ebc9825f2fd0b906634100964c7d3766096e74dc062a1",
+      "rumble.json": "562e6a60cbaeb24ae8756c7fef743b6cfad669d64e47c94038516ff6421ceb84",
+      "units.js": "490e635c8870b4ddef246d4cbe85757ace3229665d329eb113573b36e1cccbe0",
+      "families.js": "b215841b932eabd3652a9614002c58761f4d659de4fc35f253992a19b26b576b",
+      "tags.js": "729a859ba7b9af26ad976230bc2e48ca05df9a58b6129e81aad0457b3cd9457b",
+      "details.js": "bcc9ca144ef200b3f66ee6d6a8f97e56636321736be23a0ff54d23e3a1eb772f",
+      "flags.js": "0d79793e3c8d6a9148e0fa6a1d6a51e3e06b2a20ec10a7a9b6d6f79ad1b4a111",
+      "cooldowns.js": "365f904aa0481a35a4834952f58cfaf793b02eecc9054d75dd10edfdbfa8d356",
       "aliases.js": "e387f052964747f1c4ba2bcd1535be9b6aa3aa505f5519b2ea95d48056371b87",
       "evolutions.js": "1c297a18ce7c802670794992506f4ebd3a65b072ab34d6869a0a064390dd3759"
     }
@@ -43,7 +43,7 @@
     "capture-2026-11-14": "battle capture rumble.json (user_pirates_arena_battle_id 385318673, started 2026-11-14T02:16:12.000Z)"
   },
   "counts": {
-    "units": 4678,
+    "units": 4679,
     "withGame": 4653,
     "withKnown": 16,
     "withAttack": 4168
