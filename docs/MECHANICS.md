@@ -132,13 +132,16 @@ halves with the same build (src/data/vs.ts).
 
 **The whole loop in one place (as of 2026-11-09, test runs 1-7; details and evidence below):**
 1. **Turn progress.** Every unit has a gauge that starts at 0. It grows by **100 + 0.86 × (SPD − 100)** per second
-   [MEASURED]. SPD = base SPD + 5 per net buff level [MEASURED, in-game help]; **any SPD over 250 counts as 250**
-   [LIKELY, Kizaru 247 + 30 → 250; adopted by the user, base included: keys reach 280]; a net debuff level stops at −1 [user]. Examples: SPD 100 → 100/s, 120 → 117,
-   150 → 143, 196 → 183, 221 → 204, 250 (the cap) → 229.
+   [MEASURED]. SPD = base SPD + 5 per net buff level [MEASURED, in-game help]; no floor on the level, the stat stops at 0.
+   **The gauge has no SPD cap** (since 2026-11-11: run 9 only fits with SPD above 250 still counting; keys reach 280).
+   The *shown* SPD likely stops at 250 [LIKELY, Kizaru 247 + 30 → 250], and the simulator uses that capped value for
+   "highest / lowest SPD" targeting; ties at the queue are broken by the full SPD. Examples: SPD 100 → 100/s,
+   120 → 117, 150 → 143, 196 → 183, 221 → 204, 250 → 229, 280 → 255.
 2. **When it grows.** Only while the unit is free: not acting (from being picked until 0.2 s after it is back on its
    tile) and not being attacked (from the moment an enemy picks it as a target until that enemy heads back)
-   [MEASURED]. A knocked-back unit can't act for a while [in-game help; engine 2 s, ASSUMED] and loses turn
-   progress [ASSUMED 2 s of growth].
+   [MEASURED]. A knocked-back unit stops for **0.5 s** while it flies back (can't act, gauge doesn't fill)
+   [LIKELY, user 2026-11-11; `knockStun`], keeps its gauge, and is **no longer under attack**: it can be picked again
+   right after, even while its attacker is still standing there.
 3. **The beat.** Every **1.526 s** the free unit with the highest gauge that has a reachable target is picked; ties
    go to your team, then formation slot [MEASURED]. Its gauge drops to 0, it picks its target (closest free enemy,
    or the one that last hit it / it last hit when free and reachable) and starts moving at once [MEASURED]. Pauses
@@ -192,15 +195,17 @@ halves with the same build (src/data/vs.ts).
   - *Superseded:* "gauge always grows" can't produce those lists.
 - **The NEXT list** shows units that aren't acting, in queue order, **including units being attacked** (they can't be
   picked until they're free). **[MEASURED]** It is redrawn only at beats, and it shows a **forecast: each unit's gauge
-  plus 1 s of growth at its own rate** (`TUNING.nextForecast`, `nextHorizon` 1.0). **[MEASURED, videos 21-44]** That's
-  why Luffy (143/s) is drawn above the Blue crew at 9.2 s while the Black crew, not Luffy, is picked: picks use the
-  current gauges. The look-ahead is 0.95-1.05 s (videos 21 / 23 / 25 at 9.2 s need >= 0.95, video 43 at 12.2 s needs
+  plus 1 s of growth at its own rate** (`TUNING.nextForecast`, `nextHorizon` 1.0). **[MEASURED, videos 21-44]** **Since 2026-11-11 the picks follow that
+  forecast too** (`QUEUE.pick = "projList"`, LIKELY, user; runs 1 and 9): the order is locked right after each beat,
+  and at the next beat its top unit goes, or the next one down if that unit can't (under attack, knocked back, no
+  target); free units not on the list come after it. Only gauges that are filling get the 1 s added (one stopped by an
+  attack doesn't). (An earlier reading had picks use the current gauges: superseded.) The look-ahead is 0.95-1.05 s (videos 21 / 23 / 25 at 9.2 s need >= 0.95, video 43 at 12.2 s needs
   <= 1.05), not one 1.526 s beat as first thought (round 11). With equal rates the forecast is the current order.
 - *Resolved:* the Black crew's 9.2 s target in run 2 (it shoots Luffy). With Luffy's real 2.33 s attack he's back on
   his tile in time and is simply the closest free unit; no special rule.
 - **Ties:** left team (yours) first, then formation slot. **[MEASURED]**
 - **Pick priority:** units making an **On Death** last stand first, then **hasted** units, then most progress. **[CONFIRMED]**
-- **Knock-back (Blow Away)** pushes a unit back in the queue (ASSUMED amount) and one tile back on the field; 5% base chance (see Regular actions).
+- **Knock-back (Blow Away)** stops a unit 0.5 s and moves it back on the field; it keeps its gauge (see Regular actions).
 - **Open edge case — 2 units per movement window (user):** something in the game involves 2 units in one window, maybe
   special charges or other edge cases. The recordings only show single picks on the beat, so the engine treats it as
   one; watch for behaviour that two-per-window would explain.
@@ -256,9 +261,11 @@ halves with the same build (src/data/vs.ts).
   it's a dice roll. **Where it lands (MEASURED, 13 knock-backs, the old `analysis/knockback.py`):** either one tile straight back along its row
   (+88 / +36 px on screen; 5 cases, even onto a teammate's tile) or a tile picked like a return tile after an attack,
   two rows back (8 cases, e.g. Buggy (3,−1) → (1,1)); who stands where doesn't decide which, so the engine picks at
-  random among them. It slides there ~0.4-0.6 s after the hit pop-up. Usually that tile is its new home, but in videos 4 and 23 Buggy walked back to his own tile ~5 s later (OPEN; the engine keeps the new tile). The target also can't act
-  for a while and loses queue progress (`BLOW_AWAY_STUN` / `TUNING.blowAwayQueue`, ASSUMED amounts; video 2's two knock-backs on Buggy fit a loss of 2-3 s
-  of growth, the old FINDINGS round 10, docs/HISTORY.md).
+  random among them. It slides there ~0.4-0.6 s after the hit pop-up. Usually that tile is its new home, but in videos 4 and 23 Buggy walked back to his own tile ~5 s later (OPEN; the engine keeps the new tile). The target stops
+  for **0.5 s** while it flies back (no action, no gauge growth; `TUNE.knockStun`, LIKELY, user 2026-11-11) and keeps
+  its gauge. The knock-back **releases it from the attack**, so it counts as free again at once (run 3: Buggy goes while
+  the Pacifista that blew him away is still in its stay). An earlier model (2 s stun plus 2-3 s of lost gauge, the old
+  FINDINGS round 10) was dropped on 2026-11-11.
 - Buff levels are **not capped** (CONFIRMED), so ability stacks of +15-21 levels are real.
 - **Self heal:** the unit doesn't move. **[WIKI]**
 - **Self-heal at full HP is a Normal attack instead** (LIKELY, test run 5: undamaged, Usohachi's self-heal step comes out
@@ -416,11 +423,12 @@ misread), knock-back 3-6% (detection misses some) and 0 on guarded hits. Special
 | Critical Hit | +5% crit chance (base 5%, WIKI) | Crit = ×1.5 damage. Regular attacks only. **[CONFIRMED]** |
 | Guard | +5% guard chance (base 5%, WIKI) | A guarded hit does **×0.875** damage (MEASURED: 573 → 501, 571 → 500). Not vs specials. **[CONFIRMED]** |
 | Accuracy down (Miss) | +2.5% miss chance per level (in-game help; base ~9%: MEASURED 50 misses in 481 attacks, engine 9%) | A miss does 0 damage; specials are unaffected. **[CONFIRMED]** |
-| Blow Away | +5% chance per level (base **5%**, user; MEASURED 5.6% of unguarded hits; **lv 5 → ~30%**, test run 5: 6-7 of 22 hits, by eye) | Blown-away units can't act for a while (in-game help; engine 2 s, ASSUMED) and drop back in the queue (ASSUMED). A guarded hit can't knock back (ASSUMED, user: Guard up resists it; 0 in 24 guarded hits). **[CONFIRMED]** |
+| Blow Away | +5% chance per level (base **5%**, user; MEASURED 5.6% of unguarded hits; **lv 5 → ~30%**, test run 5: 6-7 of 22 hits, by eye) | Blown-away units stop 0.5 s while flying back, keep their gauge and are released from the attack (LIKELY, user 2026-11-11). A guarded hit can't knock back (ASSUMED, user: Guard up resists it; 0 in 24 guarded hits). **[CONFIRMED]** |
 - Some team buffs apply only to certain colors/classes, so each unit has its own total buff levels. **[WIKI]**
 - **No cap on buff levels**: levels from all sources add up, and buffs and debuffs on the same stat net out. **[CONFIRMED]**
-- **The net level can't go below −1** (user, 2026-11-07): however many debuffs stack, a stat counts as at most −1 level
-  (`TUNING.minBuffLevel`). Not applied to Accuracy, whose down levels are the miss chance (+2.5% each). **[CONFIRMED]**
+- **No floor (or cap) on the net level** (docs/SIMULATOR_HANDOFF.md section 8, [C], 2026-11-11): levels from every
+  source add up and buffs and debuffs net out, so −8 DEF down is −200 DEF; only the stat itself stops at 0. This
+  replaced the old engine's floor of −1 (`TUNING.minBuffLevel`, user 2026-11-07).
 - **Ability (passive) effects last as long as the unit is on the field and not Ability-Bound.** Special effects
   last for their duration. **[CONFIRMED]**
 
