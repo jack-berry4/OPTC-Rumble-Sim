@@ -1,0 +1,37 @@
+# Changelog
+<!-- Newest first. Version 1.0.0 is the first public version (history before it was reset 2026-12-01). Player-facing
+     changes go under an "## Unreleased" heading in plain words while they build up on the private version; code
+     reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
+     Data-only updates need no entry. -->
+
+## Version 1.0.0 (2026-12-01): first release
+
+- **Team builder** with every unit in the game and its real Rumble kit: level and Level Limit Break, Limit Break,
+  cotton candy, potentials, sockets, Rumble keys and LLB upgrades, with Min and Max buttons. Cost and
+  one-per-character checks.
+- **Battle replay** on the game's own map and HUD: movement, attacks, specials and super specials, buffs and debuffs,
+  statuses, the NEXT queue, damage numbers and a buff breakdown for every unit.
+- **Win rates** over thousands of battles, with the margin of error, spread over your device's cores. A win rate keeps
+  running when you switch tabs.
+- **Rules editor** for the season's battle rules, including the game's last-30-seconds rule.
+- **Assault Rumble:** the season's boss teams from the game's data, a boss editor, and the score as the game counts it,
+  with an end screen that shows how it was worked out.
+- **Grand Party:** one match or the full 3-match GP. Pick a GP leader for each side, set each team's GP special plan
+  (as soon as it's full, from a time, or saved for the next match), and run the GP to see your chance to win it, each
+  match's win rate and the charge carried over. Find the best time to launch your GP special. Season rules and boosted
+  leaders come from the game; make your own rule sets, and save and share GP parties. A note at the top of the site
+  reminds you to change your GP leader during a season.
+- **Team generator:** the best team from your units against a chosen enemy team, ranked by win rate, Assault score or
+  the chance to win the whole GP. It can generate all 3 Grand Party teams, try support recruits and bench fillers,
+  stop at a target, and pause and resume later.
+- **Import from the game:** Confirm Opponent, team and Grand Party screenshots, unit pages, and a screen recording of
+  your box. Everything is read on your own device.
+- **My Boxes:** keep your owned units and their builds; filter, sort and change many at once, with undo.
+- **Saved teams** with titles, authors and share codes; the current meta teams and Nydato's sheet teams ready to load.
+- **How it works:** an in-app wiki that explains every rule of Pirate Rumble the simulator follows, with the numbers
+  that come straight from the game marked.
+- **Phones and tablets:** tap to move units, the side panel as a drawer, a replay that fits the screen. The site can
+  be added to the home screen.
+- **Night mode.**
+- **Mechanics measured from the game:** turn order and timing, damage and dice, knock-backs, death specials and
+  more, checked against recorded battles.

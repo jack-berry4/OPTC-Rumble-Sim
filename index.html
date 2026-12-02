@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OPTC Rumble Sim</title>
+    <meta name="description" content="Pirate Rumble simulator for One Piece Treasure Cruise: build teams, watch a battle play out, run win rates over thousands of battles, import your box from a screen recording and generate teams from it." />
+    <meta name="theme-color" content="#1d1d1f" />
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <!-- installs to the home screen (no service worker: the site needs the network for its data anyway) -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Rumble Sim" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="OPTC Rumble Sim" />
+    <meta property="og:description" content="Pirate Rumble simulator for One Piece Treasure Cruise: battles, win rates, box import and a team generator." />
+    <meta property="og:url" content="https://optc-rumble-sim.pages.dev/" />
+    <meta property="og:image" content="https://optc-rumble-sim.pages.dev/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OPTC Rumble Sim: Pirate Rumble and Assault battle simulator" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Night mode set in Settings, before the first paint (no flash of the other theme)
+      try { var t = localStorage.getItem("rumble-sim-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

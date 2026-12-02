@@ -1,0 +1,294 @@
+/*
+ * Page layout on every screen (2026-12-01, docs/DESIGN.md "Layout"): the run panels (Battle | Win rate | Generator),
+ * tap to move, the side panel as a drawer on phones, touch sizes and the small-screen fixes. Loaded after styles.css.
+ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* long unit names, codes and links break instead of pushing the page wider */
+body { overflow-wrap: break-word; }
+
+/* Shown only on touch screens (no mouse to hover or drag), or only with a mouse */
+.touch-only { display: none !important; }
+@media (hover: none) and (pointer: coarse) {
+  .touch-only { display: revert !important; }
+  .no-touch { display: none !important; }
+}
+
+/* the game mode buttons wrap when the page column is narrow (the side panel open on a tablet) */
+.mode-bar { flex-wrap: wrap; max-width: 100%; }
+
+/* ---------- run panels ---------- */
+.run-tabs { display: flex; width: 100%; margin-top: 14px; box-shadow: inset 0 -2px 0 var(--border); }
+.run-tabs button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 8px 16px; font-size: 14px; }
+.run-tabs .tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tab-badge { flex: none; padding: 1px 6px; font-size: 11px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; background: var(--surface-3); color: var(--muted); }
+.tab-badge.running { background: var(--accent); color: #fff; animation: tab-pulse 1.6s ease-in-out infinite; }
+@keyframes tab-pulse { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .tab-badge.running { animation: none; } }
+.run-panel { margin-top: 10px; min-width: 0; }
+.run-panel > .controls.run-bar { margin-top: 0; }
+.run-empty { margin: 12px 2px; }
+
+/* ---------- team rows ---------- */
+/* Settings open (the unit cards): the cards wrap in rows, each at least about 250px wide, instead of eight squeezed side
+   by side: 5 a row on a wide screen, 3 (then 2, the bench a full row of 3) on a desktop, 2 on a tablet, one under the
+   other on a phone. The bench starts its own row. The column count follows the team's own width (container query). */
+.team-scroll { container-type: inline-size; }
+.team-row.expanded { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@container (min-width: 510px) { .team-row.expanded { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 770px) { .team-row.expanded { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 1300px) { .team-row.expanded { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.team-row.expanded > .slot { grid-column: auto; }
+.team-row.expanded > .slot:nth-child(6) { grid-column-start: 1; }
+.team-row.expanded .bench-label {
+  left: auto; right: -1px; top: -1px; bottom: auto; width: auto; height: auto; padding: 1px 7px; z-index: 1;
+  writing-mode: horizontal-tb; transform: none; border: 1px solid var(--border); background: var(--surface-3); font-weight: 600;
+}
+.team-row.expanded > .slot.card.bench { margin-top: 6px; }
+.team-row.expanded > .slot.card.bench:nth-child(6) .slot-head { padding-right: 46px; }
+.team-scroll:has(> .team-row.expanded) { overflow-x: visible; }
+
+/* Settings closed, a narrow team (a phone, or a laptop with the side panel open): the five team positions in one row,
+   the bench under them, instead of scrolling sideways. The row needs about 670px (700px with the touch gaps) for all
+   eight side by side. */
+@container (max-width: 720px) {
+  .team-row:not(.expanded) { grid-template-columns: repeat(5, minmax(0, 72px)); gap: 10px 6px; }
+  .team-row:not(.expanded) > .slot:nth-child(n + 6) { grid-row: 2; }
+  .team-row:not(.expanded) > .slot:nth-child(6) { grid-column: 2; }
+  .team-row:not(.expanded) > .slot:nth-child(7) { grid-column: 3; }
+  .team-row:not(.expanded) > .slot:nth-child(8) { grid-column: 4; }
+  .team-row:not(.expanded) .unit-icon, .team-row:not(.expanded) .unit-icon .thumb,
+  .team-row:not(.expanded) .slot-empty { width: 100% !important; height: auto !important; aspect-ratio: 1; max-width: 72px; }
+  .team-row:not(.expanded) .slot-icon-row { justify-content: center; }
+  .team-row:not(.expanded) .bench-label {
+    left: auto; right: calc(100% + 6px); width: auto; padding-right: 6px; border-left: none; border-right: 2px dashed var(--border);
+    writing-mode: horizontal-tb; transform: none;
+  }
+}
+@media (max-width: 560px) {
+  .team-scroll { padding-left: 2px; padding-right: 6px; }
+}
+
+/* ---------- tap to move ---------- */
+.pick-bar {
+  position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px;
+  border: 2px solid var(--accent); background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); font-size: 14px;
+}
+.pick-bar span { min-width: 0; }
+.pick-bar .small-btn { flex: none; }
+.layout.picking .team .slot { outline: 1px dashed var(--accent); outline-offset: 1px; cursor: pointer; }
+.slot-move {
+  position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; padding: 0; border: 1px solid var(--border);
+  border-radius: 0; background: var(--surface); color: var(--accent); font-size: 14px; line-height: 22px; cursor: pointer;
+}
+.recent-use { width: 100%; margin-top: 2px; min-height: 30px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
+
+/* background jobs (My Boxes reading, a win rate, the generator): stacked in the corner */
+.bg-tasks { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); }
+.bg-tasks .bg-task { position: static; max-width: 100%; flex-wrap: wrap; }
+.drawer-backdrop { display: none; }
+
+/* ---------- touch: no hover, bigger targets ---------- */
+@media (hover: none) and (pointer: coarse) {
+  .slot-x, .recent-x { opacity: 1; }
+  .slot-x { width: 26px; height: 26px; line-height: 22px; font-size: 15px; }
+  .recent-x { width: 24px; height: 24px; line-height: 20px; font-size: 14px; }
+  .recent-item { cursor: default; }
+  .slot-icon-row { cursor: default; }
+  /* room for the corner buttons (remove, move) inside the row's scroll box, and between positions */
+  .team-scroll { padding: 14px 12px 6px 10px; }
+  .team-row:not(.expanded) { column-gap: 14px; }
+  .slot-move { top: -10px; right: -8px; }
+  .slot-x { top: -10px; left: -8px; }
+}
+/* a phone (a narrow team on a touch screen): remove and move sit under the unit's picture (its corners are too small) */
+@media (hover: none) and (pointer: coarse) and (max-width: 560px) {
+  .team-scroll { padding: 8px 6px 4px 2px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  @container (max-width: 720px) {
+    .team-row:not(.expanded) { column-gap: 6px; }
+    .team-row:not(.expanded) .slot-icon-row { flex-wrap: wrap; gap: 2px; }
+    .team-row:not(.expanded) .slot-icon-row > .unit-icon { flex: 0 0 100%; }
+    .team-row:not(.expanded) .slot-x, .team-row:not(.expanded) .slot-move { position: static; flex: 1 1 0; width: auto; height: 28px; min-width: 0; }
+  }
+}
+@media (pointer: coarse) {
+  .tabs button, .mode-bar button, .settings-btn, .team-btn, .customize, .run-group button, .run-tabs button,
+  .recent-toggle, .bg-task button, .pick-bar button { min-height: 40px; }
+  .small-btn, .preset, button.link.small { min-height: 32px; }
+  .seed-chip { min-height: 32px; min-width: 40px; }
+  .run-group input[type="number"] { min-height: 36px; }
+}
+/* iOS Safari zooms the page into any field with text under 16px: not there */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em); }
+}
+
+/* ---------- the window's height: the small viewport on phones (100vh is taller than the screen there) ---------- */
+@supports (height: 100svh) {
+  .recent { height: 100svh; }
+  .field-wrap { width: min(100% - 292px, calc((100svh - 150px) * 1000 / 740)); }
+  .field-wrap.with-next { width: min(100% - 292px, calc((100svh - 150px) * 1140 / 740)); }
+  .field-wrap.with-lineup { width: min(100% - 292px, calc((100svh - 150px) * 1000 / 852)); }
+  .field-wrap.with-next.with-lineup { width: min(100% - 292px, calc((100svh - 150px) * 1140 / 852)); }
+  .review { max-height: calc(100svh - 24px); }
+}
+/* narrow, or a phone on its side (short): the field takes the whole width, its side panel goes (all of it is below) */
+@media (max-width: 900px), (max-height: 560px) and (pointer: coarse) {
+  .field-wrap, .field-wrap.with-next, .field-wrap.with-lineup, .field-wrap.with-next.with-lineup { width: 100%; }
+  .replay-top > .side-panel { display: none; }
+}
+/* a phone on its side: the whole field fits under the replay's sticky controls (about 90px), centered */
+@media (max-height: 560px) and (pointer: coarse) {
+  .field-wrap { width: min(100%, calc((100vh - 100px) * 1000 / 740)); margin-inline: auto; }
+  .field-wrap.with-next { width: min(100%, calc((100vh - 100px) * 1140 / 740)); }
+  .field-wrap.with-lineup { width: min(100%, calc((100vh - 100px) * 1000 / 852)); }
+  .field-wrap.with-next.with-lineup { width: min(100%, calc((100vh - 100px) * 1140 / 852)); }
+  @supports (height: 100svh) {
+    .field-wrap { width: min(100%, calc((100svh - 100px) * 1000 / 740)); }
+    .field-wrap.with-next { width: min(100%, calc((100svh - 100px) * 1140 / 740)); }
+    .field-wrap.with-lineup { width: min(100%, calc((100svh - 100px) * 1000 / 852)); }
+    .field-wrap.with-next.with-lineup { width: min(100%, calc((100svh - 100px) * 1140 / 852)); }
+  }
+}
+
+/* ---------- phones and tablets upright: the side panel (Recent units / Teams / Box) is a drawer over the page ---------- */
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .resizer { display: none; }
+  /* closed, its three buttons sit on top of the page */
+  .recent:not(.collapsed) {
+    position: fixed !important; top: 0; left: 0; bottom: 0; height: auto; z-index: 900; width: min(380px, 90vw) !important;
+    border-right: 1px solid var(--border-strong); box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .recent.collapsed { position: static; width: auto; height: auto; flex-direction: row; padding: 8px 10px 0; gap: 6px; border-bottom: none; border-right: none; }
+  .recent.collapsed .recent-toggle { writing-mode: horizontal-tb; flex: 1 1 0; min-width: 0; width: auto; overflow: hidden; text-overflow: ellipsis; }
+  .layout.recent-open .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 899; background: rgb(0 0 0 / 0.45); border: none; padding: 0; }
+  .recent-head .icon { min-width: 40px; min-height: 40px; }
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) {
+  .app { padding: 10px; }
+  .top h1 { font-size: 19px; }
+  .top > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .top > div:first-child p { font-size: 12.5px; }
+  .mode-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; }
+  .site-menu-btn { flex: 1 1 100%; }
+  .mode-bar button { white-space: normal; padding: 6px 8px; }
+  .mode-bar .boxes-tab { margin-left: 0; }
+  /* a 2 x 2 grid on phones: the tabs touch, so the bar's own border again (no gap before My Boxes) */
+  .seg.mode-bar { border: 1px solid var(--border); }
+  .seg.mode-bar button, .seg.mode-bar button.on { border: none; margin-left: 0; }
+  .seg.mode-bar button:nth-child(even) { border-left: 1px solid var(--border); }
+  .seg.mode-bar button:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .run-tabs button { flex: 1 1 0; justify-content: center; padding: 8px 6px; }
+  .run-tabs .tab-badge { padding: 1px 4px; }
+  .run-group { width: 100%; box-sizing: border-box; }
+  .settings-label { width: 100%; }
+  .name-input.wide { width: 100%; max-width: 260px; }
+
+  .pick-bar { font-size: 13px; }
+}
+@media (max-width: 420px) {
+  .run-tabs button { font-size: 13px; gap: 4px; }
+  /* no room for the word: a pulsing square */
+  .tab-badge.dot-narrow { font-size: 0; width: 9px; height: 9px; padding: 0; }
+}
+
+/* win rate: the three seed lists wrap under each other when there's no room beside the stats */
+.seed-lists { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+@media (max-width: 760px) {
+  .stats .stat { flex: 1 1 140px; min-width: 0; }
+  .seed-lists { flex: 1 1 100%; }
+  .seed-box { flex: 1 1 150px; width: auto; }
+}
+
+/* ---------- tables of settings in a narrow box: each row a block ----------
+   (container queries on the table's box: a phone, or a laptop with the side panel open) */
+.table-wrap:has(> .rules-table), .table-wrap:has(> .preset-table) { container-type: inline-size; }
+
+/* the rules: each rule a block (on / side / remove, then what, effect, amount, when) */
+@container (max-width: 760px) {
+  .rules-table, .rules-table tbody { display: block; width: 100%; }
+  .rules-table thead { display: none; }
+  .rules-table tr {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .rules-table td { display: block; padding: 0; border: none; min-width: 0; }
+  .rules-table td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .rules-table td:nth-child(2) { grid-column: 2; grid-row: 1; }
+  .rules-table td:nth-child(7) { grid-column: 3; grid-row: 1; }
+  .rules-table td:nth-child(n + 3):nth-child(-n + 6) { grid-column: 2 / -1; }
+  .rules-table td:nth-child(5), .rules-table td:nth-child(6) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .rules-table .rule-target { flex-wrap: wrap; }
+  .rules-table .rule-game-text { max-width: none; }
+  .rules-table select { max-width: 100%; }
+}
+
+/* the generator's title in its own panel: the line under it wraps below the title, not beside it */
+.generator > summary { flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.generator > summary h3 { white-space: nowrap; }
+/* the account's cotton candy rows: the stat names one width, so the three steppers line up */
+.account-cc .acc-cc-name { display: inline-block; min-width: 3.2em; }
+
+/* presets (Settings): each preset a block, one setting a line with its name */
+@container (max-width: 900px) {
+  .preset-table:has(tr.preset-def), .preset-table:has(tr.preset-def) tbody { display: block; width: 100%; }
+  .preset-table:has(tr.preset-def) thead { display: none; }
+  .preset-table tr.preset-def {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; padding: 10px 0 8px; border-top: 2px solid var(--border);
+  }
+  .preset-table tr.preset-def > td { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; text-align: left; gap: 4px 8px; grid-column: 1 / -1; padding: 0; border: none; min-width: 0; white-space: normal; }
+  .preset-table tr.preset-def > td::before { flex: 0 0 7.5em; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .preset-table tr.preset-def > td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .preset-table tr.preset-def > td:nth-child(11) { grid-column: 2; grid-row: 1; }
+  .preset-table tr.preset-def > td:nth-child(1)::before { content: "Button"; }
+  .preset-table tr.preset-def > td:nth-child(2)::before { content: "Level"; }
+  .preset-table tr.preset-def > td:nth-child(3)::before { content: "LLB"; }
+  .preset-table tr.preset-def > td:nth-child(4)::before { content: "Limit Break"; }
+  .preset-table tr.preset-def > td:nth-child(5)::before { content: "Rumble key"; }
+  .preset-table tr.preset-def > td:nth-child(6)::before { content: "Max special / ability"; }
+  .preset-table tr.preset-def > td:nth-child(7)::before { content: "Potentials"; }
+  .preset-table tr.preset-def > td:nth-child(8)::before { content: "Sockets"; }
+  .preset-table tr.preset-def > td:nth-child(9)::before { content: "Cotton candy"; }
+  .preset-table tr.preset-def > td:nth-child(10)::before { content: "Advanced"; }
+  .preset-table tr.preset-def > td select { max-width: 100%; min-width: 0; }
+  .preset-table tr.preset-adv-row, .preset-table tr.preset-adv-row > td { display: block; padding-left: 0; padding-right: 0; }
+}
+
+/* ---------- dialogs: never wider than the window (a long line inside can't stretch them), scroll inside ---------- */
+.modal-backdrop { grid-template-columns: minmax(0, 1fr); overscroll-behavior: contain; }
+.modal { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.saved-top { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .modal-backdrop { padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .modal { padding: 10px 10px 12px; }
+  .form-row { grid-template-columns: minmax(0, 1fr); }
+}
+@supports (height: 100dvh) {
+  .modal-backdrop { height: 100dvh; }
+}
+
+/* Assault Rumble's score modifiers: on, name, ×, remove on a line, "applies" under them */
+@container (max-width: 640px) {
+  .assault-mods, .assault-mods tbody { display: block; width: 100%; }
+  .assault-mods thead { display: none; }
+  .assault-mods tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .assault-mods td { display: block; padding: 0; border: none; min-width: 0; }
+  .assault-mods td:nth-child(2) .name-input { width: 100%; box-sizing: border-box; }
+  .assault-mods td:nth-child(4) { grid-row: 2; grid-column: 2 / -1; }
+  .assault-mods td:nth-child(5) { grid-row: 1; grid-column: 4; }
+  .assault-mods select { max-width: 100%; }
+}
+/* the boss editor's portrait is 72px (.unit-icon is 64px) */
+.boss-base.unit-icon { width: 72px; height: 72px; }
+
+/* the older segmented buttons (mode bar, the replay's graph picker) aren't the input pickers (controls.css sets those
+   to a width per button, read from --n): they size to their buttons and wrap when there's no room */
+.seg:not([style*="--n"]) { width: auto; max-width: 100%; flex-wrap: wrap; }
+/* a long potential name in a narrow card: cut with "…" (the full name is the row's tooltip) */
+.pot-row .pot-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pot-row .seg, .pot-all .seg { box-sizing: border-box; max-width: 100%; }

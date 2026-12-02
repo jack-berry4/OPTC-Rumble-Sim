@@ -1,0 +1,51 @@
+{
+  "builtAt": "2026-12-01T09:08:21.226Z",
+  "optcdb": {
+    "repo": "2Shankz/optc-db.github.io",
+    "sha": "1f28d9828c6355a2215fae69972e9a1d23f78e2c",
+    "date": "2026-11-29T02:24:39Z",
+    "message": "Nov Rumble Batch PVP Filters",
+    "files": {
+      "rumble.json": "562e6a60cbaeb24ae8756c7fef743b6cfad669d64e47c94038516ff6421ceb84",
+      "units.js": "490e635c8870b4ddef246d4cbe85757ace3229665d329eb113573b36e1cccbe0",
+      "families.js": "b215841b932eabd3652a9614002c58761f4d659de4fc35f253992a19b26b576b",
+      "tags.js": "729a859ba7b9af26ad976230bc2e48ca05df9a58b6129e81aad0457b3cd9457b",
+      "details.js": "bcc9ca144ef200b3f66ee6d6a8f97e56636321736be23a0ff54d23e3a1eb772f",
+      "flags.js": "0d79793e3c8d6a9148e0fa6a1d6a51e3e06b2a20ec10a7a9b6d6f79ad1b4a111",
+      "cooldowns.js": "365f904aa0481a35a4834952f58cfaf793b02eecc9054d75dd10edfdbfa8d356",
+      "aliases.js": "e387f052964747f1c4ba2bcd1535be9b6aa3aa505f5519b2ea95d48056371b87",
+      "evolutions.js": "1c297a18ce7c802670794992506f4ebd3a65b072ab34d6869a0a064390dd3759"
+    }
+  },
+  "game": {
+    "sakuraDb": {
+      "path": "../OPTC Decomp/master_db_tool/sakura.db",
+      "size": 156250112,
+      "mtime": "2026-11-30T19:28:09.870Z",
+      "sha256": "ddc6df3fb6911b4403089f6cbd772ca7b1a96d7ee8ba5b90c8840deb94efa1aa"
+    },
+    "dataTimestamp": "2026-11-25T02:01:14.000Z",
+    "characters": 6804,
+    "motionManifest": {
+      "path": "../OPTC Decomp/master_db_tool/motion_ssd/motion_manifest.csv",
+      "size": 40282284,
+      "mtime": "2026-11-30T19:29:18.146Z",
+      "sha256": "0058e50d8742a1e1963a8a82b5b77c15403371e139adced07b71a140869308ba"
+    }
+  },
+  "attackTimings": {
+    "path": "tools/ssd/out/ssd_timings.csv",
+    "size": 1761815,
+    "mtime": "2026-11-30T19:33:47.600Z",
+    "sha256": "ece0d6ab2a13de84ea4dbb3c960b6a5e676ed5dc5ee4290b013e7e6480fa97f8"
+  },
+  "known": {
+    "capture-2026-11-14": "battle capture rumble.json (user_pirates_arena_battle_id 385318673, started 2026-11-14T02:16:12.000Z)"
+  },
+  "counts": {
+    "units": 4679,
+    "withGame": 4654,
+    "withKnown": 16,
+    "withAttack": 4169
+  }
+}

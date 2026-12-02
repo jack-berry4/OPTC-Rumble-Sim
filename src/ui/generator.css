@@ -1,0 +1,94 @@
+/* Team generator (src/ui/Generator.tsx, GenProgress.tsx): kept apart from styles.css so the panel can move. */
+
+/* phases as steps */
+.gen-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; counter-reset: gstep; }
+.gen-steps li { counter-increment: gstep; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.gen-steps li::before { content: counter(gstep); display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; border: 1px solid currentColor; }
+.gen-steps li.done { color: var(--text); }
+.gen-steps li.done::before { content: "✓"; border-color: var(--ok); color: var(--ok); }
+.gen-steps li.now { color: var(--text); border-color: var(--accent); font-weight: 600; }
+.gen-steps li.now::before { background: var(--accent); border-color: var(--accent); color: var(--surface); animation: gen-pulse 1.4s ease-in-out infinite; }
+
+.gen-steps li.paused { color: var(--text); border-color: var(--warn); border-style: dashed; }
+@keyframes gen-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .gen-steps li.now::before { animation: none; } }
+
+/* the phase's funnel and its bar */
+.gen-funnel { display: grid; gap: 3px; max-width: 640px; }
+.gen-funnel-steps { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gen-arrow { color: var(--muted); margin: 0 2px; }
+.gen-bar { height: 4px; background: var(--surface-2); border: 1px solid var(--border); }
+.gen-bar > span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+
+/* best so far */
+.gen-best { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.gen-best-label { min-width: 0; }
+.gen-lead-chip { font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); color: var(--muted); }
+.gen-lead-chip.ahead { border-color: var(--warn); color: var(--text); }
+.gen-resume-note { border-left: 3px solid var(--accent); padding-left: 6px; }
+
+/* unit badges */
+.gen-unit { position: relative; display: inline-block; }
+.gen-badge { position: absolute; left: 50%; transform: translateX(-50%); font-size: 9px; line-height: 1; padding: 1px 3px; white-space: nowrap; pointer-events: none; }
+.gen-badge.lv { top: -4px; background: var(--warn); color: #000; font-weight: 700; }
+.gen-badge.in { bottom: -6px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+.gen-badge.in.filler { border-color: var(--ok); color: var(--text); }
+.gen-results li { padding-bottom: 4px; }
+
+/* settings */
+.gen-more { margin: 4px 0; }
+.gen-more > summary { cursor: pointer; font-size: 13px; }
+/* the settings groups folded into dropdowns, each with what it's set to (user 2026-12-01: less cluttered) */
+.gen-fold { border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; margin: 6px 0; background: var(--surface); }
+.gen-fold > summary { font-size: 14px; font-weight: 600; padding: 2px 0; }
+.gen-fold > summary > .muted { font-weight: 400; }
+.gen-fold[open] > summary { margin-bottom: 4px; }
+.gen-fold > .gen-group { border: 0; padding: 0; margin: 0; }
+.gen-more-body { margin-top: 4px; }
+.gen-target { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.gen-target .num-input:not(.sm) { width: 120px; }
+.gen-actions { align-items: center; flex-wrap: wrap; margin-top: 10px; }
+
+/* how it works */
+.gen-how { flex-basis: 100%; }
+.gen-how > summary { cursor: pointer; font-size: 12px; color: var(--accent); display: inline; }
+.gen-how[open] { padding: 6px 10px; border: 1px solid var(--border); background: var(--surface-2); margin-top: 4px; }
+.gen-how p { margin: 4px 0; max-width: 640px; }
+.gen-how-steps { margin: 4px 0; padding-left: 20px; display: grid; gap: 3px; max-width: 640px; }
+.gen-how-funnel { display: grid; justify-items: center; gap: 2px; max-width: 360px; margin: 6px 0; }
+.gen-how-funnel > span { display: block; text-align: center; padding: 1px 4px; background: var(--surface); border: 1px solid var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Units group: the Leave out / Also use lists on full-width lines, each checkbox on its own line with its lists
+   indented under its text (user, 2026-12-01) */
+.generator .gen-group > .gen-lists, .generator .gen-group > .check-row { flex-basis: 100%; }
+.generator .gen-lists .ed-row > span:first-child { min-width: 10.5em; }
+.generator .gen-lists.gen-sub { margin: -2px 0 4px 22px; }
+.generator .gen-lists.gen-sub .ed-row > span:first-child { min-width: calc(10.5em - 22px); }
+@media (max-width: 520px) {
+  .generator .gen-lists .ed-row { flex-wrap: wrap; }
+  .generator .gen-lists .ed-row > span:first-child { min-width: 0; flex-basis: 100%; }
+}
+/* a bench filler: a blank "?" with the condition it has to keep (src/engine/fillers.ts; user 2026-12-01) */
+.gen-unit.gen-filler { display: inline-flex; align-items: center; justify-content: center; vertical-align: top; box-sizing: border-box;
+  border: 1px dashed var(--muted); background: var(--surface-2); cursor: help; }
+.gen-filler-q { font-weight: 800; font-size: 15px; color: var(--muted); line-height: 1; }
+.gen-filler-need { position: absolute; left: 0; right: 0; top: 0; font-size: 8px; line-height: 1.2; text-align: center; overflow: hidden;
+  white-space: nowrap; text-overflow: clip; background: var(--accent); color: #fff; font-weight: 700; }
+/* the filler's box: what it has to be, and the units that fit, with their portraits (hover, or tap / focus on phones) */
+.gen-unit.gen-filler { outline: none; }
+.gen-filler-pop { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 250px; max-width: calc(100vw - 32px);
+  flex-direction: column; gap: 4px; padding: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+  font-size: 11.5px; line-height: 1.3; text-align: left; white-space: normal; cursor: default; }
+.gen-filler:hover .gen-filler-pop, .gen-filler:focus .gen-filler-pop, .gen-filler:focus-within .gen-filler-pop { display: flex; }
+.gen-filler-needs { display: flex; flex-wrap: wrap; gap: 4px; }
+.gen-need-chip { padding: 1px 6px; background: var(--accent); color: #fff; font-weight: 700; font-size: 10.5px; }
+.gen-filler-alt { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 2px; }
+.gen-filler-alt.on { background: var(--surface-2); outline: 1px solid var(--accent); }
+.gen-filler-alt > :first-child { grid-row: 1 / 3; }
+.gen-filler-alt-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gen-filler-alt-hp { color: var(--muted); font-size: 10.5px; }
+.gen-how-modes { margin: 8px 0 2px; font-size: 13px; }
+.gen-how-mode { max-width: 640px; margin: 2px 0; }
+.gen-how-mode > summary { cursor: pointer; font-weight: 600; }
+.gen-how-mode ul { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 3px; }
+.gen-fold > .gen-group > :is(p, .gen-gp, .gp-auto-box, .gen-aim-line) { flex-basis: 100%; }

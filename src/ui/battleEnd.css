@@ -1,0 +1,23 @@
+/* Assault Rumble's battle end (BattleEnd.tsx AssaultEnd): the score and how it was made, in SVG screen units. */
+.ar-end-title { font-size: 26px; font-weight: 900; letter-spacing: 0.12em; text-anchor: middle; fill: #ffe08a; stroke: #10131a; stroke-width: 6px; paint-order: stroke; stroke-linejoin: round; }
+.battle-end-sub.small.ar-end-on-field { stroke: #10131a; stroke-width: 4px; paint-order: stroke; fill: #e4e7ee; }
+.ar-end-boss text { font-size: 15px; font-weight: 700; fill: #dfe3ea; font-variant-numeric: tabular-nums; }
+.ar-end-boss .ar-end-break { fill: #ffd34d; font-weight: 900; }
+.ar-end-boss .ar-end-dim { font-size: 13px; font-weight: 600; fill: #aab0bc; }
+.ar-end-rule { stroke: rgba(255, 255, 255, 0.14); stroke-width: 1.5px; }
+.ar-end-sum { font-size: 22px; font-weight: 800; text-anchor: middle; fill: #f3f4f7; font-variant-numeric: tabular-nums; }
+.ar-end-key { font-size: 14px; font-weight: 900; letter-spacing: 0.06em; fill: #aab0bc; }
+.ar-end-op { fill: #ffd34d; }
+.ar-end-total { font-size: 26px; font-weight: 900; fill: #ffe08a; }
+.ar-end-chip rect { fill: rgba(255, 211, 77, 0.1); stroke: rgba(255, 211, 77, 0.55); stroke-width: 1.5px; }
+.ar-end-chip text { text-anchor: middle; }
+.ar-end-mult { font-size: 24px; font-weight: 900; fill: #ffd34d; font-variant-numeric: tabular-nums; }
+.ar-end-chip-label { font-size: 14px; font-weight: 800; fill: #f3f4f7; }
+.ar-end-chip-note { font-size: 12px; font-weight: 600; fill: #aab0bc; }
+.ar-end-chip.off rect { fill: rgba(255, 255, 255, 0.04); stroke: rgba(255, 255, 255, 0.2); stroke-dasharray: 5 4; }
+.ar-end-chip.off .ar-end-mult { fill: #8a909c; }
+.ar-end-chip.off .ar-end-chip-label { fill: #aab0bc; }
+/* near opaque: the in-battle Damage Score sits under the card's bottom */
+.battle-end-card.ar-end-card { fill: rgba(15, 17, 23, 0.97); }
+/* the Auto camera tick sits on the score card's multipliers in Assault: hidden while the card is up (it's in the View menu too) */
+.field-stage.ar-end .field-autocam { display: none; }

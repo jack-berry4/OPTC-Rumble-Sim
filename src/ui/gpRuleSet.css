@@ -1,0 +1,26 @@
+/* Grand Party rule sets (src/ui/GpRuleSet.tsx, user 2026-12-01) */
+.gp-ruleset { margin-top: 6px; }
+.gp-rs-use { gap: 14px; }
+.gp-rs-use label { color: var(--text); }
+.gp-rs-code { flex: 1 1 160px; min-width: 0; max-width: 320px; }
+.gp-rs-h { margin: 10px 0 4px; }
+.gp-rs-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; padding: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.gp-rs-part { margin: 6px 0; padding: 6px 8px; border: 1px solid var(--border); background: var(--surface-2); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gp-rs-part-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+.gp-rs-part-head .remove { margin-left: auto; }
+.gp-rs-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.gp-rs-tag { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; font-size: 11.5px; border: 1px solid var(--warn); background: var(--surface); color: var(--text); white-space: nowrap; }
+.gp-rs-tag .icon { padding: 0 2px; min-height: 0; line-height: 1; border: none; background: none; color: var(--muted); cursor: pointer; }
+.gp-rs-pick { display: inline-flex; align-items: center; gap: 1px; line-height: 0; }
+.gp-rs-pick .icon { padding: 0 2px; border: none; background: none; color: var(--muted); cursor: pointer; line-height: 1; }
+.gp-rs-tag-input { flex: 1 1 140px; min-width: 0; max-width: 240px; }
+.gp-rs-nums { gap: 4px 14px; }
+.gp-rs-nums label { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+.gp-rs-thumbs { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 0; align-items: center; }
+.gp-rs-thumb { line-height: 0; border: 2px solid transparent; }
+.gp-rs-thumb.owned { border-color: var(--accent); }
+.gp-rs-part .table-wrap { overflow-x: auto; }
+.gp-ruleset button:not(.icon):not(.link):not(.chip-btn):not(.step-btn) { padding: 4px 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.gp-ruleset button:disabled { opacity: 0.45; cursor: default; }
+.gp-rs-name { flex: 1 1 200px; min-width: 0; max-width: 360px; }
+.gp-ruleset select { max-width: 100%; min-width: 0; }
