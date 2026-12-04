@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-01T09:08:21.226Z",
+  "builtAt": "2026-12-04T03:39:16.609Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
     "sha": "1f28d9828c6355a2215fae69972e9a1d23f78e2c",
@@ -20,24 +20,24 @@
   "game": {
     "sakuraDb": {
       "path": "../OPTC Decomp/master_db_tool/sakura.db",
-      "size": 156250112,
-      "mtime": "2026-11-30T19:28:09.870Z",
-      "sha256": "ddc6df3fb6911b4403089f6cbd772ca7b1a96d7ee8ba5b90c8840deb94efa1aa"
+      "size": 156643328,
+      "mtime": "2026-12-04T03:30:20.498Z",
+      "sha256": "695517db92eea989bed7046c5aa6efd3d988c5f398d6ac61aaddc9ff6908b0bf"
     },
-    "dataTimestamp": "2026-11-25T02:01:14.000Z",
-    "characters": 6804,
+    "dataTimestamp": "2026-12-01T09:09:11.000Z",
+    "characters": 6811,
     "motionManifest": {
       "path": "../OPTC Decomp/master_db_tool/motion_ssd/motion_manifest.csv",
-      "size": 40282284,
-      "mtime": "2026-11-30T19:29:18.146Z",
-      "sha256": "0058e50d8742a1e1963a8a82b5b77c15403371e139adced07b71a140869308ba"
+      "size": 49648365,
+      "mtime": "2026-12-04T03:35:23.063Z",
+      "sha256": "00d394b716098cbc49e3b78136d1493b17f686746e75ac434b65146324ba22c9"
     }
   },
   "attackTimings": {
     "path": "tools/ssd/out/ssd_timings.csv",
-    "size": 1761815,
-    "mtime": "2026-11-30T19:33:47.600Z",
-    "sha256": "ece0d6ab2a13de84ea4dbb3c960b6a5e676ed5dc5ee4290b013e7e6480fa97f8"
+    "size": 2274617,
+    "mtime": "2026-12-04T03:38:59.516Z",
+    "sha256": "64a8b6ae1efb3bbfc5739c984ac932f0a60c5102da9cb1585e781981e5aa16fb"
   },
   "known": {
     "capture-2026-11-14": "battle capture rumble.json (user_pirates_arena_battle_id 385318673, started 2026-11-14T02:16:12.000Z)"
