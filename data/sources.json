@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-04T20:52:44.314Z",
+  "builtAt": "2026-12-04T23:51:42.891Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
     "sha": "2860055e69e20fb94626e80966525d62bc4203a6",
@@ -19,24 +19,24 @@
   },
   "game": {
     "sakuraDb": {
-      "path": "../OPTC Decomp/master_db_tool/sakura.db",
+      "path": "../decomp/master_db_tool/sakura.db",
       "size": 156643328,
-      "mtime": "2026-12-04T03:30:20.498Z",
-      "sha256": "695517db92eea989bed7046c5aa6efd3d988c5f398d6ac61aaddc9ff6908b0bf"
+      "mtime": "2026-12-04T23:44:23.334Z",
+      "sha256": "68f2fd2337d65c17086545ad9cfde2b6d532ae61f8d2d12edda54993250ef60b"
     },
     "dataTimestamp": "2026-12-01T09:09:11.000Z",
     "characters": 6811,
     "motionManifest": {
-      "path": "../OPTC Decomp/master_db_tool/motion_ssd/motion_manifest.csv",
-      "size": 49648365,
-      "mtime": "2026-12-04T03:35:23.063Z",
-      "sha256": "00d394b716098cbc49e3b78136d1493b17f686746e75ac434b65146324ba22c9"
+      "path": "../decomp/master_db_tool/motion_ssd/motion_manifest.csv",
+      "size": 646277,
+      "mtime": "2026-12-04T22:40:19.918Z",
+      "sha256": "e7f1deefab4169c26c35022fb4f8eef9da4104039fc17bd4220c86e0de309b15"
     }
   },
   "attackTimings": {
-    "path": "tools/ssd/out/ssd_timings.csv",
+    "path": "../decomp/master_db_tool/ssd_timings.csv",
     "size": 2274617,
-    "mtime": "2026-12-04T03:38:59.516Z",
+    "mtime": "2026-12-04T22:40:19.949Z",
     "sha256": "64a8b6ae1efb3bbfc5739c984ac932f0a60c5102da9cb1585e781981e5aa16fb"
   },
   "known": {
