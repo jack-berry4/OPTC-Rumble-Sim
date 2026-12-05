@@ -41,7 +41,7 @@ new teams.
 4. **Two-unit changes.** Only when no single change helps: two changes at once, for units that only work together.
 5. **Final check.** The 5 best teams play many more battles, so the ranking is solid. A team that reaches your target
    win rate (or score) is checked the same way, then the search stops. Then the top 3 play again with slightly
-   changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets, Rumble keys and level-1 units stay as entered; with
+   changed builds on both sides (potentials, Limit Break, special level, cotton candy; level, LLB, sockets, Rumble keys and level-1 units stay as entered; with
    units from My box, your own builds can stay as they are too, under Advanced). The range of
    results shows next to each team's Use button, green when it hardly changes, yellow when it falls a bit, red when it
    falls a lot (the team depends on the builds being exactly as set).

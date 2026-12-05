@@ -38,7 +38,7 @@
  * again: its result is reused and the time goes to new teams. A shared measurement keeps its own seed, so going on with
  * it plays new battles, never the same ones twice.
  * Stability (`stability`, user 2026-12-04): after a final check, the top teams are played again with slightly changed
- * builds on both sides (potentials, Limit Break, special level: src/engine/genStable.ts); the spread of those
+ * builds on both sides (potentials, Limit Break, special level, cotton candy: src/engine/genStable.ts); the spread of those
  * results is shown next to the team, and a team whose result falls a lot is flagged as unstable.
  * The phases the progress reports (`phase`): starts, singles, pairs, final, kicks; their user-facing names and the
  * "How does this work?" text are in src/ui/genPhases.ts.

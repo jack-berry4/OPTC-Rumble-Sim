@@ -2,7 +2,8 @@
  * The team generator's stability check (user 2026-12-04): a team's result shouldn't hang on the exact builds being
  * right, e.g. on two of its units being the lowest-ATK ones by a hair. The top teams are played again with the builds
  * changed a little on both sides, in the parts that are usually guesses (user 2026-12-04): potentials, Limit Break (nodes,
- * the Limit Break key) and the Rumble special level. Level, LLB, sockets and the Rumble key are taken as entered. Parts
+ * the Limit Break expansion key), the Rumble special level and cotton candy (user 2026-12-05: a step is CC_STEP in each
+ * stat; units with none stay at none). Level, LLB, sockets and the Rumble key are taken as entered. Parts
  * marked confirmed (`known`: read from the game or set by hand) stay
  * as they are, and so do bosses, exact stats, illegal units and units at level 1 (a low-level death-special copy is
  * kept at level 1 on purpose, with its build: user 2026-12-05). With "box builds as they are" (`keepAtk`), your own
@@ -10,11 +11,12 @@
  *
  * The changed setups (`variantTeams`): 0 your units a step lower and theirs a step higher (the opponent overestimated),
  * 1 the reverse, then mixes where every part of every unit goes a step up, down or stays, at random (seeded: the same
- * every time). The spread of the results is in src/engine/generator.ts `stabilityOf`.
+ * every time). The spread of the results is in src/engine/generator.ts `stabilityOf`. The Battle tab's win rate uses the
+ * same setups with only the opponent's builds changed (src/ui/winRun.ts).
  */
 import type { UnitRecord } from "../data/schema";
 import { isKnown } from "./buildGroups";
-import { canLimitBreak, hasLbExpansion, lbMaxNodes, POTENTIAL_MAX_LEVEL, withDefaults } from "./stats";
+import { canLimitBreak, hasLbExpansion, lbMaxNodes, MAX_CC, POTENTIAL_MAX_LEVEL, withDefaults } from "./stats";
 import type { MemberConfig, TeamConfig } from "./types";
 
 type Db = { byId: Map<number, UnitRecord> };
@@ -22,9 +24,11 @@ type Db = { byId: Map<number, UnitRecord> };
 /** One step down, none, or one step up. */
 export type Dir = -1 | 0 | 1;
 /** The parts a stability check changes. */
-export const SHIFT_PARTS = ["potentials", "lb", "special"] as const;
+export const SHIFT_PARTS = ["potentials", "lb", "special", "cc"] as const;
 export type ShiftPart = (typeof SHIFT_PARTS)[number];
 export type Shift = Partial<Record<ShiftPart, Dir>>;
+/** Cotton candy a step changes, in each stat. */
+export const CC_STEP = 20;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -51,6 +55,12 @@ export function shiftMember(rec: UnitRecord | undefined, m: MemberConfig, shift:
   const sp = shift.special ?? 0;
   const spMax = rec.kit.specials.length;
   if (sp && spMax > 1 && !isKnown(m, "special")) out.specialLevel = clamp(d.specialLevel + sp, 1, spMax);
+  const cc = shift.cc ?? 0;
+  if (cc && d.ccMode !== "none" && !isKnown(m, "cc")) {
+    const step = (v: number) => clamp(v + cc * CC_STEP, 0, MAX_CC);
+    const next = { hp: step(d.cc.hp), atk: step(d.cc.atk), rcv: step(d.cc.rcv) };
+    if (next.hp !== d.cc.hp || next.atk !== d.cc.atk || next.rcv !== d.cc.rcv) { out.ccMode = "custom"; out.cc = next; }
+  }
   return out;
 }
 

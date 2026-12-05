@@ -16,7 +16,7 @@ import { RecentPanel } from "./ui/RecentPanel";
 import { GenAutoAddSetting, SavedTeamsList, TeamsDialog, SIDE_NAMES, type BuiltInList, type Side } from "./ui/TeamLibrary";
 import { AUTHOR_MAX, AUTHOR_PLACEHOLDER, cleanAuthor, teamOnly, type SavedTeam, type TeamShare } from "./engine/teamCode";
 import { DefaultBuild, SearchOptions, TeamEditor, type BoxLink, type Dnd, type SlotRef } from "./ui/TeamEditor";
-import { usePersistedChoice, usePersistedFlag } from "./ui/persist";
+import { usePersistedChoice, usePersistedFlag, usePersistedNumber } from "./ui/persist";
 import type { GameMode } from "./engine/types";
 import { bossFromUnit, bossMember, BOSS_TEAM_MAX, newBossId, registerBosses, type BossDef } from "./engine/boss";
 import { assaultImmortal, migrateAssault, type AssaultSettings } from "./engine/assault";
@@ -34,7 +34,9 @@ import { RuleSets } from "./ui/RuleSets";
 import { BossTeamsDialog, type BossTeamShare, type SavedBossTeam } from "./ui/BossTeams";
 import { loadRumbleRules, stageAt, stageRules } from "./engine/gameRules";
 import { BoxesPage, mergeIntoBox, migrateBoxes, updateCopy, type Boxes } from "./ui/BoxesPage";
-import { clearWin, startWin, stopWin, useWinRun } from "./ui/winRun";
+import { clearWin, stableSplit, startWin, stopWin, useWinRun } from "./ui/winRun";
+import { stabilityOf } from "./engine/generator";
+import { stabilityText } from "./ui/genTeams";
 import { fixSide, GP_MATCHES, otherTeamUnits, setupPlayable, sidePlayable, withTeam, type GpSetup, type GpSideParty, type SavedGpParty } from "./engine/gpParty";
 import type { GenGpParty } from "./ui/Generator";
 import { DEFAULT_GP_RUN, GpPartyPanel, type GpRunOptions } from "./ui/GpParty";
@@ -369,6 +371,9 @@ function Sim({ db }: { db: UnitDb }) {
   });
   const [seed, setSeed] = useState(1);
   const [battles, setBattles] = useState(1000);
+  /** Win rate steadiness (user 2026-12-05): this % of the battles against the opponent with slightly changed builds. */
+  const [stableOn, setStableOn] = usePersistedFlag("rumble-sim-win-stable-v1", true);
+  const [stablePct, setStablePct] = usePersistedNumber("rumble-sim-win-stable-pct-v1", 20, 5, 50);
   const [single, setSingle] = useState<SimResult>();
   const [singleSeed, setSingleSeed] = useState(seed); // the seed the shown battle ran with
   /** The win rate run: kept outside React (src/ui/winRun.ts), so switching panels or pages doesn't stop it. */
@@ -765,7 +770,12 @@ function Sim({ db }: { db: UnitDb }) {
     const [{ mergeSummaries }] = await Promise.all([import("./sim/simulate"), db.ensure(teamUnitIds())]);
     const units = [...new Set([...[...atk.members, ...def.members].filter((m): m is MemberConfig => !!m).map((m) => m.unitId), ...teamUnitIds()])]
       .map((uid) => db.byId.get(uid)).filter((u): u is NonNullable<typeof u> => !!u);
-    startWin(mode, { atk, def, battles, seed, rules: modeRules, vary: "all", units, modeOpts: modeOpts(true) }, mergeSummaries);
+    // steadiness: sets of the same battles against their team with changed builds (yours as entered; not Assault: bosses don't change)
+    const split = mode !== "assault" && stableOn ? stableSplit(battles, stablePct) : { sets: 0, n: 0 };
+    const stable = split.sets ? await import("./engine/genStable").then(({ variantTeams }) => ({
+      n: split.n, defs: Array.from({ length: split.sets }, (_, v) => variantTeams(db, atk, def, v, () => true).def),
+    })) : undefined;
+    startWin(mode, { atk, def, battles: battles - split.sets * split.n, seed, rules: modeRules, vary: "all", units, modeOpts: modeOpts(true) }, mergeSummaries, stable);
   };
 
   /** Stop early: keep the battles finished so far (the last progress update). */
@@ -1203,6 +1213,13 @@ function Sim({ db }: { db: UnitDb }) {
             Battles
             <input type="number" value={battles} min={10} step={100} onChange={(e) => setBattles(Math.max(10, Number(e.target.value) || 10))} />
           </label>
+          {mode !== "assault" && (
+            <label className="win-stable" title={`Check how steady the win rate is: this share of the battles is played against their team with slightly changed builds (potentials, Limit Break, special level and cotton candy, a step up or down; parts marked confirmed and level-1 units stay as they are). Your team stays as entered. The range shows next to the win rate.${stableOn ? ` Now: ${stableSplit(battles, stablePct).sets} sets of ${stableSplit(battles, stablePct).n} battles.` : ""}`}>
+              <input type="checkbox" checked={stableOn} onChange={(e) => setStableOn(e.target.checked)} />
+              Vary enemy builds
+              <input type="number" className="num-input" value={stablePct} min={5} max={50} step={5} disabled={!stableOn} aria-label="Share of battles with changed enemy builds (%)" onChange={(e) => setStablePct(Math.max(5, Math.min(50, Math.round(Number(e.target.value) || 20))))} />%
+            </label>
+          )}
           {progress ? (
             <button className="danger-btn" onClick={stopMany} title="Stop now and keep the result of the battles run so far">Stop</button>
           ) : (
@@ -1226,7 +1243,8 @@ function Sim({ db }: { db: UnitDb }) {
               <WinBar summary={summary} history={history} total={progress?.total ?? stopped?.total ?? summary.battles} running={!!progress} />
               <div className="stats">
                 <Stat label="Attacker win rate" value={`${(summary.winRate * 100).toFixed(1)}%`} sub={`± ${(summary.margin * 100).toFixed(1)}% (95%), SE ${(summary.se * 100).toFixed(2)}%`} />
-                <Stat label="Battles" value={summary.battles.toLocaleString()} sub={`${(summary.ms / Math.max(1, summary.battles)).toFixed(1)} ms each`} />
+                {win.stable && <StableStat base={summary.winRate} stable={win.stable} />}
+                <Stat label="Battles" value={summary.battles.toLocaleString()} sub={`${(summary.ms / Math.max(1, summary.battles)).toFixed(1)} ms each${win.stable ? ` · ${(win.stable.n * win.stable.fits.length).toLocaleString()} more with changed enemy builds` : ""}`} />
                 <Stat label="Avg end time" value={`${summary.avgTime.toFixed(1)}s`} />
                 <Stat label="Time-outs" value={`${((summary.timeouts / summary.battles) * 100).toFixed(1)}%`} />
                 <Stat label="Avg units left" value={`${summary.avgAttackersLeft.toFixed(2)} / ${summary.avgDefendersLeft.toFixed(2)}`} sub="attackers / defenders" />
@@ -1448,6 +1466,19 @@ function SeedList(props: { label: string; kind: "win" | "loss" | "timeout"; seed
         {props.seeds.length ? props.seeds.map((s) => <button key={s} className="seed-chip" onClick={() => props.onPick(s)}>{s}</button>) : <span className="muted">none</span>}
         {capped && <span className="muted"> …</span>}
       </div>
+    </div>
+  );
+}
+
+/** The win rate's steadiness: the range against their team with changed builds, colored by how far it falls. */
+function StableStat({ base, stable }: { base: number; stable: { n: number; fits: (number | undefined)[] } }) {
+  const done = stable.fits.filter((f): f is number => f != null);
+  const t = done.length ? stabilityText(stabilityOf(base, done, stable.n), false, true) : undefined;
+  return (
+    <div className="stat" title={t?.title ?? "Played after the other battles."}>
+      <div className="stat-label">With changed enemy builds</div>
+      <div className={`stat-value${t ? ` gen-stable-chip fall-${t.level}` : " muted"}`}>{t?.short ?? "…"}</div>
+      <div className="stat-sub">{done.length < stable.fits.length ? `${done.length} of ${stable.fits.length} sets done` : `${stable.fits.length} sets of ${stable.n.toLocaleString()} battles`}</div>
     </div>
   );
 }

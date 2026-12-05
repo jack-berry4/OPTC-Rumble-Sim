@@ -768,6 +768,8 @@ details.mini.sim-reading li { margin-bottom: 3px; }
 /* Run bar: one battle | win rate */
 .controls.run-bar { gap: 10px; padding: 0; background: none; border: 0; }
 .run-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); }
+.win-stable { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.controls .win-stable input[type="number"] { width: 56px; }
 .run-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-right: 2px; }
 
 /* Replay: playback bar and its View dropdown */
@@ -1202,6 +1204,11 @@ button.boss-load { font-size: 15px; padding: 9px 20px; font-weight: 700; }
 .gen-units { display: inline-flex; gap: 2px; }
 .gen-unit.bench-start { margin-left: 6px; }
 .gen-origin { flex: 1 1 100px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a stability range (team generator, saved teams, the Battle tab's win rate): colored by how far it falls */
+.gen-stable-chip { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gen-stable-chip.fall-small { color: var(--ok); }
+.gen-stable-chip.fall-mid { color: var(--warn); }
+.gen-stable-chip.fall-big { color: var(--danger); }
 .modal.box-modal { width: min(820px, 100%); }
 .box-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; max-height: 46vh; overflow: auto; }
 .box-unit { position: relative; display: inline-flex; flex-direction: column; align-items: center; width: 56px; }

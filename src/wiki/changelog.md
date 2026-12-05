@@ -9,6 +9,8 @@
 - **Team generator:** reuses known results instead of replaying the same battles, shows how far top teams fall
   with slightly different builds (with My box, only the opponent's builds change), and keeps each run's best team
   in a new Generated tab.
+- **Win rate:** "Vary enemy builds" plays a share of the battles against slightly changed enemy builds (potentials,
+  Limit Break, special level, cotton candy) and shows the range next to the win rate.
 - **Screenshot import:** "Assume max stats" and "Use My box's builds" options, and better Limit Break and LLB reading.
 - **Settings** look the same in every mode: rules and boss teams come from the game (locked) or your own, and
   Assault Rumble starts with today's boss team.

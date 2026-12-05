@@ -101,15 +101,18 @@ export function stabilityLevel(s: Stability, assault: boolean): "small" | "mid" 
   return r > 1 ? "big" : r > 0.5 ? "mid" : "small";
 }
 
-/** A stability check's range as a short line ("58–64%", "9.8M–12.1M"), its size (stabilityLevel) and hover text. */
-export function stabilityText(s: Stability, assault: boolean): { short: string; level: "small" | "mid" | "big"; title: string } {
+/**
+ * A stability check's range as a short line ("58–64%", "9.8M–12.1M"), its size (stabilityLevel) and hover text.
+ * `theirsOnly`: only the opponent's builds were changed (the Battle tab's win rate).
+ */
+export function stabilityText(s: Stability, assault: boolean, theirsOnly = false): { short: string; level: "small" | "mid" | "big"; title: string } {
   const f = (v: number) => (assault ? Math.round(v).toLocaleString() : `${(v * 100).toFixed(0)}%`);
   const c = (v: number) => (!assault ? f(v) : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `${Math.round(v / 1e3)}k` : f(v));
   const level = stabilityLevel(s, assault);
-  const fall = { small: "Steady: it hardly changes.", mid: "It falls a bit with some builds.", big: "It falls a lot with some builds: the team may rely on its exact builds. Check them on both sides." }[level];
+  const fall = { small: "Steady: it hardly changes.", mid: "It falls a bit with some builds.", big: `It falls a lot with some builds: the team may rely on its exact builds. ${theirsOnly ? "Check the opponent's builds." : "Check them on both sides."}` }[level];
   return {
     short: `${c(s.worst)}–${c(s.best)}`,
     level,
-    title: `${assault ? "Score" : "Win rate"} with slightly changed builds: ${f(s.worst)}–${f(s.best)} (${f(s.base)} as built).\n${fall}\nChanged: potentials, Limit Break and special level on both sides (${s.fits.length} sets of ${s.n} battles).`,
+    title: `${assault ? "Score" : "Win rate"} with slightly changed builds: ${f(s.worst)}–${f(s.best)} (${f(s.base)} as built).\n${fall}\nChanged: ${theirsOnly ? "the opponent's " : ""}potentials, Limit Break, special level and cotton candy${theirsOnly ? "" : " on both sides"} (${s.fits.length} sets of ${s.n} battles).`,
   };
 }
