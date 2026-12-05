@@ -98,3 +98,4 @@
 .gen-how-mode > summary { cursor: pointer; font-weight: 600; }
 .gen-how-mode ul { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 3px; }
 .gen-fold > .gen-group > :is(p, .gen-gp, .gp-auto-box, .gen-aim-line) { flex-basis: 100%; }
+.generator .gen-sub-check { margin-left: 22px; }

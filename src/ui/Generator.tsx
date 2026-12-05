@@ -95,6 +95,8 @@ interface GenSettings {
   maxRuns?: number;
   /** Check the top teams with slightly changed builds (user 2026-12-04; default on). */
   stable?: boolean;
+  /** With units from My box: the stability check keeps your units' builds as they are (only the opponent's change). */
+  stableKeepBox?: boolean;
 }
 
 /** What the generator needs from the full Grand Party (docs/GP_FULL_PLAN.md section 5). */
@@ -330,7 +332,9 @@ export function GeneratorPanel(props: {
       ...(st.stable !== false ? {
         makeStability: (p: Pool): GenOptions["stability"] => ({
           run: async (t, v, n) => {
-            const vt = variantTeams(db, atk.leader ? { ...t, leader: atk.leader } : t, def, v);
+            // box builds as they are: your box units stay, a support recruit (not yours) still changes
+            const keep = st.available === "box" && st.stableKeepBox !== false ? (m: MemberConfig) => !isSupportRecruit(db.byId.get(m.unitId)) : undefined;
+            const vt = variantTeams(db, atk.leader ? { ...t, leader: atk.leader } : t, def, v, keep);
             const s = await p.run({ atk: vt.atk, def: vt.def, battles: n, seed, rules, vary: "all", start: 0, step: 1, units: recsOf(vt.atk), modeOpts });
             return fitOf(s).fit;
           },
@@ -635,10 +639,16 @@ export function GeneratorPanel(props: {
           <label className="ed-row" title="Battles each team plays in the first step of a round: more is steadier, slower"><span>Battles per step</span><input type="number" className="num-input sm" min={6} step={6} value={st.step} onChange={(e) => setSt({ step: Math.max(6, Number(e.target.value) || 24) })} /></label>
           <label className="ed-row" title="Battles for the final check of the best teams (and of a team that reaches your target)"><span>Final check</span><input type="number" className="num-input sm" min={50} step={100} value={st.final} onChange={(e) => setSt({ final: Math.max(50, Number(e.target.value) || 400) })} /></label>
           <label className="ed-row" title="The most battles a team plays against the same setup (the same units, builds, opponent and rules), over every search and seed. Past it the win rate is known: the result is reused, and the time goes to new teams."><span>Max runs per battle</span><input type="number" className="num-input" min={100} step={500} value={st.maxRuns ?? MAX_RUNS} onChange={(e) => setSt({ maxRuns: Math.max(100, Math.round(Number(e.target.value) || MAX_RUNS)) })} /></label>
-          <label className="check-row" title="After each final check, the top 3 teams play again with slightly changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets, Rumble keys and parts marked confirmed stay as they are): 6 sets of 200 battles each. The range shows next to each team: green steady, yellow falls a bit, red falls a lot.">
+          <label className="check-row" title="After each final check, the top 3 teams play again with slightly changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets, Rumble keys, parts marked confirmed and level-1 units stay as they are): 6 sets of 200 battles each. The range shows next to each team: green steady, yellow falls a bit, red falls a lot.">
             <input type="checkbox" checked={st.stable !== false} onChange={(e) => setSt({ stable: e.target.checked })} />
             Check how steady the top teams are (slightly changed builds)
           </label>
+          {st.available === "box" && st.stable !== false && (
+            <label className="check-row gen-sub-check" title="Your box has your real builds: the check keeps your units' Limit Break, potentials and special levels as they are, and only changes the opponent's. Support recruits still change.">
+              <input type="checkbox" checked={st.stableKeepBox !== false} onChange={(e) => setSt({ stableKeepBox: e.target.checked })} />
+              Keep my box units' builds as they are (only the opponent's change)
+            </label>
+          )}
         </div>
       </details>
       <div className="row-btns gen-actions">

@@ -20,7 +20,7 @@ export const PHASES: PhaseText[] = [
   { id: "starts", name: "Starting teams", how: "Tries the site's base teams (missing units replaced by subs), your teams, teams generated before (from your box for a box search, else from every unit), and a team around each group your units boost. The best 4 go on." },
   { id: "singles", name: "Single changes", how: "Swaps one unit in, or swaps two places (order, bench). A change that beats the team replaces it; repeat. With bench fillers on, rarely used bench places become fillers at the start of each round." },
   { id: "pairs", name: "Two-unit changes", how: "Only when no single change helps: two changes at once, for units that only work together." },
-  { id: "final", name: "Final check", how: "The 5 best teams play many more battles, so the ranking is solid. A team that reaches your target is checked the same way. Then the top 3 play again with slightly changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets and Rumble keys stay as entered): the range shows next to each team, red when it falls a lot." },
+  { id: "final", name: "Final check", how: "The 5 best teams play many more battles, so the ranking is solid. A team that reaches your target is checked the same way. Then the top 3 play again with slightly changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets, Rumble keys and level-1 units stay as entered, and with My box your own builds can stay too): the range shows next to each team, red when it falls a lot." },
   { id: "kicks", name: "Bigger changes", how: "If it keeps going: rebuilds part of the best team, then improves again. The best team found stays on top." },
 ];
 

@@ -7,7 +7,8 @@
 ## Version 1.0.1 (2026-12-05)
 
 - **Team generator:** reuses known results instead of replaying the same battles, shows how far top teams fall
-  with slightly different builds, and keeps each run's best team in a new Generated tab.
+  with slightly different builds (with My box, only the opponent's builds change), and keeps each run's best team
+  in a new Generated tab.
 - **Screenshot import:** "Assume max stats" and "Use My box's builds" options, and better Limit Break and LLB reading.
 - **Settings** look the same in every mode: rules and boss teams come from the game (locked) or your own, and
   Assault Rumble starts with today's boss team.

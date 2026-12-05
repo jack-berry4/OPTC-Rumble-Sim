@@ -4,7 +4,9 @@
  * changed a little on both sides, in the parts that are usually guesses (user 2026-12-04): potentials, Limit Break (nodes,
  * the Limit Break key) and the Rumble special level. Level, LLB, sockets and the Rumble key are taken as entered. Parts
  * marked confirmed (`known`: read from the game or set by hand) stay
- * as they are, and so do bosses, exact stats and illegal units.
+ * as they are, and so do bosses, exact stats, illegal units and units at level 1 (a low-level death-special copy is
+ * kept at level 1 on purpose, with its build: user 2026-12-05). With "box builds as they are" (`keepAtk`), your own
+ * units from My box stay too and only the opponent's builds change (user 2026-12-05).
  *
  * The changed setups (`variantTeams`): 0 your units a step lower and theirs a step higher (the opponent overestimated),
  * 1 the reverse, then mixes where every part of every unit goes a step up, down or stays, at random (seeded: the same
@@ -30,6 +32,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export function shiftMember(rec: UnitRecord | undefined, m: MemberConfig, shift: Shift, maxCc?: TeamConfig["maxCc"]): MemberConfig {
   if (!rec || m.boss || m.exact || m.displayed || m.illegal) return m;
   const d = withDefaults(rec, m, maxCc);
+  if (d.level <= 1) return m; // a level-1 death-special copy: kept as it is
   const out: MemberConfig = { ...m };
   const lbOk = canLimitBreak(rec);
   const lb = shift.lb ?? 0;
@@ -66,19 +69,19 @@ function rng(seed: number): () => number {
   };
 }
 
-const shiftTeam = (db: Db, t: TeamConfig, each: (i: number) => Shift): TeamConfig => ({
-  ...t, members: t.members.map((m, i) => (m ? shiftMember(db.byId.get(m.unitId), m, each(i), t.maxCc) : m)),
+const shiftTeam = (db: Db, t: TeamConfig, each: (i: number) => Shift, keep?: (m: MemberConfig) => boolean): TeamConfig => ({
+  ...t, members: t.members.map((m, i) => (m && !keep?.(m) ? shiftMember(db.byId.get(m.unitId), m, each(i), t.maxCc) : m)),
 });
 
 /** What each changed setup is, for hover text. */
 export const variantName = (v: number) => (v === 0 ? "your builds a step lower, theirs a step higher" : v === 1 ? "your builds a step higher, theirs a step lower" : `mix ${v - 1}: each part of each unit a step up, down or as it is`);
 
-/** Both teams in changed setup number `v` (see the module docs). */
-export function variantTeams(db: Db, atk: TeamConfig, def: TeamConfig, v: number): { atk: TeamConfig; def: TeamConfig } {
-  if (v === 0) return { atk: shiftTeam(db, atk, () => all(-1)), def: shiftTeam(db, def, () => all(1)) };
-  if (v === 1) return { atk: shiftTeam(db, atk, () => all(1)), def: shiftTeam(db, def, () => all(-1)) };
+/** Both teams in changed setup number `v` (see the module docs); `keepAtk`: your units that stay as they are. */
+export function variantTeams(db: Db, atk: TeamConfig, def: TeamConfig, v: number, keepAtk?: (m: MemberConfig) => boolean): { atk: TeamConfig; def: TeamConfig } {
+  if (v === 0) return { atk: shiftTeam(db, atk, () => all(-1), keepAtk), def: shiftTeam(db, def, () => all(1)) };
+  if (v === 1) return { atk: shiftTeam(db, atk, () => all(1), keepAtk), def: shiftTeam(db, def, () => all(-1)) };
   const r = rng(7919 * v + 17);
   const pick = (): Shift => Object.fromEntries(SHIFT_PARTS.map((p) => [p, (Math.floor(r() * 3) - 1) as Dir])) as Shift;
   const a = atk.members.map(pick), d = def.members.map(pick);
-  return { atk: shiftTeam(db, atk, (i) => a[i]!), def: shiftTeam(db, def, (i) => d[i]!) };
+  return { atk: shiftTeam(db, atk, (i) => a[i]!, keepAtk), def: shiftTeam(db, def, (i) => d[i]!) };
 }
