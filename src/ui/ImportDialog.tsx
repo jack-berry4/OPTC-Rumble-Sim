@@ -82,6 +82,8 @@ function groupText(m: MemberConfig, g: StatGroup): string {
 
 /** One unit place as it stands: its pick, the build worked out, and any change made in the review. */
 interface Entry {
+  /** The build is your box's (Use my box's builds). */
+  fromBox?: boolean;
   shot: ReadShot & { key: string };
   k: number;
   tile: ReadTile;
@@ -118,6 +120,10 @@ export function ImportDialog(props: {
   inline?: { title: string; boxName: string };
   /** My Boxes: the box becomes exactly the units read. */
   onReplaceBox?: (units: MemberConfig[]) => void;
+  /** Your box: with "Use my box's builds" on, your units on a screenshot take their build from it. */
+  box?: MemberConfig[];
+  /** That box's name. */
+  inBox?: string;
   /** Kept running out of sight (My Boxes while you're on another page): pasting doesn't add here. */
   hidden?: boolean;
   /** What it's reading (undefined when idle), and a way to stop it: for the bar shown on other pages. */
@@ -147,7 +153,10 @@ export function ImportDialog(props: {
     return { mine: fallback, theirs: fallback };
   });
   useEffect(() => { try { localStorage.setItem(DEFAULTS_KEY, JSON.stringify(defaults)); } catch { /* private mode */ } }, [defaults]);
-  const presetFor = (o: Owner) => props.presets.find((p) => p.label === (o === "theirs" ? defaults.theirs : defaults.mine)) ?? defaultBuild;
+  /** The two checkboxes above the screenshots (user 2026-12-04), kept for next time. */
+  const [opts, setOpts] = useState<ImportOpts>(() => { try { return { ...NO_OPTS, ...JSON.parse(localStorage.getItem(OPTS_KEY) ?? "{}") as ImportOpts }; } catch { return NO_OPTS; } });
+  useEffect(() => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch { /* private mode */ } }, [opts]);
+  const presetFor = (o: Owner) => unseenBuild(props.presets.find((p) => p.label === (o === "theirs" ? defaults.theirs : defaults.mine)) ?? defaultBuild, opts.assumeMax);
   const stop = useRef({ stopped: false });
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -165,9 +174,17 @@ export function ImportDialog(props: {
 
   const add = (list: ReadShot[]) => {
     const keyed = list.map((x) => ({ ...x, key: `${x.name}#${counter.current++}` }));
-    setShots((s) => [...s, ...keyed]);
+    // newest first, scrolled to: on a phone a screenshot added under the others looked like nothing happened (user 2026-12-04)
+    setShots((s) => [...keyed, ...s]);
     setPicks((p) => ({ ...p, ...Object.fromEntries(keyed.map((x) => [x.key, x.tiles.map(pickOf)])) }));
+    if (keyed.length) setScrollTo(keyed[0]!.key);
   };
+  const [scrollTo, setScrollTo] = useState<string>();
+  useEffect(() => {
+    if (!scrollTo) return;
+    document.getElementById(`import-shot-${scrollTo}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setScrollTo(undefined);
+  }, [scrollTo]);
 
   const takeFiles = async (files: File[]) => {
     setError(undefined); setDone(undefined);
@@ -273,7 +290,7 @@ export function ImportDialog(props: {
     const seen = alone && own ? own : mergeSeen([...(own ? [own] : []), ...(seenBy.get(`${who}:${uid}`) ?? [])]);
     if (!rec || !db.hasDetail(uid)) return undefined;
     const preset = presetFor(owner);
-    const key = `${uid}|${preset?.label}|${JSON.stringify(props.maxCc ?? null)}|${JSON.stringify(seen)}`;
+    const key = `${uid}|${preset?.label}|${opts.assumeMax}|${JSON.stringify(props.maxCc ?? null)}|${JSON.stringify(seen)}`;
     let b = builds.current.get(key);
     if (!b) { b = inferBuild(rec, seen, preset, uid, accountMaxCc(props.maxCc)); builds.current.set(key, b); }
     return b;
@@ -287,18 +304,20 @@ export function ImportDialog(props: {
     const pk = placeKey(s.key, k);
     const build = id != null ? buildOf(id, owner, tile.seen, s.kind === "box") : undefined;
     const edit = edits[pk];
-    const member = edit ?? build?.member;
+    // your unit as it is in your box (not for a box screenshot: that's what fills the box)
+    const boxed = opts.useBox && owner === "mine" && s.kind !== "box" && id != null ? props.box?.find((b) => b.unitId === unitOf(id)) : undefined;
+    const member = edit ?? (boxed ? { ...boxed } : build?.member);
     const changed = edit && build ? changedGroups(build.member, edit) : [];
     const why: string[] = [];
     let sure = 1;
     if (id != null && id === tile.match.id && tile.match.score < SURE) { why.push(`unsure match (${Math.round(tile.match.score * 100)}%)`); sure -= 1 - tile.match.score; }
-    if (build?.misfit) { why.push("stats fit no build"); sure -= 0.5; }
-    if (build && build.facts.find((f) => f.what === "Level")?.how === "unknown") { why.push("level not read"); sure -= 0.2; }
+    if (build?.misfit && !boxed) { why.push("stats fit no build"); sure -= 0.5; }
+    if (build && !boxed && build.facts.find((f) => f.what === "Level")?.how === "unknown") { why.push("level not read"); sure -= 0.2; }
     // a box's 4★-and-below units: a sure match is enough, their build isn't worth a look (user 2026-12-01)
     const low = s.kind === "box" && id != null && lowRarity(db.byId.get(id)?.stars);
     if (low && !(id === tile.match.id && tile.match.score < SURE)) { sure = 1; why.length = 0; }
     if (checked[pk]) { sure = 1; why.length = 0; }
-    return { shot: s, k, tile, id, owner, build, member, changed, checked: !!checked[pk], sure, why };
+    return { shot: s, k, tile, id, owner, build, member, changed, checked: !!checked[pk], sure, why, fromBox: !!boxed && !edit };
   };
   const memberOf = (e: Entry): MemberConfig | undefined => (e.id == null ? undefined : e.member ?? { unitId: unitOf(e.id) });
 
@@ -363,7 +382,7 @@ export function ImportDialog(props: {
     <>
         {props.inline
           ? <BoxVideoHelp />
-          : (help || !shots.length) && <ImportHelp />}
+          : (help || !shots.length) && <ImportHelp key={String(help)} asked={help} />}
         {props.inline && props.onMaxCc && (
           <div className="import-defaults import-cc">
             <span className="settings-label" title="The most cotton candy a unit can have on your account (your monuments). Units with all of it follow this setting.">Your cotton candy max</span>
@@ -406,6 +425,16 @@ export function ImportDialog(props: {
           <span className="settings-label" title="Values no screenshot shows (e.g. potentials on a VS screen) come from these quick builds">For what the pictures don't show, use</span>
           <label>your units: <select value={defaults.mine} onChange={(e) => setDefaults({ ...defaults, mine: e.target.value })}>{props.presets.map((p) => <option key={p.label}>{p.label}</option>)}</select></label>
           {!props.inline && <label>opponents' units: <select value={defaults.theirs} onChange={(e) => setDefaults({ ...defaults, theirs: e.target.value })}>{props.presets.map((p) => <option key={p.label}>{p.label}</option>)}</select></label>}
+        </div>
+        <div className="import-defaults">
+          <label title="What no picture shows gets the most: Limit Break with the Limit Break key, a Rumble key, max potentials, sockets and skills. What the pictures do show (level, LLB, cotton candy, ...) is kept. Off: an unseen Limit Break is the usual max, without the Limit Break key.">
+            <input type="checkbox" checked={opts.assumeMax} onChange={(e) => setOpts({ ...opts, assumeMax: e.target.checked })} /> Assume max stats for what isn't shown (Limit Break key, Rumble key, max potentials)
+          </label>
+          {!props.inline && props.box && (
+            <label title={`Your units that are in ${props.inBox ?? "your box"} get their build from there instead of what was read (opponents' units don't).`}>
+              <input type="checkbox" checked={opts.useBox} onChange={(e) => setOpts({ ...opts, useBox: e.target.checked })} /> Use {props.inBox ?? "your box"}'s builds for your units
+            </label>
+          )}
         </div>
         {done && <p className="notice small">{done}</p>}
 
@@ -478,6 +507,8 @@ export function ImportDialog(props: {
               // everything looked over is confirmed (a bulk change for unconfirmed stats leaves it alone)
               if (cur.member) setEdits((x) => ({ ...x, [placeKey(cur.shot.key, cur.k)]: withKnown(cur.member!, STAT_GROUPS) }));
               if (review.i < review.list.length - 1) setReview({ ...review, i: review.i + 1 });
+              // the last one: done looking them over (user 2026-12-04)
+              else if (confirm("That was the last unit. Close the check?")) setReview(undefined);
             }}
             onBox={() => { const ms = unitsOf(cur); props.onBox(ms); setDone(`Saved ${unitLabel(db, cur.id!)} to ${boxName}.`); }}
             onRecent={() => { const ms = unitsOf(cur); props.onRecent(ms); setDone(`Added ${unitLabel(db, cur.id!)} to Recent units.`); }}
@@ -499,6 +530,28 @@ export function ImportDialog(props: {
       </div>
     </div>
   );
+}
+
+const OPTS_KEY = "rumble-sim-import-opts";
+type ImportOpts = { assumeMax: boolean; useBox: boolean };
+const NO_OPTS: ImportOpts = { assumeMax: false, useBox: false };
+
+/**
+ * The build for what the pictures don't show (user 2026-12-04). "Assume max stats": everything maxed (Limit Break with
+ * its key, Rumble key, potentials, sockets, skills), keeping the build's level, LLB and cotton candy. Otherwise the
+ * chosen build, but an unseen Limit Break never assumes the Limit Break key: the usual max at most.
+ */
+export function unseenBuild(p: PresetDef | undefined, assumeMax: boolean): PresetDef | undefined {
+  if (!p) return p;
+  const a = p.useAdvanced ? p.advanced : undefined;
+  if (assumeMax) {
+    return {
+      label: `${p.label} (max)`, level: a?.level ?? p.level, llbLevel: a?.llbLevel ?? p.llbLevel, lb: "expanded", rumbleKey: true, maxSkills: true,
+      potentialLevel: 5, premiumPotentials: true, socketLevel: 5, cc: a ? (a.cc === "custom" ? "keep" : a.cc) : p.cc,
+    };
+  }
+  if (a) return a.lb === "expanded" ? { ...p, advanced: { ...a, lb: "regular", lbNodes: undefined } } : p;
+  return p.lb === "expanded" ? { ...p, lb: "regular" } : p;
 }
 
 /** 4★ and below ("4", "3", "4+" counts as 4★ too). */
@@ -563,10 +616,14 @@ function Example({ name, alt }: { name: string; alt: string }) {
   );
 }
 
+const HELP_KEY = "rumble-sim-import-help";
+
 /** What each screenshot gives, and how to get it. */
-function ImportHelp() {
+function ImportHelp({ asked }: { asked: boolean }) {
+  // closed once: stays closed (user 2026-12-04); "What can I import?" still opens it
+  const [open] = useState(() => { if (asked) return true; try { return localStorage.getItem(HELP_KEY) !== "closed"; } catch { return true; } });
   return (
-    <details className="import-help" open>
+    <details className="import-help" open={open} onToggle={(e) => { try { localStorage.setItem(HELP_KEY, e.currentTarget.open ? "open" : "closed"); } catch { /* storage unavailable */ } }}>
       <summary>What each screenshot gives (and how to take it)</summary>
       <table className="import-help-table">
         <thead><tr><th>Screenshot</th><th>Where</th><th>Gives</th><th>Example</th></tr></thead>
@@ -607,7 +664,7 @@ type Act = {
 };
 
 function ShotView(props: {
-  db: UnitDb; shot: ReadShot; entries: Entry[]; boxName: string;
+  db: UnitDb; shot: ReadShot & { key: string }; entries: Entry[]; boxName: string;
   lead?: GpLead; onLead: (p: GpLeadPick) => void;
   onOpen: (list: Entry[], i: number) => void; onKind: (k: ScreenKind) => void; onRemove: () => void; act: Act;
 }) {
@@ -621,7 +678,7 @@ function ShotView(props: {
   const teamKind = s.kind === "attackEdit" || s.kind === "vs" || s.kind === "vsAssault" || gp;
   const many = s.kind === "box" && s.tiles.length > 24;
   return (
-    <section className="import-shot">
+    <section className="import-shot" id={`import-shot-${s.key}`}>
       <div className="import-head">
         <img src={s.preview} alt="" className="import-preview" />
         <div>
@@ -656,11 +713,12 @@ function ShotView(props: {
         return (
           <div key={g} className="import-group">
             <div className="import-group-head">
-              {groups.length > 1 && <b className="small">{name(g)}</b>}
+              {groups.length > 1 && <b>{name(g)}</b>}
               {teamKind && !hidden && !bosses && ge.some((e) => e.id != null) && (
                 <span className="row-btns small">
-                  <button className="small-btn" onClick={() => act.team(g, "atk", `${name(g).toLowerCase()} as Your team`)}>→ Your team</button>
-                  <button className="small-btn" onClick={() => act.team(g, "def", `${name(g).toLowerCase()} as the opponent`)}>→ Opponent</button>
+                  <span className="muted">Load {groups.length > 1 ? "this team " : ""}as</span>
+                  <button className="small-btn" onClick={() => act.team(g, "atk", `${name(g).toLowerCase()} as Your team`)}>Your team</button>
+                  <button className="small-btn" onClick={() => act.team(g, "def", `${name(g).toLowerCase()} as the opponent`)}>Opponent</button>
                   <button className="small-btn" onClick={() => act.save([g], () => `Imported ${name(g).toLowerCase()}`)}>Save to My teams</button>
                   <button className="small-btn" onClick={() => act.code(g, `Imported ${name(g).toLowerCase()}`)} title="Copy a team code to share or load later">Copy code</button>
                 </span>
@@ -790,6 +848,7 @@ function glance(e: Entry): string {
   if (!m || e.id == null) return "";
   const k = (g: StatGroup) => e.changed.includes(g) || !!m.known?.includes(g);
   const cc = m.ccMode === "custom" && m.cc ? m.cc.hp + m.cc.atk + m.cc.rcv : undefined;
+  if (e.fromBox) return `Lv ${m.level} · from your box`;
   return [k("level") ? `Lv ${m.level}` : "Lv ?", k("cc") && cc ? `+${cc}` : null, k("rumbleKey") && m.rumbleKey ? "🔑" : null].filter(Boolean).join(" · ");
 }
 

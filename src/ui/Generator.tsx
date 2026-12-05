@@ -13,16 +13,19 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import "./generator.css";
 import type { UnitDb } from "../data/unitDb";
 import { vsHalves } from "../data/vs";
-import { aimQuantile, memberKey, quantileStats, type Aim, type GenOptions, type Measured } from "../engine/generator";
+import { aimQuantile, MAX_RUNS, memberKey, quantileStats, type Aim, type GenOptions, type Measured } from "../engine/generator";
 import { mergeSweeps } from "../engine/gpSweep";
 import { deathSpecialVariants, isSupportRecruit, mainCopies, maybeSupportRecruit, pickFillers } from "../engine/genPool";
 import { evalKeyOf } from "../engine/genState";
+import { variantTeams } from "../engine/genStable";
+import { GENERATED_START, generatedStarts, plainTeam, stabilityText } from "./genTeams";
+
 import { META_SINCE, metaScore, metaTemplates, metaUnits, newerThanMeta } from "../engine/meta";
 import type { GlobalRule } from "../engine/rules";
 import { applyPreset, atLeastPreset, type PresetDef } from "../engine/stats";
 import type { SavedTeam } from "../engine/teamCode";
 import type { GpAt, MemberConfig, TeamConfig } from "../engine/types";
-import type { RunModeOptions } from "../sim/simulate";
+import type { RunModeOptions, WinRateSummary } from "../sim/simulate";
 import { GenHow, GenProgressView, GenTeam } from "./GenProgress";
 import { forgetSearch, getRunState, showSaved, startRun, stopRun, switchMode, useGenRun, type Pool, type RunSetup } from "./genRun";
 import type { GpSeasonRules } from "../engine/gp";
@@ -88,6 +91,10 @@ interface GenSettings {
   gpPasses?: number;
   /** Grand Party: generate this match's team, or all 3 teams one after another (user 2026-12-01). */
   gpScope?: "one" | "all";
+  /** Max runs per battle (user 2026-12-04): the most battles any team plays against one setup, over every search. */
+  maxRuns?: number;
+  /** Check the top teams with slightly changed builds (user 2026-12-04; default on). */
+  stable?: boolean;
 }
 
 /** What the generator needs from the full Grand Party (docs/GP_FULL_PLAN.md section 5). */
@@ -116,9 +123,8 @@ export interface GenGpParty {
 const DEFAULT_GEN: GenSettings = {
   available: "all", search: "meta", preset: "", lowDeath: true, step: 24, final: 400, exclude: [], include: [], tries: 1, sure: 0.5,
   floor: "", lowStar: "", lowStarF2p: "", effort: "more", supports: false, fillerRates: {}, targetOn: false, targetPct: 90, targetScore: 0,
+  maxRuns: MAX_RUNS, stable: true,
 };
-/** A result as a team to use or save: its fillers become the units they were simulated with. */
-const plainTeam = ({ gpLaunch: _g, ...t }: TeamConfig): TeamConfig => (void _g, { ...t, members: t.members.map((m) => { if (!m?.filler) return m; const { filler: _f, ...rest } = m; void _f; return rest; }) });
 /** Kicks after the first result per effort setting (src/engine/generator.ts). */
 const KICKS: Record<GenSettings["effort"], number> = { quick: 0, more: 4, until: Infinity };
 /** Suggested match counts (any number can be typed). */
@@ -301,9 +307,35 @@ export function GeneratorPanel(props: {
       modeOpts = { ...modeOpts, gp: { ...g, atk: { ...g?.atk, startPct: ctx.inAtk, launch: { mode: "ready" } }, def: { ...g?.def, startPct: ctx.inDef, launch: { mode: "ready" } } }, gpScore: ctx.table };
       def = gpp.teams.def[gpp.match] ?? def;
     } else setGpCtx(undefined);
+    /** A battle summary as the search's fitness sums (Assault: the scores; else wins, or the whole-GP score, with a
+     *  small tie-break for units left standing). */
+    const fitOf = (s: WinRateSummary) => {
+      const benchIn = s.benchIn;
+      return s.score
+        ? { fit: s.score.sum, sq: s.score.sumSq, samples: s.score.sample, ...(s.score.bench ? { bench: s.score.bench } : {}), ...(benchIn ? { benchIn } : {}) }
+        : { fit: (s.gpScore ?? s.attackerWins) + 0.001 * (s.avgAttackersLeft - s.avgDefendersLeft) * s.battles, sq: s.attackerWins, ...(benchIn ? { benchIn } : {}) };
+    };
+    const recsOf = (...ts: TeamConfig[]) => [...fixedRecs, ...ts.flatMap((t) => t.members.filter((m): m is MemberConfig => !!m).map((m) => db.byId.get(m.unitId)!))];
+    // the battle setup without the seed (max runs per battle: the same setup on another seed counts too)
+    const setupParts = { mode: props.mode, def, rules, modeOpts, leader: atk.leader ?? null, maxCc: atk.maxCc ?? null, assault: props.assault };
     return {
       mode: props.mode,
-      evalKey: evalKeyOf({ mode: props.mode, def, rules, seed, modeOpts, leader: atk.leader ?? null, maxCc: atk.maxCc ?? null, assault: props.assault }),
+      evalKey: evalKeyOf({ ...setupParts, seed }),
+      setupKey: evalKeyOf(setupParts),
+      record: {
+        mode: props.mode, assault: props.assault, fromBox: st.available === "box", ...(st.available === "box" ? { boxName: props.boxName } : {}),
+        opponent: def.meta?.title || def.members.find((m) => m?.boss)?.boss?.name || (props.assault ? "boss team" : "opponent"),
+      },
+      // the stability check: the team and the opponent with slightly changed builds (src/engine/genStable.ts)
+      ...(st.stable !== false ? {
+        makeStability: (p: Pool): GenOptions["stability"] => ({
+          run: async (t, v, n) => {
+            const vt = variantTeams(db, atk.leader ? { ...t, leader: atk.leader } : t, def, v);
+            const s = await p.run({ atk: vt.atk, def: vt.def, battles: n, seed, rules, vary: "all", start: 0, step: 1, units: recsOf(vt.atk), modeOpts });
+            return fitOf(s).fit;
+          },
+        }),
+      } : {}),
       variantKeys: lowCopies.map(memberKey),
       fillerKeys: fillers.map(memberKey),
       fillerPool: fillers,
@@ -319,8 +351,15 @@ export function GeneratorPanel(props: {
         templateSource: "base team",
         rank: (m: MemberConfig) => metaScore(side, m.unitId) ?? (newerIds.has(m.unitId) ? 1 : -1),
         kicks: KICKS[st.effort ?? "more"],
-        teams: [{ title: "your team", team: atk }, ...props.saved.filter((s) => !s.team.members.some((m) => m?.boss)).slice(0, 30).map((s) => ({ title: s.title || "saved team", team: s.team }))],
+        teams: [
+          { title: "your team", team: atk },
+          // teams found by earlier runs (generated teams of the same kind: from the box or from every unit)
+          ...generatedStarts(st.available === "box", props.mode).map((g) => ({ title: GENERATED_START, team: g.team, kind: "generated" as const })),
+          ...props.saved.filter((s) => !s.team.members.some((m) => m?.boss)).slice(0, 30).map((s) => ({ title: s.title || "saved team", team: s.team })),
+        ],
         maxCc: atk.maxCc,
+        maxRuns: st.maxRuns ?? MAX_RUNS,
+        seed,
         step: st.step,
         final: st.final,
         winRate: !props.assault,
@@ -342,14 +381,11 @@ export function GeneratorPanel(props: {
           },
         }),
       } : {}),
-      makeEvaluate: (p) => (teams, from, count) => Promise.all(teams.map(async (t) => {
+      // `at`: a measurement shared from a search on another seed goes on with its own
+      makeEvaluate: (p) => (teams, from, count, at) => Promise.all(teams.map(async (t) => {
         const team = atk.leader ? { ...t, leader: atk.leader } : t;
-        const recs = [...fixedRecs, ...t.members.filter((m): m is MemberConfig => !!m).map((m) => db.byId.get(m.unitId)!)];
-        const s = await p.run({ atk: team, def, battles: from + count, seed, rules, vary: "all", start: from, step: 1, units: recs, modeOpts });
-        const benchIn = s.benchIn;
-        return s.score
-          ? { fit: s.score.sum, sq: s.score.sumSq, samples: s.score.sample, ...(s.score.bench ? { bench: s.score.bench } : {}), ...(benchIn ? { benchIn } : {}) }
-          : { fit: (s.gpScore ?? s.attackerWins) + 0.001 * (s.avgAttackersLeft - s.avgDefendersLeft) * s.battles, sq: s.attackerWins, ...(benchIn ? { benchIn } : {}) };
+        const s = await p.run({ atk: team, def, battles: from + count, seed: at ?? seed, rules, vary: "all", start: from, step: 1, units: recsOf(t), modeOpts });
+        return fitOf(s);
       })),
     };
   };
@@ -594,10 +630,15 @@ export function GeneratorPanel(props: {
         </div>
       </details>
       <details className="gen-more gen-fold">
-        <summary>Advanced <span className="muted small">{st.step} battles per step · final check {st.final}</span></summary>
+        <summary>Advanced <span className="muted small">{st.step} battles per step · final check {st.final} · max {(st.maxRuns ?? MAX_RUNS).toLocaleString()} per battle{st.stable === false ? "" : " · stability check"}</span></summary>
         <div className="gen-group gen-more-body">
           <label className="ed-row" title="Battles each team plays in the first step of a round: more is steadier, slower"><span>Battles per step</span><input type="number" className="num-input sm" min={6} step={6} value={st.step} onChange={(e) => setSt({ step: Math.max(6, Number(e.target.value) || 24) })} /></label>
           <label className="ed-row" title="Battles for the final check of the best teams (and of a team that reaches your target)"><span>Final check</span><input type="number" className="num-input sm" min={50} step={100} value={st.final} onChange={(e) => setSt({ final: Math.max(50, Number(e.target.value) || 400) })} /></label>
+          <label className="ed-row" title="The most battles a team plays against the same setup (the same units, builds, opponent and rules), over every search and seed. Past it the win rate is known: the result is reused, and the time goes to new teams."><span>Max runs per battle</span><input type="number" className="num-input" min={100} step={500} value={st.maxRuns ?? MAX_RUNS} onChange={(e) => setSt({ maxRuns: Math.max(100, Math.round(Number(e.target.value) || MAX_RUNS)) })} /></label>
+          <label className="check-row" title="After each final check, the top 3 teams play again with slightly changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets, Rumble keys and parts marked confirmed stay as they are): 6 sets of 200 battles each. The range shows next to each team: green steady, yellow falls a bit, red falls a lot.">
+            <input type="checkbox" checked={st.stable !== false} onChange={(e) => setSt({ stable: e.target.checked })} />
+            Check how steady the top teams are (slightly changed builds)
+          </label>
         </div>
       </details>
       <div className="row-btns gen-actions">
@@ -628,6 +669,12 @@ export function GeneratorPanel(props: {
       )}
       {mine && run.error && <p className="error">{run.error}</p>}
       {list.length > 0 && (
+        <p className="muted small gen-stable-note">
+          {list.some((m) => m.stability) ? "The range next to Use: the result with slightly changed builds (green: steady, yellow: falls a bit, red: falls a lot). " : ""}
+          A team may only win because of its exact builds, so check them on both sides.
+        </p>
+      )}
+      {list.length > 0 && (
         <ol className="gen-results">
           {list.map((m) => {
             const alts = aimsOf(m);
@@ -637,6 +684,7 @@ export function GeneratorPanel(props: {
                 <span className="gen-fit" title={`${m.n} battles, 95% range. ${props.assault ? `Ranked by ${aimText(shownAim)}.` : "Win rate."}`}>{fmtFit(m)}<small className="muted"> · {m.n}</small></span>
                 <GenTeam db={db} m={m} variantKeys={variantKeys} fillerKeys={fillerKeys} fillerPool={run.fillerPool} fillerMaxRate={run.fillerMaxRate} maxCc={props.atk.maxCc} assault={props.assault} />
                 <span className="gen-origin muted small" title={m.origin}>{origin.slice(-1)[0]}{origin.length > 1 ? ` (from ${origin[0]})` : ""}</span>
+                {m.stability && <StableChip m={m} assault={props.assault} />}
                 <button className="small-btn" onClick={() => props.onUse(plainTeam(m.team), `Generated: ${origin[0]}`)}>Use</button>
                 <button className="small-btn" onClick={() => props.onSave(plainTeam(m.team), `Generated vs ${props.def.meta?.title ?? "opponent"}`)}>Save</button>
                 {m.timing && <GpTimingLine s={m.timing} at={m.team.gpLaunch} />}
@@ -654,6 +702,12 @@ export function GeneratorPanel(props: {
       )}
     </details>
   );
+}
+
+/** A result's stability check (src/engine/genStable.ts): its range, colored by how far it falls. */
+function StableChip(props: { m: Measured; assault: boolean }) {
+  const t = stabilityText(props.m.stability!, props.assault);
+  return <span className={`gen-stable-chip small fall-${t.level}`} title={t.title}>{t.short}</span>;
 }
 
 /**

@@ -18,10 +18,12 @@ heal:
 
 | Step | What it does |
 |---|---|
-| Normal attack | {{g:0.6}} x ATK |
-| Power attack | {{g:0.9}} x ATK |
-| Full attack | {{g:1.5}} x ATK |
-| Heal Lv 1 / Lv 2 / Lv 3 | {{g:0.3}} / {{g:0.6}} / 1.0 x the healer's RCV |
+| Normal attack | Damage: {{g:0.6}} x ATK |
+| Power attack | Damage: {{g:0.9}} x ATK |
+| Full attack | Damage: {{g:1.5}} x ATK |
+| Heal Lv 1 | Heals {{g:0.3}} x the healer's RCV |
+| Heal Lv 2 | Heals {{g:0.6}} x the healer's RCV |
+| Heal Lv 3 | Heals 1.0 x the healer's RCV |
 
 A special doesn't use up a step: the step it skipped comes next time.
 
@@ -51,6 +53,6 @@ A unit hit by special damage after it has arrived but before its hit cancels its
 - **Self heal:** the unit doesn't move. At full HP the step becomes a Normal attack instead (the pattern still moves
   on).
 - **Healing a teammate:** the unit goes behind the free teammate with the lowest HP share, heals it and everyone of its
-  team within the heal's area, and stays there. A Small heal reaches {{g:1 tile}} around the healed teammate; Medium
-  and Large reach 1.6 and 2.78 tiles (not measured yet).
+  team within the heal's area, and stays there. The heal's area is a circle around the healed teammate: Small has a radius of {{g:1 tile}}, Medium 1.6 tiles and
+  Large 2.78 tiles (Medium and Large not measured yet).
 - **RCV Bind** stops all healing of the bound unit, from heals, abilities and specials alike.

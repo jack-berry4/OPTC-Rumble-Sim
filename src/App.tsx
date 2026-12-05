@@ -13,7 +13,7 @@ import { APP_DEFAULT_RULES, type GlobalRule } from "./engine/rules";
 import { DEV_EXTRAS } from "./devExtras";
 import { FEATURES } from "./features";
 import { RecentPanel } from "./ui/RecentPanel";
-import { SavedTeamsList, TeamsDialog, SIDE_NAMES, type BuiltInList, type Side } from "./ui/TeamLibrary";
+import { GenAutoAddSetting, SavedTeamsList, TeamsDialog, SIDE_NAMES, type BuiltInList, type Side } from "./ui/TeamLibrary";
 import { AUTHOR_MAX, AUTHOR_PLACEHOLDER, cleanAuthor, teamOnly, type SavedTeam, type TeamShare } from "./engine/teamCode";
 import { DefaultBuild, SearchOptions, TeamEditor, type BoxLink, type Dnd, type SlotRef } from "./ui/TeamEditor";
 import { usePersistedChoice, usePersistedFlag } from "./ui/persist";
@@ -39,6 +39,7 @@ import { fixSide, GP_MATCHES, otherTeamUnits, setupPlayable, sidePlayable, withT
 import type { GenGpParty } from "./ui/Generator";
 import { DEFAULT_GP_RUN, GpPartyPanel, type GpRunOptions } from "./ui/GpParty";
 import { GpSeasonBanner } from "./ui/GpSeasonBanner";
+import { SourceSwitch, type Source } from "./ui/SourceSwitch";
 import { startGpRun, stopGpRun, useGpRun } from "./ui/gpRunStore";
 import { simPool } from "./ui/simPool";
 import { mergeSweeps } from "./engine/gpSweep";
@@ -271,6 +272,8 @@ function Sim({ db }: { db: UnitDb }) {
     };
     return { season: gpSeason, atk: side("atk"), def: side("def") };
   };
+  /** Assault Rumble's boss team: picked from the game's or your own (display; user 2026-12-04). */
+  const [bossSource, setBossSource] = usePersistedChoice<Source>("rumble-sim-boss-source", ["game", "mine"], "game");
   const [assault, setAssault] = useState<AssaultSettings>(() => migrateAssault(loadJson<AssaultSettings>(ASSAULT_KEY)));
   /** The boss being edited (Assault Rumble): its position on the boss team, and whether it's new. */
   const [bossEdit, setBossEdit] = useState<{ index: number; boss: BossDef; isNew: boolean }>();
@@ -331,9 +334,14 @@ function Sim({ db }: { db: UnitDb }) {
     const saved = loadJson<GlobalRule[]>(RULES_KEY)?.filter((r) => !r.source?.startsWith("assault:"));
     return !saved || JSON.stringify(saved) === JSON.stringify(APP_DEFAULT_RULES);
   });
+  /** Pirate Rumble's rules from the game (locked) or your own (user 2026-12-04). */
+  const [rulesSource, setRulesSource] = usePersistedChoice<Source>("rumble-sim-rules-source", ["game", "mine"], rulesFollow ? "game" : "mine");
   /** Grand Party: your own rules for both teams, besides the season's (user 2026-12-01). */
   const [gpRules, setGpRules] = useState<GlobalRule[]>(() => loadJson<GlobalRule[]>(GP_RULES_KEY) ?? []);
   useEffect(() => saveJson(GP_RULES_KEY, gpRules), [gpRules]);
+  /** Grand Party's rules come from your own rule set: then your extra rules count too; the game's season has none (user 2026-12-05). */
+  const gpMine = gpRuleSet.use === "mine" && !!gpRuleSet.set;
+  const gpExtraRules = useMemo(() => (gpMine ? gpRules : []), [gpMine, gpRules]);
   const [assaultRules, setAssaultRules] = useState<GlobalRule[]>(() => loadJson<GlobalRule[]>(ASSAULT_RULES_KEY) ?? (loadJson<GlobalRule[]>(RULES_KEY) ?? []).filter((r) => r.source?.startsWith("assault:")));
   const [savedBossTeams, setSavedBossTeams] = useState<SavedBossTeam[]>(() => loadJson<SavedBossTeam[]>(BOSS_TEAMS_KEY) ?? []);
   const [bossLibrary, setBossLibrary] = useState(false);
@@ -684,7 +692,7 @@ function Sim({ db }: { db: UnitDb }) {
   const genAssumesBreak = mode === "assault" && !assaultImmortal(assault);
   /** The rules of this mode's battles: Pirate Rumble's global rules, the boss team's in Assault Rumble, your own in
    *  Grand Party (besides the season's: user 2026-12-01). */
-  const modeRules = mode === "rumble" ? rules : mode === "assault" ? assaultRules : gpRules;
+  const modeRules = mode === "rumble" ? rules : mode === "assault" ? assaultRules : gpExtraRules;
   /** What a battle in this mode needs besides the teams; `many` (the win rate): with the GP special timing search. */
   const modeOpts = (many = false): RunModeOptions => (mode === "gp" ? { mode, gp: gpOptions(gp), ...(many && gpSweepAt ? { gpSweep: { at: gpSweepAt } } : {}) } : mode === "assault" ? { mode, assault: { zeroTakenPct: assault.zeroTakenPct, immortal: assaultImmortal(assault) }, scoring: assault } : {});
 
@@ -777,11 +785,11 @@ function Sim({ db }: { db: UnitDb }) {
     // what a run found for their "worst for you" plans comes from the run: not part of what it's for
     const { planFound: _f, ...def } = gpSetup.def;
     void _f;
-    const str = JSON.stringify([gpSetup.atk, def, gpRuleSet.use === "mine" && gpRuleSet.set ? gpRuleSet.set : gp.season, gp.start, gpRules]);
+    const str = JSON.stringify([gpSetup.atk, def, gpRuleSet.use === "mine" && gpRuleSet.set ? gpRuleSet.set : gp.season, gp.start, gpExtraRules]);
     let h = 0;
     for (let i = 0; i < str.length; i++) h = (Math.imul(h, 31) + str.charCodeAt(i)) | 0;
     return `${str.length}:${h}`;
-  }, [gpSetup, gp.season, gp.start, gpRules, gpRuleSet]);
+  }, [gpSetup, gp.season, gp.start, gpExtraRules, gpRuleSet]);
   /** The generator's view of the full GP (others' units, the leader on this team, the whole-GP score). */
   const genGp: GenGpParty | undefined = mode === "gp" && gpSetup ? {
     match: gpSetup.match,
@@ -838,7 +846,7 @@ function Sim({ db }: { db: UnitDb }) {
           const inAtk = k === 0 ? gp.start?.atk ?? 0 : last?.match[k]?.inAtk ?? 0, inDef = k === 0 ? gp.start?.def ?? 0 : last?.match[k]?.inDef ?? 0;
           const atkT = gpRunTeams("atk", setupNow)[k]!, defT = { ...setupNow.def.teams[k]!, gpLaunch: undefined };
           const parts = await Promise.all(Array.from({ length: simPool().size }, (_, i) => lane.run({
-            atk: atkT, def: defT, battles: 200, seed, rules: gpRules, vary: "all", start: i, step: simPool().size, units,
+            atk: atkT, def: defT, battles: 200, seed, rules: gpExtraRules, vary: "all", start: i, step: simPool().size, units,
             modeOpts: { mode: "gp", gp: { season: gpSeason, atk: { startPct: inAtk }, def: { startPct: inDef } }, gpSweep: { at, side: "def" } },
           })));
           const sw = parts.map((x) => x.gpSweep).reduce((a, b) => mergeSweeps(a, b));
@@ -850,7 +858,7 @@ function Sim({ db }: { db: UnitDb }) {
     }
     const atkTeams = gpRunTeams("atk", setupNow), defTeams = gpRunTeams("def", setupNow);
     startGpRun(gpRunKey, {
-      atk: atkTeams[0]!, def: defTeams[0]!, battles: gpRunOpts.runs, seed, rules: gpRules, vary: "all", units,
+      atk: atkTeams[0]!, def: defTeams[0]!, battles: gpRunOpts.runs, seed, rules: gpExtraRules, vary: "all", units,
       gpRun: { atk: atkTeams, def: defTeams, gp: { season: gpSeason }, start: { atk: gp.start?.atk ?? 0, def: gp.start?.def ?? 0 }, orders: gpRunOpts.orders, noSpecial: gpRunOpts.noSpecial },
     }, mergeSummaries);
   };
@@ -965,6 +973,7 @@ function Sim({ db }: { db: UnitDb }) {
               Hide 5★ units that have a 6★ form
             </label>
           </div>
+          <GenAutoAddSetting />
           <div className="settings-row">
             <span className="settings-label">Default build</span>
             <select value={defaultBuildLabel} onChange={(e) => setDefaultBuildLabel(e.target.value)} title="The quick build a unit gets when you add it to a team or a box; also what the screenshot import and the team generator start from">
@@ -1028,14 +1037,23 @@ function Sim({ db }: { db: UnitDb }) {
       {mode === "assault" && (
         <section className="card mode-card assault-top">
           <h3>Assault Rumble: boss team <span className="muted small">— the game's boss teams come with their own rules</span></h3>
-          <GameBossLoader owned={new Set(box.map((m) => m.unitId))} onLoad={loadGameBossTeam}
-            trusty={assault.trusty} onTrusty={(trusty) => setAssault((a) => ({ ...a, trusty, modifiers: a.modifiers.map((m) => (m.id === "trusty" ? { ...m, mult: trusty.mult } : m)) }))} />
-          <div className="row-btns">
-            <button onClick={() => setBossLibrary(true)} title="Save this boss team (with its rules and Assault Lv) or load a saved one / a code">Save / load boss teams…</button>
-          </div>
+          <SourceSwitch what="Boss team" value={bossSource} onChange={setBossSource}
+            gameTitle="A season's boss team at an Assault Lv, with its rules, from the game's data"
+            mineTitle="A boss team you build (on the defending team below) or saved" />
+          {bossSource === "game" ? (
+            <GameBossLoader owned={new Set(box.map((m) => m.unitId))} onLoad={loadGameBossTeam}
+              autoLoad={def.members.every((m) => !m)}
+              trusty={assault.trusty} onTrusty={(trusty) => setAssault((a) => ({ ...a, trusty, modifiers: a.modifiers.map((m) => (m.id === "trusty" ? { ...m, mult: trusty.mult } : m)) }))} />
+          ) : <p className="muted small">Build the bosses on the boss team below (Customize there), or load one you saved.</p>}
+          {bossSource === "mine" && (
+            <div className="row-btns">
+              <button onClick={() => setBossLibrary(true)} title="Save this boss team (with its rules and Assault Lv) or load a saved one / a code">Save / load boss teams…</button>
+            </div>
+          )}
           <details className="mini">
             <summary>Rules for this boss team ({assaultRules.length})</summary>
-            <RulesEditor db={db} rules={assaultRules} onChange={setAssaultRules} />
+            {bossSource === "game" && <p className="muted small">The game's rules for this boss team: switch to My own to change them.</p>}
+            <RulesEditor db={db} rules={assaultRules} locked={bossSource === "game"} onChange={setAssaultRules} />
           </details>
           <details className="mini">
             <summary>Score settings</summary>
@@ -1062,8 +1080,8 @@ function Sim({ db }: { db: UnitDb }) {
             <AccountCc value={def.maxCc} onChange={(cc) => setDef({ ...def, maxCc: cc })} />
           </div>
           <h4>Global rules</h4>
-          <RuleSets rules={rules} follow={rulesFollow} onFollow={setRulesFollow} onRules={(r, what) => { setRules(r); setNotice(`Rules: ${what}.`); }} />
-          <RulesEditor db={db} rules={rules} onChange={(r) => { setRules(r); setRulesFollow(false); }} />
+          <RuleSets rules={rules} follow={rulesFollow} onFollow={setRulesFollow} view={rulesSource} onView={setRulesSource} onRules={(r, what) => { setRules(r); setNotice(`Rules: ${what}.`); }} />
+          <RulesEditor db={db} rules={rules} locked={rulesSource === "game"} onChange={(r) => { setRules(r); setRulesFollow(false); }} />
         </ModeCard>
       )}
       {mode === "gp" && (
@@ -1072,11 +1090,16 @@ function Sim({ db }: { db: UnitDb }) {
             <span className="settings-label">Opponent account</span>
             <AccountCc value={def.maxCc} onChange={(cc) => setDef({ ...def, maxCc: cc })} />
           </div>
-          <GpSettings file={gpFile} error={gpFileError} seasonId={gp.season} season={gpSeasonData} onSeason={(season) => setGp({ ...gp, season })} />
-          <GpRuleSetPanel db={db} file={gpFile} season={gpSeasonData} state={gpRuleSet} onState={setGpRuleSet} owned={boxIds} onNotice={setNotice} />
-          <h4>Your own rules</h4>
-          <p className="muted small">For both teams, on top of the rules above.</p>
-          <RulesEditor db={db} rules={gpRules} onChange={setGpRules} />
+          <h4>Rules</h4>
+          <GpRuleSetPanel db={db} file={gpFile} season={gpSeasonData} state={gpRuleSet} onState={setGpRuleSet} owned={boxIds} onNotice={setNotice}
+            gameView={<GpSettings file={gpFile} error={gpFileError} seasonId={gp.season} season={gpSeasonData} onSeason={(season) => setGp({ ...gp, season })} />} />
+          {gpMine && (
+            <>
+              <h4>Your own rules</h4>
+              <p className="muted small">For both teams, on top of the rules above.</p>
+              <RulesEditor db={db} rules={gpRules} onChange={setGpRules} />
+            </>
+          )}
         </ModeCard>
       )}
       {mode === "gp" && gpSetup && (
@@ -1114,6 +1137,8 @@ function Sim({ db }: { db: UnitDb }) {
           db={db}
           presets={presets}
           maxCc={atk.maxCc}
+          box={box}
+          inBox={boxName}
           onClose={() => setImporting(false)}
           onGpParty={loadGpParty}
           onTeam={(side, t, title) => loadTeam({ title: `Imported: ${title.replace(/^the /, "")}`, authors: [], team: { ...t, maxCc: (side === "atk" ? atk : def).maxCc, leader: t.leader ?? (side === "atk" ? atk : def).leader } }, side)}
@@ -1193,6 +1218,7 @@ function Sim({ db }: { db: UnitDb }) {
             {mode === "assault" ? "Score" : "Win rate"}{" "}
             {progress && <span className="muted">(running: {progress.done.toLocaleString()}/{progress.total.toLocaleString()})</span>}
             {stopped && <span className="muted">(stopped at {stopped.done.toLocaleString()}/{stopped.total.toLocaleString()})</span>}
+            {!progress && <button className="icon card-close" title="Close the win rate" aria-label="Close the win rate" onClick={clearWin}>✕</button>}
           </h3>
           {summary?.score && <ScoreSummary score={summary.score} onPick={pickSeed} />}
           {summary && !summary.score && (
@@ -1270,29 +1296,44 @@ function Sim({ db }: { db: UnitDb }) {
         </div>
       )}
 
-      <footer className="site-foot muted small">
-        <p>{dataAsOf()}</p>
-        <p>
-          Version {__APP_VERSION__}, built {new Date(`${__BUILD_DATE__}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-          {" · "}<button className="link" onClick={() => setWiki("changelog")}>What's new</button>
-        </p>
-        <p>
+      <footer className="site-foot small">
+        <nav className="site-foot-bar" aria-label="About the site">
+          <b className="site-foot-name">OPTC Rumble Sim</b>
+          <button className="link" onClick={() => setWiki("changelog")} title={`Built ${foot.built}`}>Version {__APP_VERSION__}: what's new</button>
+          <a href="https://github.com/jack-berry4/OPTC-Rumble-Sim/issues" target="_blank" rel="noreferrer">Report a bug or a wrong mechanic</a>
+          <a href="https://forms.gle/E6Jy2qPQkJuv1TPR8" target="_blank" rel="noreferrer">Feedback form</a>
+        </nav>
+        <div className="site-foot-cols">
+          <section>
+            <h4>Credits</h4>
+            <p>Unit data from <a href="https://2shankz.github.io/optc-db.github.io/" target="_blank" rel="noreferrer">OPTC-DB</a> (GPL-3.0).</p>
+            <p>
+              Example teams from{" "}
+              <a href="https://docs.google.com/spreadsheets/d/1IvYZjjs9SAMF9L_Wj9ql-5hqg5tgcOVNYvfFZSKWroI" target="_blank" rel="noreferrer">Nydato's Rumble Sheet</a>.
+            </p>
+            <p className="site-shoutout">
+              Shoutout to 2Shankz,{" "}
+              <a href="https://www.youtube.com/@OmaeOPTC" target="_blank" rel="noreferrer">OmaeOPTC</a>
+              {" "}and Ark Maxim Alliance.
+            </p>
+          </section>
+          <section>
+            <h4>Your data</h4>
+            <p>Your teams, boxes and settings stay in this browser.</p>
+            <p>Screenshots and videos are read on your own device and never uploaded.</p>
+          </section>
+          {foot.dates.length > 0 && (
+            <section>
+              <h4>Data as of</h4>
+              <dl className="site-foot-dates">
+                {foot.dates.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </section>
+          )}
+        </div>
+        <p className="site-foot-legal">
           OPTC Rumble Sim is a fan-made tool, not affiliated with or endorsed by Bandai Namco Entertainment. ONE PIECE ©
           Eiichiro Oda / Shueisha, Toei Animation; game art from ONE PIECE Treasure Cruise © Bandai Namco Entertainment.
-        </p>
-        <p>
-          Unit data from <a href="https://2shankz.github.io/optc-db.github.io/" target="_blank" rel="noreferrer">OPTC-DB</a> (GPL-3.0).
-          Default teams and the generator's base teams from{" "}
-          <a href="https://docs.google.com/spreadsheets/d/1IvYZjjs9SAMF9L_Wj9ql-5hqg5tgcOVNYvfFZSKWroI" target="_blank" rel="noreferrer">Nydato's Rumble Sheet</a>
-          {" "}(credit: Nydato). Your teams, boxes and settings stay in this browser: screenshots and
-          videos are read on your own device and never uploaded.
-          {" "}<a href="https://github.com/jack-berry4/OPTC-Rumble-Sim/issues" target="_blank" rel="noreferrer">Report a bug or a wrong mechanic</a>
-          {" · "}<a href="https://forms.gle/E6Jy2qPQkJuv1TPR8" target="_blank" rel="noreferrer">Feedback form</a>.
-        </p>
-        <p className="site-shoutout">
-          Shoutout to 2Shankz,{" "}
-          <a href="https://www.youtube.com/@OmaeOPTC" target="_blank" rel="noreferrer">OmaeOPTC</a>
-          {" "}and Ark Maxim Alliance
         </p>
       </footer>
     </main>
@@ -1451,17 +1492,15 @@ function UnitTable({ result }: { result: SimResult }) {
 }
 
 /** "Data as of: units (OPTC-DB) Nov 23, 2026 · game data Nov 19 · ..." from the build (vite.config.ts). */
-function dataAsOf(): string {
-  const day = (d?: string) => d && new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+/** The footer's dates: when each data source was last synced, and when the site was built. */
+function footInfo(): { dates: [string, string][]; built: string } {
+  const day = (d?: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
   const d = __DATA_DATES__;
-  const parts = [
-    d.units && `units (OPTC-DB) ${day(d.units)}`,
-    d.game && `game data ${day(d.game)}`,
-    d.sheet && `Nydato's sheet ${day(d.sheet)}`,
-    d.meta && `base teams ${day(d.meta)}`,
-  ].filter(Boolean);
-  return parts.length ? `Data as of: ${parts.join(" · ")}.` : "";
+  const dates = ([["Units (OPTC-DB)", d.units], ["Game data", d.game], ["Nydato's sheet", d.sheet], ["Base teams", d.meta]] as [string, string | undefined][])
+    .filter(([, v]) => v).map(([k, v]): [string, string] => [k, day(v)]);
+  return { dates, built: day(__BUILD_DATE__) };
 }
+const foot = footInfo();
 
 function Unsupported({ data }: { data: Record<string, number> }) {
   const entries = Object.entries(data).sort((a, b) => b[1] - a[1]);

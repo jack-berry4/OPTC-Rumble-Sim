@@ -47,11 +47,14 @@ Ranges are aimed at the special's target (the unit it walked up to):
 
 | Range | Size |
 |---|---|
-| Radial small | {{g:1.2 tiles}} |
-| Radial medium | {{g:2.3 tiles}} |
-| Radial large | 3.6 tiles |
+| Radial small | Radius {{g:1.2 tiles}} |
+| Radial medium | Radius {{g:2.3 tiles}} |
+| Radial large | Radius 3.6 tiles (not measured yet) |
 | Forward (small / medium / large) | a band from the caster through its target, 150 / 300 / 500 px long and 80 px wide (not measured yet) |
 | Sideways (small / medium / large) | a band across the caster's line, centered on the target, 150 / 300 / 500 px long and 80 px thick (not measured yet) |
 
-A tile is one step along a row of the field, about 94 px. Buff and debuff parts reach 90% as far as the damage parts
-(not measured yet).
+A tile is one step along a row of the field, about 94 px.
+
+::diagram ranges
+
+Buff and debuff parts reach 90% as far as the damage parts (not measured yet).

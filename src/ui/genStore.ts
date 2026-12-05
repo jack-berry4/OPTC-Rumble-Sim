@@ -49,3 +49,18 @@ export async function saveSearch(mode: string, s: SavedSearch): Promise<boolean>
 export async function clearSearch(mode: string): Promise<void> {
   await run("readwrite", (st) => st.delete(mode));
 }
+
+/** The measurements shared by battle setup (src/engine/genState.ts `Matchups`), saved apart from the searches. */
+const MATCHUPS = "__matchups";
+/** Room for them (bytes, roughly). */
+export const MATCHUP_BUDGET = 4_000_000;
+type SavedMatchups = { v: 1; entries: [string, import("../engine/generator").BenchEntry][] };
+
+export async function loadMatchups(): Promise<SavedMatchups["entries"]> {
+  const s = await run<SavedMatchups>("readonly", (st) => st.get(MATCHUPS) as IDBRequest<SavedMatchups>);
+  return s && s.v === 1 && Array.isArray(s.entries) ? s.entries : [];
+}
+
+export async function saveMatchups(entries: SavedMatchups["entries"]): Promise<boolean> {
+  return (await run("readwrite", (st) => st.put({ v: 1, entries } satisfies SavedMatchups, MATCHUPS))) !== undefined;
+}

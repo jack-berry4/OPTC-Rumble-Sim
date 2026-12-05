@@ -24,18 +24,26 @@ Many teams play a few battles; after each step the weaker two thirds drop out an
 | 9 | 648 |
 | 3 | 1,944 |
 
+**Max runs per battle** (5,000 by default, in Advanced): no team plays the same setup (units, builds, opponent, rules)
+more than that, over every search and every seed. Past that its result is known, so it's reused and the time goes to
+new teams.
+
 ## The phases
 
 1. **Units.** Picks the units it may use and their builds (plus low-level death-special copies and support recruits,
    if ticked). With your box it uses each unit's strongest copy; for death-special units it can also use a low-level
    extra copy (or the 5★ form) from your box, shown with a **Lv** badge.
 2. **Starting teams.** Tries the site's base teams (a unit you don't have is replaced by a listed substitute or a
-   similar unit), your teams, and a team built around each group your units boost. The best 4 go on.
+   similar unit), your teams, teams generated before (from your box for a box search, else from every unit), and a
+   team built around each group your units boost. The best 4 go on.
 3. **Single changes.** Swaps one unit in, or swaps two places (order, bench). A change that beats the team replaces
    it; repeat. With bench fillers on, rarely used bench places become fillers at the start of each round.
 4. **Two-unit changes.** Only when no single change helps: two changes at once, for units that only work together.
 5. **Final check.** The 5 best teams play many more battles, so the ranking is solid. A team that reaches your target
-   win rate (or score) is checked the same way, then the search stops.
+   win rate (or score) is checked the same way, then the search stops. Then the top 3 play again with slightly
+   changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets and Rumble keys stay as entered). The range of
+   results shows next to each team's Use button, green when it hardly changes, yellow when it falls a bit, red when it
+   falls a lot (the team depends on the builds being exactly as set).
 6. **Bigger changes.** If it keeps going: rebuilds part of the best team, then improves again. The best team found
    stays on top.
 
@@ -63,6 +71,12 @@ score) and for the team conditions it keeps, not for what it does in the battle.
 
 Below Assault Lv 10 the game's bosses go down like any unit. The generator still treats them as going into Break at
 0 HP (staying in, with all damage counting), and says so when you run it: its scores are for comparing teams.
+
+## Generated teams
+
+When a run ends or is stopped, its top team goes to the **Generated** tab of your saved teams, with its result, mode
+and whether it came from your box. Delete any you don't want, or turn this off in the site settings. Later searches
+start from them.
 
 ## Pause and resume
 

@@ -51,6 +51,8 @@ const TAG_IDS: Record<number, string> = { 1001: "Straw Hat Pirates", 3003: "Gian
 /** ArenaEffect name -> simulator stat and the game's amount per level (docs/MECHANICS.md "Buffs and debuffs"). */
 const STAT_EFFECTS: Record<string, [Attribute, number]> = {
   Health: ["HP", 250], Attack: ["ATK", 75], Defense: ["DEF", 25], Speed: ["SPD", 5], Healing: ["RCV", 50], Recovery: ["RCV", 50],
+  // "RCV Up Lv.5" = Restoration 250 (Kizaru, Beckman, Avalo Pizarro, Moria; 2026-12-04)
+  Restoration: ["RCV", 50],
   SkillSpeed: ["Special CT", 3], Critical: ["Critical Hit", 1], CriticalRate: ["Critical Hit", 1], Guard: ["Guard", 1], Accuracy: ["Accuracy", 1], BlowAway: ["Blow Away", 1],
 };
 
@@ -65,6 +67,19 @@ function targetFrom(t: GameEffect | undefined): Effect["targeting"] {
 }
 function triggerCondition(tr: GameEffect | undefined): Condition | undefined {
   if (!tr || !tr.type) return undefined;
+  // "when remaining HP is 1% or below" (Ace: Riot Flame Wolf, Nusjuro): less_than_or_equal_to 0.01
+  if (tr.type === 1 && tr.less_than_or_equal_to != null) return { type: "stat", stat: "HP", comparator: "below", count: Number(tr.less_than_or_equal_to) * 100 + 0.01 } as Condition;
+  // "if there are 5 or more [Giant] enemies" (Akainu): the enemy team's make-up, as "N or more [X] enemies" on units
+  if (tr.type === 40 && tr.value_greater_than_or_equal_to != null) {
+    const tags = ((tr.character_tags as number[] | undefined) ?? []).map((x) => `[${TAG_IDS[x] ?? x}]`);
+    return { type: tr.team === "ENEMY" ? "enemies" : "crew", composition: true, comparator: "more", count: tr.value_greater_than_or_equal_to, targets: tags } as unknown as Condition;
+  }
+  // "after receiving damage, up to 7 times ..." (14), "after dealing damage, ..." (13), "after receiving Paralysis /
+  // Provoke, up to 2 times ..." (34, id 4 / 3: the text lists Paralysis first): ability triggers; no affect_count = every time
+  const times = tr.affect_count != null ? { count: Number(tr.affect_count) } : {};
+  if (tr.type === 14) return { type: "trigger", stat: "takes damage", ...times } as unknown as Condition;
+  if (tr.type === 13) return { type: "trigger", stat: "hit", ...times } as unknown as Condition;
+  if (tr.type === 34 && (tr.id === 4 || tr.id === 3)) return { type: "trigger", stat: tr.id === 4 ? "receives Paralysis" : "receives Provoke", ...times } as unknown as Condition;
   if (tr.type === 3 && tr.value_greater_than_or_equal_to != null) return { type: "time", comparator: "after", count: tr.value_greater_than_or_equal_to };
   if (tr.type === 3 && tr.value_less_than != null) return { type: "time", comparator: "first", count: tr.value_less_than };
   if (tr.type === 2 && tr.value_less_than_or_equal_to != null) return { type: "time", comparator: "remaining", count: tr.value_less_than_or_equal_to };
@@ -78,6 +93,8 @@ export function abilityEffects(data: { data: GameEffect[] } | null | undefined, 
     const name = String(d.effect?.name ?? "").replace("ArenaEffect::", "");
     const stat = STAT_EFFECTS[name];
     const cond = triggerCondition(d.trigger);
+    const other = otherAbilityPart(d, cond);
+    if (other) { effects.push(other); continue; }
     if (!stat || (d.trigger?.type && !cond)) { notes.push(`ability part not read: ${name || JSON.stringify(d.effect)}${d.trigger?.type && !cond ? ` (trigger ${JSON.stringify(d.trigger)})` : ""}`); continue; }
     const v = Number(d.effect.value ?? 0);
     const level = Math.round(Math.abs(v) / stat[1]);
@@ -88,12 +105,34 @@ export function abilityEffects(data: { data: GameEffect[] } | null | undefined, 
   return { effects, notes };
 }
 
+/**
+ * Boss ability parts that aren't stat levels: Shield (effect type 14, 600 per level: Akainu "self Shield Lv.4" = 2400,
+ * Olin Lv.1 = 600), Special CT charge (ArrivalEffect::SkillGauge::Charge: "when appearing on the field, self Special
+ * CT 60% reduction", Ju Peter; with a trigger, Nusjuro's "after dealing damage, self Special CT 5% reduction") and
+ * HP % healing (ArrivalEffect::Healing::Percent: "after receiving damage, self HP 3% healing", Nusjuro).
+ */
+function otherAbilityPart(d: GameEffect, cond: Condition | undefined): Effect | undefined {
+  const name = String(d.effect?.name ?? "").replace("ArenaEffect::", "");
+  const tt = d.trigger?.type;
+  if (tt && !cond) return undefined;
+  const at = cond ? { condition: cond } : {};
+  const pct = Math.round(Number(d.effect?.coefficient ?? 0) * 1000) / 10;
+  if (!name && d.effect?.type === 14) {
+    return { effect: "buff", attributes: ["Shield"], level: Math.round(Number(d.effect.value ?? 0) / 600), targeting: targetFrom(d.target), ...at };
+  }
+  if (name === "ArrivalEffect::SkillGauge::Charge" || name === "ArrivalEffect::Healing::Percent") {
+    const e: Effect = name.includes("SkillGauge") ? { effect: "recharge", type: "Special CT", amount: pct } as Effect : { effect: "recharge", type: "percentage", amount: pct } as Effect;
+    return { ...e, targeting: targetFrom(d.target), ...(tt ? at : { onArrival: true }) } as Effect;
+  }
+  return undefined;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Resistances (game JSON)
 // ---------------------------------------------------------------------------------------------------------------
 const RESISTS: Record<string, string> = {
   ForcedExit: "Forced Out", ActiveSkillBind: "Special Bind", ActBind: "Action Bind", Paralyze: "Paralysis", Confusion: "Confusion",
-  HealingBind: "RCV Bind", SkillGaugeDischarge: "Special CT Delay", Poison: "Damage Over Time", DamageOverTime: "Damage Over Time",
+  HealingBind: "RCV Bind", SkillGaugeDischarge: "Special CT Delay", Poison: "Damage Over Time", DamageOverTime: "Damage Over Time", DamageOnTime: "Damage Over Time",
   HalfStatus: "Half Stats", StatusHalf: "Half Stats", Provocation: "Provoke",
 };
 export function resistances(data: { data: GameEffect[] } | null | undefined, text = ""): { resilience: Resilience[]; notes: string[] } {
@@ -194,11 +233,13 @@ function who(w: string): Pick<Effect, "targeting" | "range"> | undefined {
     return { targeting: { targets: ["crew"], count: num(t[1]!), priority: t[2] === "high" ? "highest" : "lowest", stat: STATS[t[3]!] ?? (t[3]!.toUpperCase() as Attribute) } };
   }
   if ((t = w.match(/^(\d+) teammates?$/))) return { targeting: { targets: ["crew"], count: num(t[1]!) } };
+  // "teammates (not including self)" (Shanks 661xx): the crew but the user
+  if (w === "teammates (not including self)" || w === "teammates (excluding self)") return { targeting: { targets: ["crew"], excludes: ["self"] } };
   // '"Monkey D. Luffy" teammates'
   if ((t = w.match(/^"(.+)" teammates?$/))) return { targeting: { targets: ["crew"], families: [t[1]!] } as NonNullable<Effect["targeting"]> };
   // "enemies with Paralysis", "2 enemies with Paralysis"
   if ((t = w.match(/^(?:(\d+) )?enem(?:y|ies) with (paralysis|action bind|special bind|confusion|damage over time|provoke|half stats)$/)) && !/^(\d+ )?enem(?:y|ies) with (high|low)/.test(w)) {
-    const st = STATUS[t[2]!] ?? t[2]!.replace(/\w/g, (ch) => ch.toUpperCase());
+    const st = STATUS[t[2]!] ?? t[2]!.replace(/\b\w/g, (ch) => ch.toUpperCase());
     return { targeting: { targets: ["enemies"], ...(t[1] ? { count: num(t[1]) } : {}), status: [st] } as NonNullable<Effect["targeting"]> };
   }
   if (w === "self") return { targeting: { targets: ["self"] } };
@@ -218,20 +259,20 @@ function who(w: string): Pick<Effect, "targeting" | "range"> | undefined {
     return { targeting: { targets: ["enemies"], count: countOf(m[1]), priority: m[2] === "high" ? "highest" : "lowest", stat: STATS[m[3]!] ?? (m[3]!.toUpperCase() as Attribute) } };
   }
   if ((m = w.match(/^(\d+) enem(?:y|ies)$/))) return { targeting: { targets: ["enemies"], count: countOf(m[1]) } };
-  // "QCK-type enemies", "1 STR/DEX/QCK-type enemy", "Shooter class enemies", "SPT Style enemies"
-  if ((m = w.match(/^(?:(\d+) )?((?:str|dex|qck|psy|int)(?:\/(?:str|dex|qck|psy|int))*)-type enem(?:y|ies)$/))) {
+  // "QCK-type enemies", "1 STR/DEX/QCK-type enemy", "Shooter class enemies", "SPT Style enemies"; the same with "teammates" ("ATK Style teammates" Perona / Moria, "Powerhouse class teammates" Uta)
+  if ((m = w.match(/^(?:(\d+) )?((?:str|dex|qck|psy|int)(?:\/(?:str|dex|qck|psy|int))*)-type (?:enem(?:y|ies)|teammates?)$/))) {
     return { targeting: { targets: m[2]!.split("/").map((x) => `[${x.toUpperCase()}]`) as never, count: countOf(m[1]) } };
   }
   // "2 Free Spirit enemies": a class without the word "class"
-  if ((m = w.match(/^(?:(\d+) )?(fighter|slasher|shooter|striker|driven|free spirit|cerebral|powerhouse) enem(?:y|ies)$/))) {
-    return { targeting: { targets: [m[2]!.replace(/\w/g, (ch) => ch.toUpperCase())] as never, count: countOf(m[1]) } };
+  if ((m = w.match(/^(?:(\d+) )?(fighter|slasher|shooter|striker|driven|free spirit|cerebral|powerhouse) (?:enem(?:y|ies)|teammates?)$/))) {
+    return { targeting: { targets: [m[2]!.replace(/\b\w/g, (ch) => ch.toUpperCase())] as never, count: countOf(m[1]) } };
   }
-  if ((m = w.match(/^(?:(\d+) )?([a-z ]+?(?:\/[a-z ]+?)*) class enem(?:y|ies)$/))) {
+  if ((m = w.match(/^(?:(\d+) )?([a-z ]+?(?:\/[a-z ]+?)*) class (?:enem(?:y|ies)|teammates?)$/))) {
     const cls = m[2]!.split("/").map((x) => x.trim().replace(/\b\w/g, (ch) => ch.toUpperCase()));
     return { targeting: { targets: cls as never, count: countOf(m[1]) } };
   }
-  if ((m = w.match(/^(?:(\d+) )?(atk|def|spt|dbf|rcv|bal)(?:\/(atk|def|spt|dbf|rcv|bal))* style enem(?:y|ies)$/))) {
-    const styles = w.replace(/ style enem(?:y|ies)$/, "").replace(/^\d+ /, "").split("/").map((x) => `${x.toUpperCase()}-Style`);
+  if ((m = w.match(/^(?:(\d+) )?(atk|def|spt|dbf|rcv|bal)(?:\/(atk|def|spt|dbf|rcv|bal))* style (?:enem(?:y|ies)|teammates?)$/))) {
+    const styles = w.replace(/ style (?:enem(?:y|ies)|teammates?)$/, "").replace(/^\d+ /, "").split("/").map((x) => `${x.toUpperCase()}-Style`);
     return { targeting: { targets: styles as never, count: countOf(m[1]) } };
   }
   return undefined;
@@ -268,6 +309,15 @@ function whatOne(x: string, defbypass: boolean): Effect[] | undefined {
   if ((m = x.match(/^ATK x ([\d.]+) Counter(?: stance)?(?: \((\d+) s\))?$/i))) return [{ effect: "boon", attributes: ["Counter"], amount: num(m[1]!), ...(m[2] ? { duration: num(m[2]) } : {}) }];
   if ((m = x.match(/^(\d+)% chance (?:of|to grant) Haste$/i))) return [{ effect: "boon", attributes: ["Haste"], chance: num(m[1]!) }];
   if ((m = x.match(/^HP ([\d.]+)% healing$/i))) return [{ effect: "recharge", type: "percentage", amount: num(m[1]!) }];
+  // "500 HP per interval healing (20 s)" (Warcury 649xx), "300 HP per interval auto-healing (11 s)": a heal over time.
+  // The interval is 3 s: the same game text on playable units is "Heals 300 fixed HP every 3 seconds" on the site
+  // (Smoothie 3458, Miyagi & Tristan 3548, Kin'emon & Denjiro 3554/3555, 1000 LOGS 3398)
+  if ((m = x.match(/^([\d,]+) HP per interval (?:auto-)?healing \((\d+) s\)$/i))) return [{ effect: "recharge", type: "fixed", amount: num(m[1]!), interval: 3, duration: num(m[2]!) }];
+  // "73% chance to evade Confusion (21 s)" (Mihawk / Perona / Moria 663xx): an Evade, as on playable units
+  if ((m = x.match(/^(\d+)% chance to evade (.+?)(?: \((\d+) s\))?$/i))) {
+    const kinds = m[2]!.split(/\/|, | and /).map((s) => STATUS[s.trim().toLowerCase()] ?? s.trim());
+    return [{ effect: "evade", attributes: kinds as Attribute[], chance: num(m[1]!), ...(m[3] ? { duration: num(m[3]) } : {}) }];
+  }
   if ((m = x.match(/^Shield Lv\.?(\d+)(?: \((\d+) s\))?$/i))) return [{ effect: "buff", attributes: ["Shield"], level: num(m[1]!), ...(m[2] ? { duration: num(m[2]) } : {}) }];
   // "ATK Up Lv.3, DEF Up Lv.2 (20 s)", "Special CT Speed Up Lv.3 (20 s)", "DEF Down Lv.5 (20 s)"
   const dur = x.match(/ \((\d+) s\)$/);
@@ -297,14 +347,84 @@ export function specialEffects(text: string): { effects: Effect[]; notes: string
       continue;
     }
     // "Targets <who> [ignoring DEF] for <what>"
-    if ((m = rest.match(/^ta(?:r)?gets (.+?)( ignoring DEF)? for (.+)$/i))) {
-      const w = who(m[1]!);
-      const ws = what(m[3]!, !!m[2]);
-      if (w && ws) { for (const e of ws) effects.push(withCond({ ...e, ...w })); continue; }
+    const one = targetsFor(rest);
+    if (one) { for (const e of one.effects) effects.push(withCond(e)); continue; }
+    // several parts in one clause, each "targets ..." or "<condition>, ..." after a comma (Nusjuro 660xx: "first 40 s of
+    // battle, targets all enemies for ..., targets DEF Style enemies for ..."; Fujitora 160x: "first 40 s of battle,
+    // targets enemies within large range for HP 25% reduction, after 40 s of battle, HP 50% reduction"). A part without
+    // its own condition keeps the clause's; a part without "targets" hits the previous part's targets.
+    const parts = rest.split(/,\s+(?=ta(?:r)?gets |after \d+ s of battle,|(?:for the )?first \d+ s of battle,|when )/i);
+    if (parts.length > 1) {
+      const got: Effect[] = [];
+      let prev: ReturnType<typeof targetsFor>;
+      for (const p of parts) {
+        const sub = clauseCondition(p);
+        const c = sub.cond ?? cond;
+        const r = targetsFor(sub.rest) ?? (prev ? targetsFor(sub.rest, prev) : undefined);
+        if (!r) { got.length = 0; break; }
+        prev = r;
+        for (const e of r.effects) got.push(c ? { ...e, condition: c as Condition } : e);
+      }
+      if (got.length) { effects.push(...got); continue; }
     }
     notes.push(clause);
   }
   return { effects, notes };
+}
+
+type Who = NonNullable<ReturnType<typeof who>> & { side?: "enemies" | "crew" };
+/**
+ * "targets <who> [ignoring DEF] for <what>" -> effects; or, with `prev` (the part before it in the clause), just
+ * "<what>" for the same targets. "<who>" may name two groups: "Powerhouse class enemies/Powerhouse class teammates" (Uta).
+ */
+function targetsFor(s: string, prev?: { whos: Who[]; defbypass: boolean }): { effects: Effect[]; whos: Who[]; defbypass: boolean } | undefined {
+  let whos: Who[] | undefined, defbypass: boolean, body: string;
+  if (prev) { whos = prev.whos; defbypass = prev.defbypass; body = s; }
+  else {
+    const m = s.match(/^ta(?:r)?gets (.+?)( ignoring DEF)? for (.+)$/i);
+    if (!m) return undefined;
+    whos = whoList(m[1]!);
+    defbypass = !!m[2];
+    body = m[3]!;
+  }
+  const ws = whos && what(body, defbypass);
+  if (!whos || !ws) return undefined;
+  const effects: Effect[] = [];
+  for (const w of whos) {
+    const { side, ...t } = w;
+    for (const e of ws) effects.push(withSide({ ...e, ...t }, side));
+  }
+  return { effects, whos, defbypass };
+}
+function whoList(w: string): Who[] | undefined {
+  // two groups, each with its own side word (not "STR/DEX/QCK-type enemies": one group)
+  const pieces = w.split("/");
+  if (pieces.length > 1 && pieces.every((p) => /(?:enem(?:y|ies)|teammates?)\s*$/i.test(p))) {
+    const out: Who[] = [];
+    for (const p of pieces) { const x = who(p); if (!x) return undefined; out.push({ ...x, side: sideWord(p) }); }
+    return out;
+  }
+  const one = who(w);
+  return one ? [{ ...one, side: sideWord(w) }] : undefined;
+}
+
+/** Which side a "who" names: "... enemies" / "... teammates" (undefined: self or not said). */
+function sideWord(w: string): "enemies" | "crew" | undefined {
+  w = w.trim().toLowerCase();
+  if (/(?:^|\s)enem(?:y|ies)(?:$|\s)/.test(w)) return "enemies";
+  if (/(?:^|\s)(?:teammates?|team|crew|allies)(?:$|\s)/.test(w)) return "crew";
+  return undefined;
+}
+const HELPFUL_KINDS = new Set<string>(["buff", "boon", "recharge", "cleanse", "evade"]);
+/**
+ * A tag target ("Powerhouse") has no side of its own: the simulator reads helpful effects as allies and harmful ones as
+ * enemies (sideOf). When the text says otherwise (Uta: "Powerhouse class enemies ... for ATK Up"), the side is set.
+ */
+function withSide(e: Effect, side: "enemies" | "crew" | undefined): Effect {
+  const toks = (e.targeting?.targets ?? []).map(String);
+  if (!side || !toks.length || toks.some((x) => x === "self" || x === "crew" || x === "enemies")) return e;
+  if (HELPFUL_KINDS.has(e.effect) === (side === "crew")) return e;
+  return { ...e, targeting: { ...e.targeting!, team: side } as NonNullable<Effect["targeting"]> };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

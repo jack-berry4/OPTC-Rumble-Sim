@@ -2,7 +2,7 @@
  * The wiki's small drawings, named in the pages as `::diagram <name>`. Plain SVG in the site's colors (CSS variables),
  * sized to read at phone width.
  */
-import { GRID_ORIGIN, GRID_U, GRID_W, FIELD_CENTER } from "../engine/grid";
+import { GRID_ORIGIN, GRID_U, GRID_W, FIELD_CENTER, RADIAL_TILES } from "../engine/grid";
 
 const START = {
   atk: [[1, -1], [2, -1], [3, -1], [2, 0], [0, 0]],
@@ -104,4 +104,87 @@ function DefCurve() {
   );
 }
 
-export const DIAGRAMS: Record<string, () => JSX.Element> = { formation: Formation, beat: Beat, defcurve: DefCurve };
+/** The radial special ranges, drawn around the special's target at the same scale as a tile. */
+function Ranges() {
+  const cx = 180, cy = 112, k = 30; // 1 tile = 30 drawing px
+  const rings = [
+    { n: "small", r: RADIAL_TILES.small, cls: "wd-ring wd-ring1" },
+    { n: "medium", r: RADIAL_TILES.medium, cls: "wd-ring wd-ring2" },
+    { n: "large", r: RADIAL_TILES.large, cls: "wd-ring wd-ring3" },
+  ];
+  return (
+    <svg viewBox="0 0 360 232" role="img" aria-label="Radial special ranges around the target: small 1.2 tiles, medium 2.3 tiles, large 3.6 tiles">
+      {[...rings].reverse().map((g) => <circle key={g.n} cx={cx} cy={cy} r={g.r * k} className={g.cls} />)}
+      {rings.map((g, n) => (
+        <g key={g.n}>
+          <line x1={cx} y1={cy} x2={cx + g.r * k * 0.7071} y2={cy - g.r * k * 0.7071} className="wd-tick" strokeDasharray="2 2" />
+          <text x={cx + g.r * k * 0.7071 + 3} y={cy - g.r * k * 0.7071 + (n ? 0 : 10)} className="wd-small">{g.n} {g.r}</text>
+        </g>
+      ))}
+      <circle cx={cx} cy={cy} r={9} className="wd-def" />
+      <text x={cx} y={cy + 4} textAnchor="middle" className="wd-num">T</text>
+      <line x1={8} x2={8 + k} y1={222} y2={222} className="wd-axis" />
+      <text x={8 + k + 6} y={225} className="wd-small">= 1 tile</text>
+      <text x={8} y={12} className="wd-label">T = the special's target</text>
+      <text x={352} y={225} textAnchor="end" className="wd-small">radius in tiles</text>
+    </svg>
+  );
+}
+
+/** Knock-back: where the target can land. Schematic. */
+function Knockback() {
+  return (
+    <svg viewBox="0 0 360 140" role="img" aria-label="A knocked-back unit lands either one tile straight back, about 5 times in 13, or two rows back, about 8 times in 13">
+      <defs>
+        <marker id="wd-head2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" className="wd-headfill" />
+        </marker>
+      </defs>
+      <circle cx={40} cy={50} r={11} className="wd-atk" />
+      <text x={40} y={54} textAnchor="middle" className="wd-num">A</text>
+      <circle cx={140} cy={50} r={11} className="wd-def" />
+      <text x={140} y={54} textAnchor="middle" className="wd-num">T</text>
+      <line x1={53} y1={50} x2={125} y2={50} className="wd-arrow" markerEnd="url(#wd-head2)" />
+      <text x={90} y={42} textAnchor="middle" className="wd-small">hit</text>
+      <circle cx={240} cy={50} r={11} className="wd-ghost" />
+      <path d="M 154 50 L 224 50" className="wd-arrow" markerEnd="url(#wd-head2)" />
+      <text x={240} y={80} textAnchor="middle" className="wd-label">1 tile back</text>
+      <text x={240} y={93} textAnchor="middle" className="wd-small">about 5 in 13</text>
+      <circle cx={320} cy={112} r={11} className="wd-ghost" />
+      <path d="M 150 60 Q 230 128 304 112" className="wd-arrow" markerEnd="url(#wd-head2)" />
+      <text x={228} y={134} textAnchor="middle" className="wd-label">or 2 rows back</text>
+      <text x={320} y={92} textAnchor="middle" className="wd-small">about 8 in 13</text>
+      <text x={8} y={100} className="wd-small">A = attacker, T = target</text>
+      <text x={8} y={113} className="wd-small">dashed = where T can land</text>
+    </svg>
+  );
+}
+
+/** How the list for the next beat skips a unit that can't act. Example numbers. */
+function Queue() {
+  const rows = [
+    { slot: "Unit B", v: 172, tag: "under attack: skipped", cls: "wd-def", dim: true },
+    { slot: "Unit D", v: 150, tag: "goes next beat", cls: "wd-atk", dim: false },
+    { slot: "Unit A", v: 118, tag: "after that", cls: "wd-atk", dim: false },
+    { slot: "Unit C", v: 90, tag: "", cls: "wd-atk", dim: false },
+  ];
+  const l = 54, k = 1.2;
+  return (
+    <svg viewBox="0 0 360 142" role="img" aria-label="Units sorted by gauge plus 1 second; the first one that can act goes, a unit under attack is skipped and keeps its gauge">
+      <text x={l} y={11} className="wd-label">gauge + 1 s of growth (example)</text>
+      {rows.map((r, n) => {
+        const y = 22 + n * 28;
+        return (
+          <g key={r.slot} opacity={r.dim ? 0.55 : 1}>
+            <text x={4} y={y + 14} className="wd-small">{r.slot}</text>
+            <rect x={l} y={y} width={r.v * k} height={20} className={r.cls} />
+            <text x={l + 5} y={y + 14} className="wd-num">{r.v}</text>
+            <text x={l + r.v * k + 6} y={y + 14} className="wd-small">{r.tag}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export const DIAGRAMS: Record<string, () => JSX.Element> = { formation: Formation, beat: Beat, defcurve: DefCurve, ranges: Ranges, knockback: Knockback, queue: Queue };

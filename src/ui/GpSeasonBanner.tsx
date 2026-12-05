@@ -1,18 +1,20 @@
 /**
  * While a Grand Party season is on (user 2026-12-01): a note at the top of the site to change your GP leader after your
- * matches. Closing it hides it until the next season.
+ * matches, from the season's second day. Closing it hides it until the next season.
  */
 import { useState } from "react";
 import { seasonAt, type GpSeasonsFile } from "../engine/gp";
 
 const KEY = "rumble-sim-gp-banner-closed";
+const DAY = 24 * 3600;
 
 export function GpSeasonBanner(props: { file?: GpSeasonsFile }) {
   const [closed, setClosed] = useState<string | null>(() => { try { return localStorage.getItem(KEY); } catch { return null; } });
   if (!props.file) return null;
   const s = seasonAt(props.file);
   const now = Date.now() / 1000;
-  if (!s || s.start > now || now > s.end) return null;
+  // not on the season's first day: there are no matches to change it after yet (user 2026-12-04)
+  if (!s || now < s.start + DAY || now > s.end) return null;
   const id = String(s.id);
   if (closed === id) return null;
   const ends = new Date(s.end * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });

@@ -3,8 +3,8 @@
 ## Who a unit attacks
 
 Each unit has a target rule in its data. Most units **target the nearest enemy**; others target the enemy with the
-highest ATK, SPD, HP or DEF, or the lowest HP. Ties go to the nearest. For "highest SPD" the SPD counts up to 250,
-like the stat the game shows.
+highest ATK, SPD, HP or DEF, or the lowest HP. Ties go to the nearest. For "highest SPD" it's the full SPD with buffs
+(no cap).
 
 Units that target the nearest enemy hold a grudge: they first go for **the enemy that last attacked them**, else **the
 enemy they attacked last**, if that enemy is free and can be reached. Only then the nearest free enemy.

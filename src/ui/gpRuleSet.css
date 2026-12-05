@@ -20,7 +20,7 @@
 .gp-rs-thumb { line-height: 0; border: 2px solid transparent; }
 .gp-rs-thumb.owned { border-color: var(--accent); }
 .gp-rs-part .table-wrap { overflow-x: auto; }
-.gp-ruleset button:not(.icon):not(.link):not(.chip-btn):not(.step-btn) { padding: 4px 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.gp-ruleset button:not(.icon):not(.link):not(.chip-btn):not(.step-btn):not(.seg-btn) { padding: 4px 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-2); color: var(--text); cursor: pointer; }
 .gp-ruleset button:disabled { opacity: 0.45; cursor: default; }
 .gp-rs-name { flex: 1 1 200px; min-width: 0; max-width: 360px; }
 .gp-ruleset select { max-width: 100%; min-width: 0; }

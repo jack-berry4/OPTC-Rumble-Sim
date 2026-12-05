@@ -1,8 +1,20 @@
 # Changelog
 <!-- Newest first. Version 1.0.0 is the first public version (history before it was reset 2026-12-01). Player-facing
-     changes go under an "## Unreleased" heading in plain words while they build up on the private version; code
+     changes go under an "## Unreleased" heading in plain words, briefly (main changes only, one line each) while they build up on the private version; code
      reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
      Data-only updates need no entry. -->
+
+## Version 1.0.1 (2026-12-05)
+
+- **Team generator:** reuses known results instead of replaying the same battles, shows how far top teams fall
+  with slightly different builds, and keeps each run's best team in a new Generated tab.
+- **Screenshot import:** "Assume max stats" and "Use My box's builds" options, and better Limit Break and LLB reading.
+- **Settings** look the same in every mode: rules and boss teams come from the game (locked) or your own, and
+  Assault Rumble starts with today's boss team.
+- **Replay speeds** match the game's Normal, Fast and Faster, plus an Ultra fast.
+- **More accurate battles:** triggered abilities (Damage Over Time, KOs, Ability Bind), Shields, SPD above 250, and
+  Assault Rumble bosses' specials and abilities, now read in full.
+- **Wiki:** clearer values, a step-by-step damage formula and new diagrams.
 
 ## Version 1.0.0 (2026-12-01): first release
 

@@ -4,6 +4,7 @@ import {
   AUTHOR_PLACEHOLDER, AUTHORS_TEXT_MAX, cleanTitle, decodeTeam, encodeTeam, splitAuthors, teamLegality, TITLE_MAX, type SavedTeam, type TeamShare,
 } from "../engine/teamCode";
 import type { TeamConfig } from "../engine/types";
+import { genFitText, removeGenerated, setAutoAddGenerated, stabilityText, useAutoAddGenerated, useGeneratedTeams, type GeneratedTeam } from "./genTeams";
 import { UnitThumb } from "./UnitThumb";
 
 export type Side = "atk" | "def";
@@ -123,9 +124,11 @@ export function SavedTeamRow(props: {
         <span className="saved-title" title={entry.title || "Untitled team"}>{entry.title || <i className="muted">Untitled team</i>}</span>
         <LegalBadge db={props.db} team={entry.team} />
       </div>
-      <div className="saved-meta muted small" title={`Saved ${new Date(entry.savedAt).toLocaleString()}`}>
-        {entry.authors.length ? `by ${entry.authors.join(", ")}` : "no author"} · {new Date(entry.savedAt).toLocaleDateString()}
-      </div>
+      {"gen" in entry ? <GenMeta entry={entry as GeneratedTeam} /> : (
+        <div className="saved-meta muted small" title={`Saved ${new Date(entry.savedAt).toLocaleString()}`}>
+          {entry.authors.length ? `by ${entry.authors.join(", ")}` : "no author"} · {new Date(entry.savedAt).toLocaleDateString()}
+        </div>
+      )}
       <TeamPreview team={entry.team} size={props.compact ? 22 : 28} />
       <div className="saved-actions">
         {props.side ? (
@@ -146,6 +149,29 @@ export function SavedTeamRow(props: {
     </li>
   );
 }
+
+const MODE_NAMES: Record<string, string> = { rumble: "Pirate Rumble", gp: "Grand Party", assault: "Assault Rumble" };
+
+/** A generated team's line: its result, what it was found with, when; and its stability check. */
+function GenMeta(props: { entry: GeneratedTeam }) {
+  const g = props.entry.gen;
+  const st = g.stability ? stabilityText(g.stability, g.assault) : undefined;
+  const from = g.fromBox ? (g.boxName ? `from ${g.boxName}` : "from your box") : "from every unit";
+  return (
+    <>
+      <div className="saved-meta muted small" title={`Found by the team generator ${new Date(props.entry.savedAt).toLocaleString()} (${MODE_NAMES[g.mode] ?? g.mode}, ${from}${g.ended === "stopped" ? ", stopped before the end" : ""}). Simulated against that opponent with those rules: a guide, not a promise.`}>
+        {MODE_NAMES[g.mode] ?? g.mode} · {from} · {new Date(props.entry.savedAt).toLocaleDateString()}
+      </div>
+      <div className="saved-meta muted small">
+        {genFitText(g)}
+        {st && <> · <span className={`gen-stable-chip fall-${st.level}`} title={st.title}>{st.short}</span></>}
+      </div>
+    </>
+  );
+}
+
+/** The generated teams' tab. */
+const GEN_TAB = "generated";
 
 /** A list of ready-made teams shown in its own tab (Nydato's sheet, ...). Not deletable. */
 export type BuiltInList = { id: string; label: string; teams: SavedTeam[] };
@@ -168,7 +194,10 @@ export function SavedTeamsList(props: {
   const [tab, setTab] = useState("saved");
   const lists = props.builtIn ?? [];
   const built = lists.find((l) => l.id === tab);
-  const source = built ? built.teams : props.saved;
+  // the team generator's top teams (src/ui/genTeams.ts): their own tab, deletable
+  const generated = useGeneratedTeams();
+  const gen = tab === GEN_TAB;
+  const source: SavedTeam[] = gen ? generated : built ? built.teams : props.saved;
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return source;
@@ -177,9 +206,9 @@ export function SavedTeamsList(props: {
   }, [source, props.db, q]);
   return (
     <div className="saved-list-wrap">
-      {lists.length > 0 && (
+      {(lists.length > 0 || generated.length > 0) && (
         <div className="saved-tabs" role="tablist">
-          {[{ id: "saved", label: "Saved", n: props.saved.length }, ...lists.map((l) => ({ id: l.id, label: l.label, n: l.teams.length }))].map((x) => (
+          {[{ id: "saved", label: "Saved", n: props.saved.length }, { id: GEN_TAB, label: "Generated", n: generated.length }, ...lists.map((l) => ({ id: l.id, label: l.label, n: l.teams.length }))].map((x) => (
             <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
               {x.label} <span className="muted">{x.n}</span>
             </button>
@@ -187,9 +216,9 @@ export function SavedTeamsList(props: {
         </div>
       )}
       {source.length > 0 && <input className="saved-search" placeholder="Search title, author or unit…" value={q} onChange={(e) => setQ(e.target.value)} />}
-      {source.length === 0 && <p className="muted small">No saved teams yet. Use Save on a team.</p>}
+      {source.length === 0 && <p className="muted small">{gen ? "No generated teams yet. The team generator adds its top team here when a run ends or is stopped (you can turn that off in Global Site Settings)." : "No saved teams yet. Use Save on a team."}</p>}
       <ul className="saved-list">
-        {shown.map((e) => <SavedTeamRow key={e.id} db={props.db} teams={props.teams} compact={props.compact} side={props.side} onLoad={props.onLoad} onDelete={built ? undefined : props.onDelete} entry={e} />)}
+        {shown.map((e) => <SavedTeamRow key={e.id} db={props.db} teams={props.teams} compact={props.compact} side={props.side} onLoad={props.onLoad} onDelete={gen ? removeGenerated : built ? undefined : props.onDelete} entry={e} />)}
       </ul>
     </div>
   );
@@ -352,3 +381,17 @@ function LoadPane(props: {
   );
 }
 
+
+/** Global Site Settings: whether the team generator adds its top team to the Generated tab (src/ui/genTeams.ts). */
+export function GenAutoAddSetting() {
+  const on = useAutoAddGenerated();
+  return (
+    <div className="settings-row">
+      <span className="settings-label">Generated teams</span>
+      <label className="check-row" title="When a team generator run ends or is stopped, its top team goes to the Generated tab of your saved teams (where you can delete it). Later searches also start from these teams.">
+        <input type="checkbox" checked={on} onChange={(e) => setAutoAddGenerated(e.target.checked)} />
+        Add the top team of each generator run to the Generated tab
+      </label>
+    </div>
+  );
+}

@@ -32,6 +32,14 @@
  * Resuming (`cache`, user 2026-11-30): every measurement is kept by team, and the search is deterministic given its
  * measurements, so a run handed the measurements of an earlier one replays to where that one stopped without new
  * battles, measures only what is new (changed units, builds, settings), and goes on from there. See genState.ts.
+ * Max runs per battle (`maxRuns`, user 2026-12-04): no team plays one battle setup (its units and builds, the
+ * opponent's, the rules and mode settings) more than this many times, whatever the seed. Measurements are shared by
+ * setup (`matchups`: a store kept across levels, rounds, kicks and searches), so a setup at the cap is never played
+ * again: its result is reused and the time goes to new teams. A shared measurement keeps its own seed, so going on with
+ * it plays new battles, never the same ones twice.
+ * Stability (`stability`, user 2026-12-04): after a final check, the top teams are played again with slightly changed
+ * builds on both sides (potentials, Limit Break, special level: src/engine/genStable.ts); the spread of those
+ * results is shown next to the team, and a team whose result falls a lot is flagged as unstable.
  * The phases the progress reports (`phase`): starts, singles, pairs, final, kicks; their user-facing names and the
  * "How does this work?" text are in src/ui/genPhases.ts.
  * The driver only asks for measurements (`evaluate`), so it runs the same with the browser's worker pool and in tests.
@@ -86,18 +94,67 @@ export interface Measured extends Candidate {
   benchTop?: number[];
   /** Grand Party: this team (any launch time) played with every launch time of your GP special (`gpSweep`). */
   timing?: GpSweepStats;
+  /** The stability check's result (see the module docs). */
+  stability?: Stability;
 }
 
 /**
- * A measurement of teams on battles [from, from + n) of the run (same seeds for all). Returns fitness sums; optionally
+ * A team played with slightly changed builds (src/engine/genStable.ts): its fitness in each changed setup (`fits`, the
+ * same battles for each), against its own (`base`). Win rate: 0-1; Assault Rumble: the average score.
+ */
+export interface Stability {
+  /** Battles per changed setup. */
+  n: number;
+  base: number;
+  fits: number[];
+  worst: number;
+  /** The middle result. */
+  typical: number;
+  best: number;
+  /** The result falls a lot in at least one changed setup (see `stabilityOf`). */
+  unstable: boolean;
+}
+
+/**
+ * How far a team's result may fall with changed builds before it counts as unstable: 8 points of win rate, or 8% of
+ * an Assault score.
+ */
+export const UNSTABLE_DROP = 0.08;
+
+/** The spread of a stability check (see Stability); `score`: an Assault score, not a win rate. */
+export function stabilityOf(base: number, fits: number[], n: number, score = false): Stability {
+  const s = [...fits].sort((a, b) => a - b);
+  const worst = s[0] ?? base, best = s.at(-1) ?? base;
+  const typical = s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : base;
+  const allowed = score ? UNSTABLE_DROP * Math.abs(base) : UNSTABLE_DROP;
+  return { n, base, fits, worst, typical, best, unstable: base - worst > allowed };
+}
+
+/**
+ * A measurement of teams on battles [from, from + n) of the run (same seeds for all; `seed`: the base seed to use
+ * instead of the run's, for a measurement shared from another search). Returns fitness sums; optionally
  * the per-battle scores (`samples`), which bench places came in per sampled battle (`bench`, bits 0-2, same order) and
  * in how many battles each did (`benchIn`).
  */
-export type Evaluate = (teams: TeamConfig[], from: number, n: number) => Promise<EvalResult[]>;
+export type Evaluate = (teams: TeamConfig[], from: number, n: number, seed?: number) => Promise<EvalResult[]>;
 export interface EvalResult { fit: number; sq: number; samples?: number[]; bench?: number[]; benchIn?: number[] }
 
 /** What is kept per measured team (the resume cache: src/engine/genState.ts). */
-export interface BenchEntry { sum: number; sq: number; n: number; samples?: number[]; masks?: number[]; benchIn?: number[] }
+export interface BenchEntry {
+  sum: number; sq: number; n: number; samples?: number[]; masks?: number[]; benchIn?: number[];
+  /** The base seed its battles were played from (unset: the run's). */
+  seed?: number;
+}
+
+/** Measurements shared by battle setup (see the module docs: max runs per battle). */
+export interface MatchupStore {
+  get(key: string): BenchEntry | undefined;
+  /** Keeps the entry (as the same object: later battles added to it count too). */
+  put(key: string, e: BenchEntry): void;
+}
+
+/** Max runs per battle by default (user 2026-12-04). */
+export const MAX_RUNS = 5000;
 
 export interface GenOptions {
   db: Db;
@@ -112,8 +169,11 @@ export interface GenOptions {
   templates: Template[];
   /** Where the templates come from, for the teams' origin labels (default "Nydato"). */
   templateSource?: string;
-  /** Teams to start from as they are (current team, saved teams), when their units are in the pool. */
-  teams: { title: string; team: TeamConfig }[];
+  /**
+   * Teams to start from as they are (current team, saved teams), when their units are in the pool. `kind`: how the
+   * progress counts it (default: by title, EARLIER, else yours).
+   */
+  teams: { title: string; team: TeamConfig; kind?: "yours" | "earlier" | "generated" }[];
   maxCc?: TeamConfig["maxCc"];
   /** Battles per measurement step (default 24). */
   step?: number;
@@ -161,6 +221,22 @@ export interface GenOptions {
   target?: number;
   /** Measurements from an earlier run (team key -> sums): reused, and added to (see the module docs). */
   cache?: Map<string, BenchEntry>;
+  /** The most battles any team plays against this setup (default MAX_RUNS); see the module docs. */
+  maxRuns?: number;
+  /** Measurements shared by battle setup (`keyOf`: a team's setup key), across levels, rounds and searches. */
+  matchups?: { store: MatchupStore; keyOf: (t: TeamConfig) => string };
+  /** The run's base seed (stamped on new measurements, so shared ones can go on with their own). */
+  seed?: number;
+  /**
+   * The stability check (see the module docs): `run` plays a team with changed builds number `variant` (both sides) on
+   * battles 0..n-1 and returns its fitness sum (win rate: wins; Assault: the score sum). `top`: teams checked after
+   * each final check (default 3); `variants` (default 6), `n` battles each (default 200).
+   */
+  stability?: {
+    run: (team: TeamConfig, variant: number, n: number) => Promise<number>; variants?: number; n?: number; top?: number;
+    /** Already played (a result kept from before): not counted as new battles. */
+    known?: (team: TeamConfig, variant: number, n: number) => boolean;
+  };
   /**
    * Grand Party: vary when your GP special goes off (see the module docs). `at`: the launch times tried; `run` plays a
    * team on battles 0..n-1 with each of them.
@@ -192,7 +268,11 @@ export interface GenProgress {
   /** In "singles": the kinds of change tried (unit swapped in, two places swapped, bench filler). */
   counts?: { units: number; swaps: number; fillers: number };
   /** In "starts": where the starting teams come from. */
-  starts?: { base: number; yours: number; themes: number; earlier: number };
+  starts?: { base: number; yours: number; themes: number; earlier: number; generated?: number };
+  /** Teams whose setup was already measured by an earlier search (or level / round), reused instead of played. */
+  reused?: number;
+  /** Teams at the max runs per battle (not played any more). */
+  capped?: number;
   /** In "kicks" (and the rounds after one): which kick, of how many (Infinity: until stopped). */
   kick?: { k: number; of: number };
   /** Distinct teams measured so far, earlier runs' included. */
@@ -429,41 +509,78 @@ export function quantileStats(xs: number[], q: number): { fit: number; se: numbe
   return { fit, se: density * Math.sqrt((q * (1 - q)) / s.length) };
 }
 
-/** Measures candidates step by step, keeping their sums (so more battles add to what was measured). */
+/**
+ * Measures candidates step by step, keeping their sums (so more battles add to what was measured), never past `cap`
+ * battles per team; measurements of the same setup from the shared store are taken over (see the module docs).
+ */
 class Bench {
   readonly sums: Map<string, BenchEntry>;
   battles = 0;
+  /** Teams taken over from the shared store, and teams a measurement stopped at the cap. */
+  reused = 0;
+  readonly cappedKeys = new Set<string>();
   /** `q`: rank by this quantile of the per-battle samples instead of the average. */
-  constructor(private readonly evaluate: Evaluate, private readonly q?: number, cache?: Map<string, BenchEntry>) {
+  constructor(
+    private readonly evaluate: Evaluate, private readonly q?: number, cache?: Map<string, BenchEntry>,
+    readonly cap = MAX_RUNS, private readonly shared?: GenOptions["matchups"], private readonly seed?: number,
+  ) {
     this.sums = cache ?? new Map();
   }
+  /** A usable entry for a quantile search: its per-battle samples all there. */
+  private whole(e: BenchEntry) { return this.q == null || (e.samples?.length ?? 0) >= e.n; }
+  /** The candidate's entry, taking over the shared store's when that one has more battles. */
+  private entry(c: Candidate): BenchEntry | undefined {
+    const s = this.sums.get(c.key);
+    if (!this.shared) return s;
+    const g = this.shared.store.get(this.shared.keyOf(c.team));
+    if (g && g !== s && g.n > (s?.n ?? 0) && this.whole(g)) {
+      this.sums.set(c.key, g);
+      this.reused++;
+      return g;
+    }
+    return s;
+  }
+  /** Keeps an entry as the team's, and in the shared store. */
+  record(c: Candidate, e: BenchEntry) {
+    this.sums.set(c.key, e);
+    if (!this.shared) return;
+    const k = this.shared.keyOf(c.team);
+    const had = this.shared.store.get(k);
+    if (!had || had === e || e.n >= had.n) this.shared.store.put(k, e);
+  }
   async to(cands: Candidate[], n: number): Promise<Measured[]> {
-    // group by how far each already is, so a call measures the same battles for everyone in it
-    const byFrom = new Map<number, Candidate[]>();
+    const want = Math.min(n, this.cap);
+    // group by how far each already is (and the seed it goes on with), so a call measures the same battles for
+    // everyone in it
+    const groups = new Map<string, { from: number; seed?: number; list: Candidate[] }>();
     const seen = new Set<string>();
     for (const c of cands) {
       if (seen.has(c.key)) continue;
       seen.add(c.key);
-      const s = this.sums.get(c.key);
+      let s = this.entry(c);
       const from = s?.n ?? 0;
-      if (from >= n) continue;
+      if (from >= want) { if (n > want && from >= this.cap) this.cappedKeys.add(c.key); continue; }
       // an entry cut short (its samples dropped to save space) is measured again from the start
-      const restart = this.q != null && s && (s.samples?.length ?? 0) < s.n;
-      const f = restart ? 0 : from;
-      if (restart) this.sums.delete(c.key);
-      (byFrom.get(f) ?? byFrom.set(f, []).get(f)!).push(c);
+      const restart = !!s && !this.whole(s);
+      if (restart) { this.sums.delete(c.key); s = undefined; }
+      const f = s ? from : 0;
+      const seed = s?.seed ?? this.seed;
+      const g = `${f}|${seed ?? ""}`;
+      (groups.get(g) ?? groups.set(g, { from: f, ...(seed != null ? { seed } : {}), list: [] }).get(g)!).list.push(c);
     }
-    for (const [from, list] of byFrom) {
-      const res = await this.evaluate(list.map((c) => c.team), from, n - from);
-      this.battles += (n - from) * list.length;
+    for (const { from, seed, list } of groups.values()) {
+      const teams = list.map((c) => c.team);
+      const res = await (seed != null && seed !== this.seed ? this.evaluate(teams, from, want - from, seed) : this.evaluate(teams, from, want - from));
+      this.battles += (want - from) * list.length;
       list.forEach((c, i) => {
         const r = res[i]!;
-        const s = this.sums.get(c.key) ?? { sum: 0, sq: 0, n: 0 };
-        s.sum += r.fit; s.sq += r.sq; s.n = n;
+        const s = this.sums.get(c.key) ?? { sum: 0, sq: 0, n: 0, ...(seed != null ? { seed } : {}) };
+        s.sum += r.fit; s.sq += r.sq; s.n = want;
         if (this.q != null) s.samples = [...(s.samples ?? []), ...(r.samples ?? [])];
         if (r.bench && (this.q != null)) s.masks = [...(s.masks ?? []), ...r.bench];
         if (r.benchIn) s.benchIn = r.benchIn.map((x, j) => x + (s.benchIn?.[j] ?? 0));
-        this.sums.set(c.key, s);
+        this.record(c, s);
+        if (want >= this.cap && n > want) this.cappedKeys.add(c.key);
       });
     }
     return cands.map((c) => this.get(c));
@@ -552,9 +669,11 @@ const STAGE: Record<PhaseId, GenProgress["stage"]> = { starts: "start", singles:
 export async function generate(o: GenOptions): Promise<Measured[]> {
   const { db } = o;
   const step = o.step ?? 24;
-  const finalN = o.final ?? 400;
+  const cap = Math.max(1, Math.round(o.maxRuns ?? MAX_RUNS));
+  // the final check never asks for more than the max runs per battle
+  const finalN = Math.min(o.final ?? 400, cap);
   const pool = new Map(o.pool.map((m) => [m.unitId, m]));
-  const bench = new Bench(o.evaluate, o.aim ? aimQuantile(o.aim) : undefined, o.cache);
+  const bench = new Bench(o.evaluate, o.aim ? aimQuantile(o.aim) : undefined, o.cache, cap, o.matchups, o.seed);
   const best = new Map<string, Measured>();
   const stopped = () => !!o.signal?.stopped;
   const fillers = o.fillers ?? [];
@@ -571,11 +690,14 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   /** Grand Party special timing: each team's (members') latest sweep. */
   const timings = new Map<string, GpSweepStats>();
   /** One entry per team in a list (its best launch time, the first in the list's order), with its timing sweep. */
+  /** Stability checks done (team key -> result). */
+  const stab = new Map<string, Stability>();
+  const withStab = (m: Measured): Measured => { const x = stab.get(m.key); return x ? { ...m, stability: x } : m; };
   const oneEach = (ms: Measured[]) => {
-    if (!o.gpSweep) return ms;
+    if (!o.gpSweep) return ms.map(withStab);
     const had = new Set<string>();
     return ms.filter((m) => { const k = baseKeyOf(m.team); if (had.has(k)) return false; had.add(k); return true; })
-      .map((m) => { const t = timings.get(baseKeyOf(m.team)); return t ? { ...m, timing: t } : m; });
+      .map((m) => { const t = timings.get(baseKeyOf(m.team)); return withStab(t ? { ...m, timing: t } : m); });
   };
   const ranked = () => [...best.values()].map((m) => bench.get(m)).sort((a, b) => b.fit - a.fit);
   // shown while it runs (best so far, the chart): ranked by the low end of the 95% range, so a team that won its
@@ -596,6 +718,7 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
     const best10 = top10();
     o.onProgress({
       phase, stage: STAGE[phase], round, battles: bench.battles, best: best10, note, tried, tested: bench.sums.size, cover: cover(best10[0]),
+      ...(bench.reused ? { reused: bench.reused } : {}), ...(bench.cappedKeys.size ? { capped: bench.cappedKeys.size } : {}),
       ...(kickInfo && phase !== "starts" ? { kick: kickInfo } : {}),
       ...extra,
       ...(duel ? { challenger: { fit: duel.challenger.fit, se: duel.challenger.se, n: duel.challenger.n }, current: { fit: duel.current.fit, se: duel.current.se } } : {}),
@@ -639,7 +762,7 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   // 1. starting points: your teams, the templates, and (unless turned off) a team around each kit group of the pool
   const starts: Candidate[] = [];
   const seen = new Set<string>();
-  const from = { base: 0, yours: 0, themes: 0, earlier: 0 };
+  const from = { base: 0, yours: 0, themes: 0, earlier: 0, generated: 0 };
   const push = (start: TeamConfig, origin: string, kind: keyof typeof from) => {
     // special timing search: every team starts launching as soon as its special is full
     const team = o.gpSweep ? { ...start, gpLaunch: start.gpLaunch ?? 0 } : start;
@@ -651,7 +774,7 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   };
   for (const t of o.teams) {
     const tpl = { title: t.title, units: t.team.members.map((m) => m?.unitId ?? null) };
-    push(adaptTemplate(db, pool, tpl, o.maxCc ?? t.team.maxCc).team, t.title, t.title === EARLIER ? "earlier" : "yours");
+    push(adaptTemplate(db, pool, tpl, o.maxCc ?? t.team.maxCc).team, t.title, t.kind ?? (t.title === EARLIER ? "earlier" : "yours"));
   }
   for (const tpl of o.templates) {
     const a = adaptTemplate(db, pool, tpl, o.maxCc);
@@ -703,8 +826,9 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
       const team = { ...cur.team, gpLaunch: x };
       const key = keyOf(team);
       // the same battles as a measurement of that team would play: kept as one (if it has none yet)
-      if (!bench.sums.has(key)) bench.sums.set(key, { sum: res.fit[i]!, sq: res.wins[i]!, n: res.n, benchIn: res.benchIn[i]! });
-      return { team, key, origin: `${cur.origin.replace(/; GP special [^;]*$/, "")}; GP special ${x === "never" ? "never launched" : x ? `not before ${x} s` : "as soon as full"}` };
+      const origin = `${cur.origin.replace(/; GP special [^;]*$/, "")}; GP special ${x === "never" ? "never launched" : x ? `not before ${x} s` : "as soon as full"}`;
+      if (!bench.sums.has(key)) bench.record({ team, key, origin }, { sum: res.fit[i]!, sq: res.wins[i]!, n: res.n, benchIn: res.benchIn[i]!, ...(o.seed != null ? { seed: o.seed } : {}) });
+      return { team, key, origin };
     });
     // compared on the sweep's own battles (the same for every time)
     const st = res.at.map((_, i) => stats(res.fit[i]!, res.wins[i]!, res.n));
@@ -807,6 +931,27 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
       keepBest([t]);
     }
     if (o.target != null && checked.some((m) => m.fit >= o.target! && m.n >= finalN)) stopReason = "target";
+    await checkStability();
+  };
+  /** The results' order: teams with the final check's battles first, then by fitness. */
+  const finalOrder = () => oneEach(ranked().sort((a, b) => (b.n >= finalN ? 1 : 0) - (a.n >= finalN ? 1 : 0) || b.fit - a.fit));
+  /**
+   * The stability check (see the module docs) of the top teams not checked yet: each changed setup on the same
+   * battles; its battles count with the rest.
+   */
+  const checkStability = async () => {
+    const sb = o.stability;
+    if (!sb) return;
+    const variants = sb.variants ?? 6, n = Math.max(1, Math.min(sb.n ?? 200, cap));
+    const todo = finalOrder().slice(0, sb.top ?? 3).filter((m) => !stab.has(m.key));
+    for (const [i, m] of todo.entries()) {
+      if (stopped()) return;
+      report("final", round, `Checking how steady ${todo.length > 1 ? `the top teams are (${i + 1} of ${todo.length})` : "the top team is"}: ${variants} sets of slightly changed builds, ${n} battles each`);
+      const fresh = Array.from({ length: variants }, (_, v) => v).filter((v) => !sb.known?.(m.team, v, n)).length;
+      const fits = (await Promise.all(Array.from({ length: variants }, (_, v) => sb.run(m.team, v, n)))).map((x) => x / n);
+      bench.battles += n * fresh;
+      stab.set(m.key, stabilityOf(m.mean ?? m.fit, fits, n, !o.winRate));
+    }
   };
   await finalCheck("");
   if (stopReason === "target") done = true;
@@ -863,9 +1008,11 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
     if (stopReason === "target") break;
   }
 
+  // a target reached during a climb skips the final check: its team is checked here
+  if (!stopped()) await checkStability();
   stopReason ??= stopped() ? "stopped" : "done";
   report("done", round, stopReason === "target" ? "Reached your target" : stopReason === "stopped" ? "Stopped" : "Done", { stopReason, ...(stopReason === "stopped" ? { pausedIn: lastPhase } : {}) });
-  return oneEach(ranked().sort((a, b) => (b.n >= finalN ? 1 : 0) - (a.n >= finalN ? 1 : 0) || b.fit - a.fit)).slice(0, 10).map((m) => { const rt = bench.topRates(m.key); return rt ? { ...m, benchTop: rt } : m; });
+  return finalOrder().slice(0, 10).map((m) => { const rt = bench.topRates(m.key); return rt ? { ...m, benchTop: rt } : m; });
 }
 
 /**

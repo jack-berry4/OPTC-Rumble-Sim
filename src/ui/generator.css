@@ -34,6 +34,12 @@
 .gen-badge.in { bottom: -6px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
 .gen-badge.in.filler { border-color: var(--ok); color: var(--text); }
 .gen-results li { padding-bottom: 4px; }
+/* stability check (src/engine/genStable.ts) */
+.gen-stable-chip { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gen-stable-chip.fall-small { color: var(--ok); }
+.gen-stable-chip.fall-mid { color: var(--warn); }
+.gen-stable-chip.fall-big { color: var(--danger); }
+.gen-stable-note { margin: 6px 0 0; }
 
 /* settings */
 .gen-more { margin: 4px 0; }

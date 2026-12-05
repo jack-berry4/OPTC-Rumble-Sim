@@ -5,12 +5,18 @@
  *
  * Start: `startRun(prepare, "fresh" | "resume")`, where `prepare` (Generator.tsx) loads the units and builds the
  * search's options. Resume reuses what the saved search measured (src/engine/genState.ts `planResume`).
+ *
+ * Max runs per battle (user 2026-12-04): every search measures through one store of battle setups (`matchups`, kept
+ * for the session and saved in the browser), so a setup already played the max number of times isn't played again, in
+ * this search or the next. When a run ends or is stopped, its top team goes to the generated teams (src/ui/genTeams.ts)
+ * unless that's turned off.
  */
-import type { MemberConfig } from "../engine/types";
+import type { MemberConfig, TeamConfig } from "../engine/types";
 import { useSyncExternalStore } from "react";
 import { EARLIER, generate, type Aim, type GenOptions, type GenProgress, type Measured, type StopReason } from "../engine/generator";
-import { buildHashes, packEntries, planResume, type SavedSearch } from "../engine/genState";
-import { clearSearch, loadSearch, SAVE_BUDGET, saveSearch } from "./genStore";
+import { buildHashes, Matchups, matchupKey, packEntries, planResume, type SavedSearch } from "../engine/genState";
+import { clearSearch, loadMatchups, loadSearch, MATCHUP_BUDGET, SAVE_BUDGET, saveMatchups, saveSearch } from "./genStore";
+import { addGenerated, autoAddGenerated, GENERATED_START, type GenInfo } from "./genTeams";
 import { simPool, type Lane } from "./simPool";
 
 /**
@@ -25,9 +31,15 @@ export interface GenPoint { battles: number; fit: number; se: number; stage: Gen
 /** What `prepare` hands the run: the search's options (without the run's own parts) and what identifies its battles. */
 export interface RunSetup {
   mode: string;
-  options: Omit<GenOptions, "evaluate" | "onProgress" | "signal" | "cache">;
+  options: Omit<GenOptions, "evaluate" | "onProgress" | "signal" | "cache" | "matchups" | "stability">;
   /** Everything that changes the battles (src/engine/genState.ts `evalKeyOf`). */
   evalKey: string;
+  /** The same without the seed: the battle setup's key (max runs per battle). */
+  setupKey: string;
+  /** Plays a team with changed builds (the stability check; unset: off). */
+  makeStability?: (pool: Pool) => GenOptions["stability"];
+  /** What the generated teams list notes about the top team (unset: it isn't added). */
+  record?: Omit<GenInfo, "fit" | "n" | "stability" | "ended">;
   /** Measures teams with this worker pool. */
   makeEvaluate: (pool: Pool) => GenOptions["evaluate"];
   /** Grand Party: plays a team with every launch time of its GP special (the special timing search). */
@@ -83,7 +95,33 @@ let runId = 0;
 let lastSave = 0;
 const SAVE_EVERY_MS = 8000;
 /** The current run's live measurements and identity (for saving). */
-let live: { mode: string; cache: Map<string, import("../engine/generator").BenchEntry>; evalKey: string; builds: Record<string, string>; variantKeys: string[]; fillerKeys: string[]; fillerPool: MemberConfig[]; fillerMaxRate: number; bench: () => number } | undefined;
+let live: { mode: string; cache: Map<string, import("../engine/generator").BenchEntry>; evalKey: string; builds: Record<string, string>; variantKeys: string[]; fillerKeys: string[]; fillerPool: MemberConfig[]; fillerMaxRate: number; bench: () => number; generated: TeamConfig[] } | undefined;
+
+/** The battle setups measured so far (see the module docs), loaded from the browser before the first run. */
+const matchups = new Matchups();
+let matchupsLoaded: Promise<void> | undefined;
+const loadShared = () => (matchupsLoaded ??= loadMatchups().then((e) => matchups.load(e)).catch(() => undefined));
+const saveShared = () => saveMatchups(matchups.pack(MATCHUP_BUDGET)).catch(() => false);
+/** Stability checks' results by setup, changed builds and battles (this session): a setup is checked once. */
+const stableSeen = new Map<string, number>();
+const STABLE_SEEN_MAX = 20_000;
+function cachedStability(sb: GenOptions["stability"], setupKey: string): GenOptions["stability"] {
+  if (!sb) return sb;
+  const keyOf = (team: TeamConfig, v: number, n: number) => `${matchupKey(setupKey, team)}|v${v}|${n}`;
+  return {
+    ...sb,
+    known: (team, v, n) => stableSeen.has(keyOf(team, v, n)),
+    run: async (team, v, n) => {
+      const k = keyOf(team, v, n);
+      const had = stableSeen.get(k);
+      if (had != null) return had;
+      const fit = await sb.run(team, v, n);
+      if (stableSeen.size >= STABLE_SEEN_MAX) stableSeen.delete(stableSeen.keys().next().value!);
+      stableSeen.set(k, fit);
+      return fit;
+    },
+  };
+}
 
 const askBeforeLeaving = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
 
@@ -110,11 +148,13 @@ async function persist(final: boolean, stopReason?: StopReason) {
     entries: packEntries(live.cache, SAVE_BUDGET, keep),
     results, battles: state.battlesBefore + live.bench(), ...(stopReason ? { stopReason } : {}),
     variantKeys: live.variantKeys, fillerKeys: live.fillerKeys, fillerPool: live.fillerPool, fillerMaxRate: Number.isFinite(live.fillerMaxRate) ? live.fillerMaxRate : undefined,
+    generated: live.generated,
     ui: { history: state.history, progress: state.progress ? { ...state.progress, best: [] } : undefined, aim: state.aim },
   };
   try {
     if (await saveSearch(live.mode, saved)) set({ saved: true, savedAt: now });
   } catch { /* storage unavailable: the search just won't survive a reload */ }
+  if (final) await saveShared();
 }
 
 /** Shows the saved search of a mode (after a reload, or switching mode), unless a run of that mode is going on. */
@@ -173,6 +213,7 @@ export async function startRun(prepare: (setPrep: (s: string | undefined) => voi
   window.addEventListener("beforeunload", askBeforeLeaving);
   try {
     const setup = await prepare((p) => { if (id === runId) set({ prep: p }); });
+    await loadShared();
     if (id !== runId) return;
     const o = setup.options;
     const builds = buildHashes([...o.pool, ...(o.variants ?? []), ...(o.fillers ?? [])]);
@@ -190,6 +231,13 @@ export async function startRun(prepare: (setPrep: (s: string | undefined) => voi
         // other battles or units: the best teams found before (still possible) are starting teams too
         const added = Object.keys(builds).some((k) => !(k in saved.builds));
         if (plan.opponentChanged || plan.dropped > 0 || plan.changedUnits > 0 || added) teams = [...plan.earlier.map((team) => ({ title: EARLIER, team })), ...o.teams];
+        // nothing changed: the generated teams it started from are the same as then (this run's own top team, added
+        // when it was paused, would change its path), in the same place
+        else if (saved.generated) {
+          const at = Math.max(0, o.teams.findIndex((t) => t.kind === "generated"));
+          const rest = o.teams.filter((t) => t.kind !== "generated");
+          teams = [...rest.slice(0, at), ...saved.generated.map((team) => ({ title: GENERATED_START, team, kind: "generated" as const })), ...rest.slice(at)];
+        }
         battlesBefore = plan.opponentChanged ? 0 : saved.battles;
         history = plan.opponentChanged ? [] : ((saved.ui as { history?: GenPoint[] } | undefined)?.history ?? []);
         resumeNote = plan.opponentChanged
@@ -200,7 +248,7 @@ export async function startRun(prepare: (setPrep: (s: string | undefined) => voi
       await clearSearch(mode).catch(() => undefined);
     }
     if (id !== runId) return;
-    live = { mode, cache, evalKey: setup.evalKey, builds, variantKeys: setup.variantKeys, fillerKeys: setup.fillerKeys, fillerPool: setup.fillerPool, fillerMaxRate: setup.fillerMaxRate, bench: () => 0 };
+    live = { mode, cache, evalKey: setup.evalKey, builds, variantKeys: setup.variantKeys, fillerKeys: setup.fillerKeys, fillerPool: setup.fillerPool, fillerMaxRate: setup.fillerMaxRate, bench: () => 0, generated: teams.filter((t) => t.kind === "generated").map((t) => t.team) };
     set({ prep: undefined, results: undefined, progress: undefined, history, battlesBefore, resumeNote, variantKeys: setup.variantKeys, fillerKeys: setup.fillerKeys, fillerPool: setup.fillerPool, fillerMaxRate: setup.fillerMaxRate, saved: how === "resume" && state.saved });
     pool?.stop();
     pool = simPool().lane("generator");
@@ -209,6 +257,8 @@ export async function startRun(prepare: (setPrep: (s: string | undefined) => voi
     live.bench = () => newBattles;
     const res = await generate({
       ...o, teams, cache, signal, evaluate: setup.makeEvaluate(p), ...(setup.makeSweep ? { gpSweep: setup.makeSweep(p) } : {}),
+      matchups: { store: matchups, keyOf: (t) => matchupKey(setup.setupKey, t) },
+      ...(setup.makeStability ? { stability: cachedStability(setup.makeStability(p), setup.setupKey) } : {}),
       onProgress: (pr) => {
         if (id !== runId) return;
         newBattles = pr.battles;
@@ -224,6 +274,8 @@ export async function startRun(prepare: (setPrep: (s: string | undefined) => voi
     if (id !== runId) return;
     const ended = state.progress?.stopReason ?? (signal.stopped ? "stopped" : "done");
     set({ results: res, ended });
+    // the top team goes to the generated teams (Global Site Settings can turn it off)
+    if (res[0] && setup.record && autoAddGenerated()) addGenerated(res[0], { ...setup.record, ended });
     await persist(true, ended);
   } catch (e) {
     if (id === runId && !signal.stopped) set({ error: String(e instanceof Error ? e.message : e) });

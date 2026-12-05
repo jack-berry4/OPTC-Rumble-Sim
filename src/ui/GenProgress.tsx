@@ -152,7 +152,7 @@ export function GenProgressView(props: {
     if (!p) return "";
     if (p.phase === "starts" && p.starts) {
       const s = p.starts;
-      return [s.base && `${s.base} base teams`, s.yours && `${s.yours} of yours`, s.themes && `${s.themes} theme teams`, s.earlier && `${s.earlier} found before`].filter(Boolean).join(" · ");
+      return [s.base && `${s.base} base teams`, s.yours && `${s.yours} of yours`, s.themes && `${s.themes} theme teams`, s.earlier && `${s.earlier} found before`, s.generated && `${s.generated} generated before`].filter(Boolean).join(" · ");
     }
     if (p.phase === "singles" && p.counts) return `Round ${p.round}: ${[p.counts.units && `${p.counts.units} unit swaps`, p.counts.swaps && `${p.counts.swaps} place swaps`, p.counts.fillers && `${p.counts.fillers} bench fillers`].filter(Boolean).join(" · ")}`;
     if (p.phase === "pairs") return `Round ${p.round}: no single change helped`;
@@ -185,6 +185,11 @@ export function GenProgressView(props: {
           </div>
         )}
         <div className="gen-tile"><span>Battles</span><b>{shownBattles.toLocaleString()}</b></div>
+        {(p?.reused || p?.capped) ? (
+          <div className="gen-tile" title={`Teams whose battle setup (the same units, builds, opponent and rules) was already measured, in this search or an earlier one: ${(p.reused ?? 0).toLocaleString()} taken over instead of played again; ${(p.capped ?? 0).toLocaleString()} at the max runs per battle, so not played any more.`}>
+            <span>Known already</span><b>{(p.reused ?? 0).toLocaleString()}</b>
+          </div>
+        ) : null}
       </div>
       {h.length > 1 && <GenChart points={h} assault={props.assault} />}
     </div>

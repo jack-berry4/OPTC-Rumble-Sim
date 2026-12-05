@@ -29,7 +29,7 @@ function TagList(props: { tags: string[]; onChange: (tags: string[]) => void }) 
  * Settings table for global rules ("Special rule activated" at the start of a battle). `noSide`: no Side column (a
  * Grand Party boost's rules go to the boosted leader's team whatever it says, user 2026-12-01).
  */
-export function RulesEditor(props: { db: UnitDb; rules: GlobalRule[]; onChange: (r: GlobalRule[]) => void; noSide?: boolean }) {
+export function RulesEditor(props: { db: UnitDb; rules: GlobalRule[]; onChange: (r: GlobalRule[]) => void; noSide?: boolean; /** The game's rules: shown, not changed. */ locked?: boolean }) {
   const { rules, onChange } = props;
   const classes = useMemo(() => [...new Set(props.db.all.flatMap((u) => u.classes as string[]))].sort(), [props.db]);
   const tags = useMemo(() => [...new Set(props.db.all.flatMap((u) => u.tags))].sort(), [props.db]);
@@ -37,7 +37,7 @@ export function RulesEditor(props: { db: UnitDb; rules: GlobalRule[]; onChange: 
   const options = (by: GlobalRule["target"]["by"]) => (by === "color" ? COLORS : by === "class" ? classes : by === "style" ? STYLES : []);
 
   return (
-    <div className="table-wrap">
+    <fieldset className="table-wrap rules-locked-wrap" disabled={props.locked} title={props.locked ? "The game's rules: switch to My own to change them" : undefined}>
       <datalist id="rule-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist>
       <table className="preset-table rules-table">
         <thead>
@@ -183,6 +183,6 @@ export function RulesEditor(props: { db: UnitDb; rules: GlobalRule[]; onChange: 
           })()
         ))}
       </div>
-    </div>
+    </fieldset>
   );
 }

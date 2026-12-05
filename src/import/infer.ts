@@ -126,6 +126,9 @@ function inferOnce(rec: UnitRecord, seen: Seen, preset: PresetDef | undefined, u
     m.llbLevel = 0;
   } else if (seen.level === "max" && seen.maxKind === "llb") {
     m.llbLevel = 5; fact("LLB", 5, "worked", "a red Lv.MAX: the LLB max level");
+  } else if (seen.level === "max" && seen.maxKind === "base") {
+    // a yellow Lv.MAX: at the unit's own level cap, so no Level Limit Break (whatever the default build says, user 2026-12-04)
+    m.llbLevel = 0; fact("LLB", 0, "worked", "a yellow Lv.MAX: the max level before LLB");
   } else if (seen.maxLevel != null) {
     m.llbLevel = llbForMax(rec, seen.maxLevel); fact("LLB", m.llbLevel, "worked", `max level ${seen.maxLevel}`);
   } else if (seen.belowMax && typeof seen.level === "number" && seen.level >= rec.maxLevel) {

@@ -64,6 +64,23 @@ function yieldToPage(): Promise<void> {
   return new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
 }
 
+/**
+ * Wait for one of a video's events, at most `ms`: "ok", "error" (the video failed: a read error, or a picked file that
+ * is still downloading from Google Photos / iCloud) or "timeout" (the browser never answered, as when a phone takes the
+ * decoder away). Without a limit one lost event froze a box video's reading at a random percent (reported 2026-12-02).
+ */
+function videoEvent(v: HTMLVideoElement, ok: "seeked" | "loadeddata", ms: number): Promise<"ok" | "error" | "timeout"> {
+  if (v.error) return Promise.resolve("error");
+  return new Promise((res) => {
+    const done = (r: "ok" | "error" | "timeout") => { clearTimeout(timer); v.removeEventListener(ok, onOk); v.removeEventListener("error", onErr); res(r); };
+    const onOk = () => done("ok"), onErr = () => done("error");
+    const timer = setTimeout(() => done("timeout"), ms);
+    v.addEventListener(ok, onOk); v.addEventListener("error", onErr);
+  });
+}
+
+const VIDEO_FAILED = "The video stopped reading partway. If it's in Google Photos or iCloud, let it download to the device first (open it once), then try again.";
+
 function cropUrl(c: HTMLCanvasElement, t: { x: number; y: number; size: number }, px = 64): string {
   const o = document.createElement("canvas");
   o.width = px; o.height = px;
@@ -240,7 +257,10 @@ export async function readVideo(file: File, opts: { step?: number; onProgress?: 
   const v = document.createElement("video");
   v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
   try {
-    await new Promise<void>((res, rej) => { v.onloadeddata = () => res(); v.onerror = () => rej(new Error("This video can't be read by the browser.")); });
+    const loaded = await videoEvent(v, "loadeddata", 30_000);
+    if (loaded === "error") throw new Error("This video can't be read by the browser.");
+    if (loaded === "timeout") throw new Error("The video didn't open. If it's in Google Photos or iCloud, let it download to the device first (open it once), then try again.");
+    if (!Number.isFinite(v.duration) || v.duration <= 0) throw new Error("This video's length can't be read. Try saving it again from the screen recorder.");
     // a tile stays on screen ~2 s even at a quick scroll (the user's 80 s box video: ~280 px/s): every 0.2 s sees it
     // ~10 times, and the sharpest look is kept
     const step = opts.step ?? 0.2;
@@ -271,10 +291,23 @@ export async function readVideo(file: File, opts: { step?: number; onProgress?: 
       return tile;
     };
     let preview = "";
+    /** Frames skipped in a row because the browser didn't answer: a unit is seen ~10 times, so a few lost frames are fine. */
+    let lost = 0;
     for (let k = 0; k <= total; k++) {
       if (opts.signal?.stopped) break;
-      v.currentTime = Math.min(v.duration - 0.01, k * step);
-      await new Promise<void>((res) => { v.onseeked = () => res(); });
+      const at = Math.min(v.duration - 0.01, k * step);
+      // one try, then once more (the second seek nudged so the browser can't take it as the same one), then skip it
+      let seek = "timeout" as "ok" | "error" | "timeout";
+      for (let attempt = 0; attempt < 2 && seek === "timeout"; attempt++) {
+        v.currentTime = attempt ? Math.max(0, at - 0.03) : at;
+        seek = await videoEvent(v, "seeked", 8_000);
+      }
+      if (seek === "error") throw new Error(VIDEO_FAILED);
+      if (seek === "timeout") {
+        if (++lost >= 5) throw new Error(VIDEO_FAILED);
+        continue;
+      }
+      lost = 0;
       const c = toGameCanvas(v, v.videoWidth, v.videoHeight);
       if (!preview) preview = previewUrl(c);
       const counted = countShown(c);

@@ -14,11 +14,11 @@ this page lists what is different.
 - Bosses share a resistance package: immunity to some statuses (it varies by boss: Forced Out, Special Bind, Action
   Bind, Confusion, Paralysis) and {{g:85%}} less percentage damage. Damage over Time is **not** reduced by it.
 - **The main boss** (the first one) holds several places in the NEXT queue: {{g:1 + the deck's extra turns}}
-  (Blackbeard 4, Akainu 3). Its places keep filling while it acts, so it goes again about the first beat it is free.
+  (Blackbeard 4 places, Akainu 3). Its places keep filling while it acts, so it goes again about the first beat it is free.
   It still does one thing at a time.
 - **Several of your units can attack the main boss at once.** The other bosses take one attacker at a time, as usual.
 - **Range attacks:** some boss pattern steps ("Medium Range Power Attack") hit the target and every enemy within the
-  radial special range around the boss (small 1.2, medium 2.3 tiles), each with its own dice. They skip the Damage over
+  radial special range around the boss (radius: small 1.2 tiles, medium 2.3 tiles), each with its own dice. They skip the Damage over
   Time and Paralysis checks.
 - Parts of your units' kits marked "During Assault Rumble" work here.
 

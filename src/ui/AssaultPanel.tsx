@@ -2,6 +2,7 @@
  * Assault Rumble UI (docs/PLAN_MODES.md section 2): the score settings (extra damage at 0 HP, the modifiers), one
  * battle's score, and a run's score statistics.
  */
+import { SourceSwitch } from "./SourceSwitch";
 import { useEffect, useState } from "react";
 import { assaultImmortal, assaultMultiplier, assaultScore, customFromSelections, defeatBonus, RECRUIT_BOOSTS, scoreParts, type AssaultModifier, type AssaultSettings, type TrustyPick } from "../engine/assault";
 import { BOSS_TEAM_MAX, newBossId, type BossDef } from "../engine/boss";
@@ -21,6 +22,10 @@ export function AssaultSettingsEditor(props: { settings: AssaultSettings; onChan
   const recruitKnown = s.recruit === 1 || RECRUIT_BOOSTS.some(([, x]) => Math.abs(x - s.recruit) < 1e-9);
   return (
     <div className="assault-settings">
+      <SourceSwitch what="Multipliers" value={s.custom ? "mine" : "game"}
+        gameTitle="Worked out from the boss team loaded, the trusty characters and your OPTC level, as the game does"
+        mineTitle="Set the multipliers yourself"
+        onChange={(v) => props.onChange(v === "mine" ? { ...s, custom: true, modifiers: customFromSelections(s), immortal: s.level >= 10 } : { ...s, custom: false })} />
       {!s.custom && (
         <>
           <label className="ed-row" title="Your account's OPTC level (not your Pirate Level) boosts every Assault score (game data). The results screen doesn't show it.">
@@ -45,10 +50,6 @@ export function AssaultSettingsEditor(props: { settings: AssaultSettings; onChan
         <span>Boss in Break (0 HP) takes</span>
         <input type="number" className="num-input sm" min={0} step={5} value={s.zeroTakenPct} onChange={(e) => props.onChange({ ...s, zeroTakenPct: Math.max(0, Number(e.target.value) || 0) })} />
         <span className="muted small">% more damage (×{(1 + s.zeroTakenPct / 100).toFixed(2)})</span>
-      </label>
-      <label className="check-row" title="Set the multipliers yourself instead of having them worked out from the boss team, the trusty characters and your OPTC level">
-        <input type="checkbox" checked={!!s.custom} onChange={(e) => props.onChange(e.target.checked ? { ...s, custom: true, modifiers: customFromSelections(s), immortal: s.level >= 10 } : { ...s, custom: false })} />
-        Use custom multipliers
       </label>
       {s.custom && (
         <>
@@ -186,6 +187,9 @@ export function GameBossLoader(props: {
   /** The owned trusty characters picked, and their change. */
   trusty: TrustyPick;
   onTrusty: (t: TrustyPick) => void;
+  /** The boss team is empty (a first visit): load today's team at the max level once the seasons are in, so the run
+   *  buttons work right away. */
+  autoLoad?: boolean;
 }) {
   const [data, setData] = useState<AssaultSeasons>();
   const [err, setErr] = useState<string>();
@@ -194,7 +198,9 @@ export function GameBossLoader(props: {
   const [level, setLevel] = useState(10); // the max level by default (user, 2026-11-22)
   useEffect(() => { loadAssaultSeasons().then(setData, (e) => setErr(String(e))); }, []);
   const now = Date.now() / 1000;
-  const seasons = data ? [...data.seasons].sort((a, b) => b.id - a.id) : [];
+  const isNow = (s: { start: number; end: number }) => s.start <= now && now <= s.end;
+  // today's first, as in every mode's game lists (user 2026-12-04)
+  const seasons = data ? [...data.seasons].sort((a, b) => Number(isNow(b)) - Number(isNow(a)) || b.id - a.id) : [];
   const season = data ? seasons.find((s) => s.id === seasonId) ?? seasons.find((s) => s.start <= now && now <= s.end) ?? seasons[0]! : undefined;
   /** A season's trusty characters ticked from the box (a season picked for the first time). */
   const fromBox = (se: NonNullable<typeof season>): TrustyPick => {
@@ -203,6 +209,22 @@ export function GameBossLoader(props: {
   };
   // another season than the ticks are for: start again from the box
   useEffect(() => { if (season && props.trusty.season !== season.id) props.onTrusty(fromBox(season)); }, [season?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // first visit: today's boss team without a click (an empty boss team can't run)
+  const [autoDone, setAutoDone] = useState(false);
+  useEffect(() => {
+    if (!props.autoLoad || autoDone || !data || !season) return;
+    setAutoDone(true);
+    const team = season.teams[0];
+    const lv = team?.levels.find((l) => l.level === level) ?? team?.levels[0];
+    if (!team || !lv || !data.decks[String(lv.deck)]?.units.length) return;
+    const taken = new Set<number>();
+    const bosses = gameBossTeam(data, season, team, lv.level, () => { const id = newBossId(taken); taken.add(id); return id; });
+    props.onLoad({
+      bosses,
+      rules: seasonRules(season, team).map((r) => ({ ...r, source: `assault:${season.id}:${team.boss}` })),
+      level: lv.level, title: `${team.name} boss team (Assault Lv ${lv.level}, season ${season.id})`,
+    });
+  }, [props.autoLoad, autoDone, data, season?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <p className="error small">Couldn't load the game's Assault Rumble data: {err}</p>;
   if (!data) return <p className="muted small">Loading the game's Assault Rumble seasons…</p>;
   if (!season) return null;
@@ -226,7 +248,7 @@ export function GameBossLoader(props: {
       <div className="ed-row">
         <span>Season</span>
         <select value={season.id} onChange={(e) => { setSeasonId(Number(e.target.value)); setTeamIdx(0); }}>
-          {seasons.map((s) => <option key={s.id} value={s.id}>{`#${s.id}: ${s.teams.map((t) => t.name).join(", ")} (${date(s.start)})${s.start <= now && now <= s.end ? " · now" : ""}`}</option>)}
+          {seasons.map((s) => <option key={s.id} value={s.id}>{`${isNow(s) ? "Today's: " : ""}#${s.id}: ${s.teams.map((t) => t.name).join(", ")} (${date(s.start)})`}</option>)}
         </select>
       </div>
       <div className="ed-row">

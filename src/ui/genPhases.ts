@@ -17,17 +17,17 @@ export interface PhaseText {
 
 export const PHASES: PhaseText[] = [
   { id: "units", name: "Units", how: "Picks the units it may use and their builds (plus low-level death-special copies and support recruits, if ticked)." },
-  { id: "starts", name: "Starting teams", how: "Tries the site's base teams (missing units replaced by subs), your teams, and a team around each group your units boost. The best 4 go on." },
+  { id: "starts", name: "Starting teams", how: "Tries the site's base teams (missing units replaced by subs), your teams, teams generated before (from your box for a box search, else from every unit), and a team around each group your units boost. The best 4 go on." },
   { id: "singles", name: "Single changes", how: "Swaps one unit in, or swaps two places (order, bench). A change that beats the team replaces it; repeat. With bench fillers on, rarely used bench places become fillers at the start of each round." },
   { id: "pairs", name: "Two-unit changes", how: "Only when no single change helps: two changes at once, for units that only work together." },
-  { id: "final", name: "Final check", how: "The 5 best teams play many more battles, so the ranking is solid. A team that reaches your target is checked the same way." },
+  { id: "final", name: "Final check", how: "The 5 best teams play many more battles, so the ranking is solid. A team that reaches your target is checked the same way. Then the top 3 play again with slightly changed builds on both sides (potentials, Limit Break, special level; level, LLB, sockets and Rumble keys stay as entered): the range shows next to each team, red when it falls a lot." },
   { id: "kicks", name: "Bigger changes", how: "If it keeps going: rebuilds part of the best team, then improves again. The best team found stays on top." },
 ];
 
 export const phaseName = (id: StepId) => PHASES.find((p) => p.id === id)?.name ?? id;
 
 /** The one-paragraph summary above the steps in "How does this work?". */
-export const HOW_INTRO = "Every team plays the same simulated battles against this opponent, so differences come from the teams, not luck. Many teams play a few battles; after each step the weaker two thirds drop out and the rest play 3× as many.";
+export const HOW_INTRO = "Every team plays the same simulated battles against this opponent, so differences come from the teams, not luck. Many teams play a few battles; after each step the weaker two thirds drop out and the rest play 3× as many. No team plays the same setup (units, builds, opponent, rules) more than the max runs per battle (5,000 by default), over every search: past that its result is reused.";
 
 /**
  * "How does this work?" per game mode (user 2026-12-01: a separate section for Assault Rumble and Grand Party): what

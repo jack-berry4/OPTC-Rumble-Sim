@@ -40,6 +40,7 @@ export function AccuracyNote() {
         <ul>
           <li><b>Pirate Rumble has a lot of luck in it.</b> A team that wins 70% of the time still loses 3 battles in 10.</li>
           <li>Results depend on the <b>levels and investments</b> of your units and the enemy's (level, limit break, cotton candy, skills). The real teams may be built differently from the ones here.</li>
+          <li><b>Win rates can be unstable.</b> A team may only win because of its exact builds (e.g. which units have the lowest ATK). Overestimating the opponent's stats or underestimating your own (or the reverse) can give false win rates. The team generator checks its top teams with slightly changed builds and shows how far they fall.</li>
           <li>The simulator is <b>still a work in progress</b>. It is as close to the game as it can be made so far, but some mechanics may still be off.</li>
         </ul>
         <p className="muted small">Use the numbers as a guide, not a promise. “How it works” explains what is measured and what is a best guess.</p>

@@ -25,7 +25,8 @@ export interface WinState {
   error?: string;
 }
 
-const EMPTY: WinState = { running: false, done: 0, total: 0, history: [] };
+// every key spelled out: set() merges, so a key left out would keep the last run's value (the close button kept the result)
+const EMPTY: WinState = { mode: undefined, running: false, done: 0, total: 0, summary: undefined, history: [], stopped: undefined, error: undefined };
 let state: WinState = EMPTY;
 const listeners = new Set<() => void>();
 const set = (p: Partial<WinState>) => { state = { ...state, ...p }; for (const l of listeners) l(); };

@@ -4,7 +4,7 @@
  * classes, tags, character groups, picked characters), its requirement cut, extra uses and stat boosts, and the rules
  * for both teams. Each boost shows its tags as chips and the units that would get it. Sets are shared by code.
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { UnitRecord } from "../data/schema";
 import type { UnitDb } from "../data/unitDb";
 import { gpSeasonRules, leaderCondText, seasonLabel, type GpBoostPart, type GpLeaderCond, type GpSeasonRules, type GpSeasonsFile } from "../engine/gp";
@@ -12,6 +12,7 @@ import { copySeason, decodeRuleSet, emptyRuleSet, encodeRuleSet, groupUnits, new
 import { describeRule } from "../engine/rules";
 import { Stepper } from "./controls";
 import { RulesEditor } from "./RulesEditor";
+import { SourceSwitch } from "./SourceSwitch";
 import { colorClass, FloatingPop, UnitSearch } from "./TeamEditor";
 import { UnitThumb } from "./UnitThumb";
 import "./gpRuleSet.css";
@@ -41,9 +42,12 @@ export function GpRuleSetPanel(props: {
   /** Units in your box (listed first among the matches). */
   owned?: Set<number>;
   onNotice?: (text: string) => void;
+  /** The game's side (the season picker): shown while the rules come from the game. */
+  gameView?: ReactNode;
 }) {
   const { db, file, season, state } = props;
   const set = state.set;
+  const mine = state.use === "mine" && !!set;
   const seasons = useMemo(() => (file ? [...file.seasons].sort((a, b) => b.start - a.start || b.id - a.id) : []), [file]);
   const [pick, setPick] = useState<number>();
   const chosen = seasons.find((s) => s.id === (pick ?? season?.id)) ?? seasons[0];
@@ -83,22 +87,17 @@ export function GpRuleSetPanel(props: {
 
   return (
     <div className="gp-ruleset">
-      <h4>Rules</h4>
-      <div className="ed-row gp-rs-use" role="radiogroup" aria-label="Which Grand Party rules">
-        <label className="check-row" title="The season picked above: its rules and boosted leaders, from the game's data">
-          <input type="radio" name="gp-rs-use" checked={state.use === "season" || !set} onChange={() => props.onState({ ...state, use: "season" })} />
-          As the season says
-        </label>
-        <label className="check-row" title={set ? "Your own rule set (below): its rules and leader boosts replace the season's" : "Load a season into your rule set (or start an empty one) first"}>
-          <input type="radio" name="gp-rs-use" disabled={!set} checked={state.use === "mine" && !!set} onChange={() => set && props.onState({ ...state, use: "mine" })} />
-          <span>My rule set{set ? <span className="muted"> “{set.name || "Untitled"}”</span> : null}</span>
-        </label>
-      </div>
+      <SourceSwitch what="Rules" value={mine ? "mine" : "game"}
+        gameTitle="A season's rules and boosted leaders, from the game's data (today's by default)"
+        mineTitle={set ? "Your own rule set: its rules and leader boosts replace the season's" : "Your own rule set, starting as a copy of the season picked (you can edit it)"}
+        onChange={(v) => { if (v === "game") props.onState({ ...state, use: "season" }); else if (set) props.onState({ ...state, use: "mine" }); else loadSeason(); }} />
+      {!mine && props.gameView}
+      {mine && <>
       {file && (
         <div className="ed-row">
           <span>Load season</span>
           <select value={chosen?.id ?? ""} onChange={(e) => setPick(Number(e.target.value))} aria-label="Season to load">
-            {seasons.map((s) => <option key={s.id} value={s.id}>{seasonLabel(s)}{s.id === season?.id ? " · picked above" : ""}</option>)}
+            {seasons.map((s) => <option key={s.id} value={s.id}>{seasonLabel(s)}{s.id === season?.id ? " · the game's pick" : ""}</option>)}
           </select>
           <button disabled={!chosen} title="Copy this season's rules and leader boosts into your rule set (it replaces what's there), to edit them" onClick={loadSeason}>Into my rule set</button>
           <button className="link" title="An empty rule set: no boosts, no rules" onClick={() => edit(emptyRuleSet())}>Start empty</button>
@@ -111,8 +110,9 @@ export function GpRuleSetPanel(props: {
         <button disabled={!code.trim() || code === (set ? encodeRuleSet(set) : "")} title="Load the pasted code into your rule set (it replaces what's there)" onClick={loadCode}>Load code</button>
       </div>
       {err && <p className="error small">{err}</p>}
+      </>}
 
-      {state.use === "season" || !set ? (
+      {!mine ? (
         season && (
           <div className="gp-rs-parts">
             <p className="muted small">The season's leader boosts (load it into your rule set to change them):</p>
@@ -122,7 +122,7 @@ export function GpRuleSetPanel(props: {
         )
       ) : (
         <div className="gp-rs-edit">
-          <p className="muted small">Your rule set is in use: the season picked above isn't (battles, win rates, full GP runs and the team generator all use this set).</p>
+          <p className="muted small">Your rule set is in use instead of the game's season (battles, win rates, full GP runs and the team generator all use it).</p>
           <div className="ed-row">
             <span>Name</span>
             <input className="name-input gp-rs-name" value={set.name ?? ""} maxLength={60} placeholder="Name of this rule set" onChange={(e) => edit({ ...set, name: e.target.value })} />

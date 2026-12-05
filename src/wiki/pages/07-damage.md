@@ -16,15 +16,16 @@ Over 431 measured hits the game came out at {{m:4.2%}} crits, about {{m:6%}} gua
 
 ## The damage of a regular hit
 
-```
-raw    = ATK x attack type (Normal 0.6, Power 0.9, Full 1.5) x 1.5 if crit, rounded down
-damage = raw / (1 + DEF² / 50,000), rounded down          (DEF x2 if guarded)
-then each percentage in turn, rounding down after each:
-  - the battle rules: damage dealt (attacker's tag), damage taken (target's tag)
-  - the target's resistance to the attacker's color or class, and its Rumble key's cut
-  - the attacker's damage boost against the target's color or class
-  - the attacker's Rumble key bonus
-```
+Work through these steps in order. Each step rounds down.
+
+| Step | What happens | Calculation |
+|---|---|---|
+| 1. Raw damage | Start from the attacker's ATK. | ATK x attack type (Normal 0.6, Power 0.9, Full 1.5), x1.5 if it is a critical hit |
+| 2. DEF cut | The target's DEF cuts the damage (see the curve below). A guard counts DEF double. | raw / (1 + DEF² / 50,000) |
+| 3. Battle rules | The season's rules: damage dealt (by the attacker's tag), damage taken (by the target's tag). | x each percentage |
+| 4. Resistance | The target's resistance to the attacker's color or class, and its Rumble key's cut. | x (1 - cut) |
+| 5. Damage boost | The attacker's boost against the target's color or class. | x (1 + boost) |
+| 6. Rumble key | The attacker's Rumble key bonus. | x (1 + bonus) |
 
 This formula reproduces the game's damage numbers {{m:to the point}} in recordings of gameplay. ATK and DEF include their buff levels (ATK +75 and DEF +25 per level).
 DEF never goes below 0.

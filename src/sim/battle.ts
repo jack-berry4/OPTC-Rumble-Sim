@@ -30,7 +30,6 @@ const START_TILES: Record<Side, readonly Cell[]> = {
   def: [{ i: 3, j: -1 }, { i: 2, j: -1 }, { i: 1, j: -1 }, { i: 0, j: 0 }, { i: 2, j: 0 }],
 };
 const PER_LEVEL = { HP: 250, ATK: 75, RCV: 50, DEF: 25, SPD: 5 } as const;
-const SPD_CAP = 250; // [L]
 /**
  * Queue rules (2026-11-11). rateCap: the SPD above which the gauge stops growing faster (Infinity = no cap). pick:
  * "projList" [L user, runs 1 videos 4/5, 9: run 9's five skips, run 1 at 21.4 s] = the NEXT order drawn right after a
@@ -196,6 +195,9 @@ export interface U {
   auraSrc?: AuraSrc[];
   statuses: Status[];
   shield: number;
+  /** Where `shield` comes from: each grant with its end time (Infinity: until broken) and, for a condition-held ability
+   *  Shield, the ability it belongs to (taken off when the condition stops). `shield` is their sum. */
+  shieldParts?: { left: number; end: number; key?: object }[];
   haste: boolean;
   outUntil: number;
   knockUntil: number;
@@ -217,7 +219,7 @@ export interface U {
   actions: number;
   specials: number;
   // super special counters
-  cnt: { specialReceived: number; dmgReceived: number; dmgTaken: number; healed: number; dbfReceived: Record<string, number> };
+  cnt: { specialReceived: number; specialReceivedCrew: number; dmgReceived: number; dmgTaken: number; healed: number; dbfReceived: Record<string, number> };
   // summary
   dealt: number; taken: number; healing: number; kos: number;
   regenNext: number;
@@ -225,6 +227,8 @@ export interface U {
   zeroAt?: number;
   /** Battle time it was KO'd. */
   koAt?: number;
+  /** Who landed the hit that sent it into its death-special wait: credited with the KO when it dies for good. */
+  koBy?: U;
   /** Assault Rumble boss: damage that counts for the score (all of it at the max level; else only down to 0 HP). */
   scoreDmg?: number;
   /** Assault Rumble main boss: the gauges of its extra NEXT places (BossDef.places - 1 of them). */
@@ -415,7 +419,15 @@ export class Battle {
       uid: tp.uid, member: tp.member, side, slot, key, rec: tp.rec, name: tp.name, keyB: tp.keyB, special: tp.special, superSp: tp.superSp,
       pattern: tp.pattern, resil: tp.resil, targetRule: tp.targetRule,
       base: { ...tp.base },
-      abilities: tp.abilities.map((e, idx) => {
+      // "applies Lv. 5 ATK and Shield up buff to self" (Luffy 4012, Ace 4556): the Shield is given once, the ATK level
+      // holds while the condition holds, so the two are split (before 2026-12-04 the ATK was given once, for good,
+      // and again each time the condition came back)
+      // (both keep the effect's index: its dice address)
+      abilities: tp.abilities.flatMap((e, idx): [Effect, number][] => {
+        const at = e.attributes ?? [];
+        if (e.effect !== "buff" || !at.includes("Shield") || at.length < 2) return [[e, idx]];
+        return [[{ ...e, attributes: at.filter((x) => x !== "Shield") }, idx], [{ ...e, attributes: ["Shield" as typeof at[number]] }, idx]];
+      }).map(([e, idx]) => {
         const trig = e.condition?.type === "trigger" || !!(e as Ef).onArrival;
         const lvOnly = (e.attributes ?? []).every((x) => LEVEL_ATTRS.has(x));
         const aura = !trig && !e.attributes?.includes("Shield") && (e.effect === "buff" || e.effect === "debuff" || (e.effect === "penalty" && lvOnly));
@@ -431,7 +443,7 @@ export class Battle {
       phase: "idle", freeAt: 0, attackedBy: 0, gauge: 0, charge: 0, patIdx: 0,
       mods: [], aura: {}, statuses: [], shield: 0, haste: false, outUntil: 0, knockUntil: 0, lastStand: false,
       revives: 0, onDeath: 0, revivesAb: 0, onDeathAb: 0, superUsed: false, actions: 0, specials: 0,
-      cnt: { specialReceived: 0, dmgReceived: 0, dmgTaken: 0, healed: 0, dbfReceived: {} },
+      cnt: { specialReceived: 0, specialReceivedCrew: 0, dmgReceived: 0, dmgTaken: 0, healed: 0, dbfReceived: {} },
       dealt: 0, taken: 0, healing: 0, kos: 0, regenNext: 0, qe: [],
     };
   }
@@ -490,9 +502,8 @@ export class Battle {
   atk(u: U) { return Math.max(0, (u.base.atk + PER_LEVEL.ATK * this.lv(u, "ATK")) * this.half(u, "ATK")); }
   def(u: U) { return Math.max(0, (u.base.def + PER_LEVEL.DEF * this.lv(u, "DEF")) * this.half(u, "DEF")); }
   rcv(u: U) { return Math.max(0, (u.base.rcv + PER_LEVEL.RCV * this.lv(u, "RCV")) * this.half(u, "RCV")); }
-  spd(u: U) { return Math.min(SPD_CAP, this.spdFull(u)); }
-  /** SPD with buffs, before the 250 cap: orders units tied at the cap [user 2026-11-11]. */
-  spdFull(u: U) { return Math.max(0, (u.base.spd + PER_LEVEL.SPD * this.lv(u, "SPD")) * this.half(u, "SPD")); }
+  /** SPD with buffs; no cap (the game shows 258, 280: user 2026-12-02). */
+  spd(u: U) { return Math.max(0, (u.base.spd + PER_LEVEL.SPD * this.lv(u, "SPD")) * this.half(u, "SPD")); }
   private chargeNeed(u: U) { return (u.special?.cooldown ?? Infinity) * (1 - (u.keyB?.ct ?? 0)); }
   private ready(u: U) { return !!u.special && u.charge >= this.chargeNeed(u) - 1e-9; }
 
@@ -523,6 +534,7 @@ export class Battle {
     const last = Math.round(BATTLE_LENGTH / TICK);
     for (;;) {
       this.t = step * TICK;
+      if (this.shieldTimed) this.expireShields();
       if (this.t >= this.nextAura - 1e-9 || this.auraDirty) { this.refreshAuras(); this.nextAura = Math.floor(this.t / AURA_REFRESH + 1e-9) * AURA_REFRESH + AURA_REFRESH; }
       this.capHp();
       const sec = Math.floor(this.t + 1e-9);
@@ -684,7 +696,7 @@ export class Battle {
       if (team.some((u) => u.where === "field") || !team.some((u) => u.where === "out")) continue;
       const outs = team.filter((u) => u.where === "out");
       this.logOn && this.log("effect", `${s === "atk" ? "Your team" : "The opponent"} has no unit left on the field: ${outs.map((u) => u.uid).join(", ")} (Forced Out) ${outs.length > 1 ? "are" : "is"} rumbled out`);
-      for (const u of outs) this.ko(u);
+      for (const u of outs) this.ko(u, undefined, true);
     }
   }
 
@@ -721,7 +733,7 @@ export class Battle {
       && !this.has(u, "Action Bind") && this.t >= u.knockUntil - 1e-9 && !u.lastStand;
   }
   private rate(u: U) {
-    const s = this.spdFull(u);
+    const s = this.spd(u);
     return Math.max(0, 100 + 0.86 * (Math.min(QUEUE.rateCap, s) - 100));
   }
 
@@ -766,10 +778,10 @@ export class Battle {
   }
 
   private order = (a: U, b: U) => (a.side === b.side ? a.slot - b.slot : a.side === "atk" ? -1 : 1);
-  /** The queue's tie rule: the battle's first pick by raw SPD (key included, no buffs), later by SPD over the cap read
+  /** The queue's tie rule: the battle's first pick by raw SPD (key included, no buffs), later by SPD with buffs read
    *  at the previous beat; then your team first, lower slot. */
   private tied = (a: U, b: U) => this.tieOf(b) - this.tieOf(a) || this.order(a, b);
-  private tieOf(u: U) { return this.beats === 0 ? u.base.spd : this.tieSpd.get(u) ?? this.spdFull(u); }
+  private tieOf(u: U) { return this.beats === 0 ? u.base.spd : this.tieSpd.get(u) ?? this.spd(u); }
   /** Units waiting on their death special that haven't set off yet, in the queue's tie order (first = next to go). */
   private waiting(): U[] { return this.units.filter((u) => u.lastStand && u.where === "field" && !u.act).sort(this.tied); }
 
@@ -778,7 +790,7 @@ export class Battle {
     for (const u of this.units) u.boundAtBeat = this.has(u, "Action Bind");
     // a team already has no unit left (field, bench or Forced Out): the battle ends at this tick's wipe check, no turn
     if (this.koSinceCheck && (["atk", "def"] as const).some((s) => !this.sides[s].some((u) => u.where === "field" || u.where === "bench" || u.where === "out"))) return;
-    // Ties (equal gauges): the very first pick by raw SPD (key included, no buffs); later by SPD over the cap
+    // Ties (equal gauges): the very first pick by raw SPD (key included, no buffs); later by SPD with buffs
     // [user 2026-11-11]; then your team first, lower slot.
     // The tie SPD is read at the previous beat [LIKELY, run 9: Shanks goes 2nd although Imu's bind at 0 s has
     // lowered his SPD]: the order for the next beat is settled before the effects of this beat's action land.
@@ -794,7 +806,7 @@ export class Battle {
     free.sort((a, b) => (a.u.haste !== b.u.haste ? (a.u.haste ? -1 : 1)
       : Math.abs(this.gaugeOf(b) - this.gaugeOf(a)) > 1e-6 ? this.gaugeOf(b) - this.gaugeOf(a) : a.u === b.u ? a.k - b.k : tied(a.u, b.u)));
     this.beats++;
-    for (const u of this.units) this.tieSpd.set(u, this.spdFull(u));
+    for (const u of this.units) this.tieSpd.set(u, this.spd(u));
     if (QUEUE.pick === "projList") {
       const listed = this.lockedList.filter((x) => free.includes(x));
       free.splice(0, free.length, ...listed, ...free.filter((x) => !listed.includes(x)));
@@ -1275,8 +1287,8 @@ export class Battle {
     const refl = !o.ignoresDef ? this.status(tgt, "Damage Reflect") : undefined;
     if (refl) dmg = Math.floor(dmg * (1 - (refl.pct ?? 0) / 100));
     if (!o.ignoresDef && tgt.shield > 0) {
-      if (dmg >= tgt.shield) { tgt.shield = 0; this.logOn && this.log("effect", `${tgt.uid}'s Shield breaks`, tgt); }
-      else tgt.shield -= dmg;
+      if (dmg >= tgt.shield) { this.useShield(tgt, tgt.shield); this.logOn && this.log("effect", `${tgt.uid}'s Shield breaks`, tgt); }
+      else this.useShield(tgt, dmg);
       dmg = 0;
     }
     if (dmg > 0 && tgt.zeroAt !== undefined) dmg = Math.floor(dmg * this.zeroMult); // Assault Rumble: a boss at 0 HP takes more
@@ -1336,6 +1348,7 @@ export class Battle {
       if (u.standAb) u.onDeathAb--;
       u.hp = 1;
       u.lastStand = true;
+      u.koBy = by; // credited when it dies for good after its death special, not if it revives (user 2026-12-04)
       u.charge = this.chargeNeed(u);
       this.release(u);
       u.act = undefined;
@@ -1445,7 +1458,8 @@ export class Battle {
   private deathFires(u: U, target: U) {
     if (this.auraDirty) this.refreshAuras(); // abilities "when HP is below 1%" are on at 1 HP
     this.fireSpecial(u, target, this.superReady(u));
-    if (this.deathEnds(u, true)) this.goHome(u, u.from); // revived: back like any special
+    // revived, or its special just won the battle (it lives on at 1 HP): back like any special, not left mid-walk
+    if (this.deathEnds(u, true) || u.where === "field") this.goHome(u, u.from);
   }
 
   /**
@@ -1460,20 +1474,26 @@ export class Battle {
       return false;
     }
     if (u.where !== "field") return false;
+    const by = u.koBy;
+    u.koBy = undefined;
     if (this.revive(u)) return true;
-    this.ko(u);
+    this.ko(u, by);
     return false;
   }
 
-  private ko(u: U, by?: U) {
+  private ko(u: U, by?: U, rumbledOut = false) {
     u.hp = 0;
     u.koAt = this.t;
     u.where = "dead";
     u.lastStand = false;
     this.release(u);
     u.act = undefined;
-    if (by && by.side !== u.side) { by.kos++; this.teamKos[by.side]++; this.trigger(by, "defeated"); }
-    if (this.mode === "gp") { this.count(u.side, "kos"); const L = this.leaders[other(u.side)]; if (L) this.trigger(L, "defeated"); }
+    // "The first N times enemies are defeated": the unit that made the KO (and the other side's GP leader), as before
+    // [A; open question 2026-12-04: any enemy defeat, by anyone?]. "... crew members are defeated": each teammate of
+    // the fallen unit (until 2026-12-04 it wrongly went off on the owner's own enemy KOs). Rumble-outs: no crew trigger.
+    if (by && by.side !== u.side) { by.kos++; this.teamKos[by.side]++; this.trigger(by, "defeated", "enemies"); }
+    if (this.mode === "gp") { this.count(u.side, "kos"); const L = this.leaders[other(u.side)]; if (L) this.trigger(L, "defeated", "enemies"); }
+    if (!rumbledOut) for (const x of this.abilityUnits()) if (x !== u && x.side === u.side) this.trigger(x, "defeated", "crew");
     this.dropOwned(u);
     this.logOn && this.log("ko", `${u.uid} ${u.name} is defeated`, by, u);
     if (u.tile >= 0) this.pendingBench.push({ t: this.t + TUNE.benchDelay, side: u.side, tile: u.tile, charge: u.charge, gauge: u.gauge });
@@ -1483,6 +1503,53 @@ export class Battle {
   }
 
   /** A unit leaving takes its ability's buffs with it at once (section 8). */
+  /**
+   * Shields (user 2026-12-04): a Shield given for a time ("Shield Lv.4 (20 s)") is gone at that time, whatever is left
+   * of it; one from an ability held by a condition ("When HP is below 60%, ... Shield up buff", "For the first 30
+   * seconds, ... Shield") is taken off when the condition stops and given again when it holds again. Hits use up the
+   * part that ends first.
+   */
+  private shieldTimed = false;
+  /** Set while an ability's condition-held Shield is being given (refreshAuras). */
+  private shieldKey: object | undefined;
+  private addShield(t: U, amount: number, end = Infinity) {
+    if (amount <= 0) return;
+    this.syncShield(t);
+    t.shieldParts!.push({ left: amount, end, key: this.shieldKey });
+    t.shield += amount;
+    if (end < Infinity) this.shieldTimed = true;
+  }
+  /** A shield set from outside (tests, older code): its untracked part counts as a Shield until broken. */
+  private syncShield(t: U) {
+    const parts = (t.shieldParts ??= []);
+    const sum = parts.reduce((n, p) => n + p.left, 0);
+    if (t.shield > sum + 1e-9) parts.push({ left: t.shield - sum, end: Infinity });
+  }
+  private useShield(t: U, dmg: number) {
+    this.syncShield(t);
+    const parts = t.shieldParts!.sort((a, b) => a.end - b.end);
+    let rest = dmg;
+    for (const p of parts) { const k = Math.min(p.left, rest); p.left -= k; rest -= k; if (rest <= 0) break; }
+    t.shieldParts = parts.filter((p) => p.left > 1e-9);
+    t.shield = Math.max(0, t.shield - dmg);
+  }
+  private dropShield(t: U, gone: (p: { left: number; end: number; key?: object }) => boolean) {
+    if (!t.shieldParts?.length) return;
+    const lost = t.shieldParts.filter(gone).reduce((n, p) => n + p.left, 0);
+    if (lost <= 0) return;
+    t.shieldParts = t.shieldParts.filter((p) => !gone(p));
+    t.shield = Math.max(0, t.shield - lost);
+    this.logOn && this.log("effect", `${t.uid}'s Shield ends (${fmt(lost)} left)`, t);
+  }
+  private expireShields() {
+    let any = false;
+    for (const u of this.units) if (u.shieldParts?.length) {
+      this.dropShield(u, (p) => p.end <= this.t + 1e-9);
+      if (u.shieldParts?.some((p) => p.end < Infinity)) any = true;
+    }
+    this.shieldTimed = any;
+  }
+
   private dropOwned(u: U) {
     for (const o of this.units) {
       if (o.mods.some((m) => m.owner === u)) o.mods = o.mods.filter((m) => m.owner !== u);
@@ -1692,8 +1759,17 @@ export class Battle {
       for (const a of u.abilities) {
         const e = a.e;
         if (a.aura || e.condition?.type === "trigger" || (e as Ef).onArrival) continue;
-        if (a.holds && !a.on) { a.on = true; this.applyEffect(u, e, a.idx, -1, undefined, "ability"); }
-        else if (!a.holds) a.on = false;
+        // a Shield ability with a condition is held by it: taken off when it stops (user 2026-12-04)
+        const held = !!e.condition && e.effect === "buff" && !!e.attributes?.includes("Shield");
+        if (a.holds && !a.on) {
+          a.on = true;
+          this.shieldKey = held ? a : undefined;
+          this.applyEffect(u, e, a.idx, -1, undefined, "ability");
+          this.shieldKey = undefined;
+        } else if (!a.holds) {
+          if (a.on && held) for (const t of this.units) this.dropShield(t, (p) => p.key === a);
+          a.on = false;
+        }
       }
     }
   }
@@ -1714,15 +1790,24 @@ export class Battle {
     }
   }
 
-  /** Ability triggers: each event fires the effect until it has fired `count` times [C]. */
-  private trigger(u: U, event: string) {
+  /**
+   * Ability triggers: each event fires the effect until it has fired `count` times [C] ("The first N times ...").
+   * While the unit's abilities are off (Ability Bind, bench, Forced Out) the event does nothing and is not counted:
+   * a "first 1 times" trigger missed while bound still fires the next time after the bind (user 2026-12-04).
+   * `team`: for "defeated", whose unit went down ("enemies" / "crew"); a condition without `team` reads as enemies.
+   */
+  private trigger(u: U, event: string, team?: "enemies" | "crew") {
     if (!this.abilityOn(u)) return;
     for (const a of u.abilities) {
       const c = a.e.condition;
       if (c?.type !== "trigger" || lc(c.stat as string) !== lc(event)) continue;
+      if (team && (lc(c.team as string | undefined).startsWith("crew") ? "crew" : "enemies") !== team) continue;
       if (c.count !== undefined && a.fired >= c.count) continue;
       a.fired++;
+      // a trigger can go off inside a special's effect (its DoT / hinderance lands): keep that effect's target count
+      const n = this.lastTargetCount;
       this.applyEffect(u, a.e, a.idx, a.fired, undefined, "trigger");
+      this.lastTargetCount = n;
     }
   }
 
@@ -1781,7 +1866,8 @@ export class Battle {
     const c = u.superSp.condition;
     const n = c.count ?? 0;
     switch (c.type) {
-      case "specialreceived": return u.cnt.specialReceived >= n;
+      // "After this character receives enemies' / crew members' Rumble Specials N times" (team "enemy" / "crew": 4615, 4634)
+      case "specialreceived": return (lc((c as { team?: string }).team).startsWith("crew") ? u.cnt.specialReceivedCrew : u.cnt.specialReceived) >= n;
       case "dmgreceived": return u.cnt.dmgReceived >= n;
       case "dmgtaken": return u.cnt.dmgTaken >= n;
       case "heal": return u.cnt.healed >= n;
@@ -1854,7 +1940,7 @@ export class Battle {
     });
     this.firingSuper = false;
     if (ev) { ev.parts = effectLines(went); ev.partKos = partKos; ev.partHp = partHp; ev.partTargets = partTargets; ev.partKinds = partKinds; ev.partShield = partShield; ev.partShieldHit = partShieldHit; ev.partOut = partOut; } // one caption per effect that goes off
-    for (const t of hitBy) if (t.side !== u.side) t.cnt.specialReceived++;
+    for (const t of hitBy) if (t.side !== u.side) t.cnt.specialReceived++; else if (t !== u) t.cnt.specialReceivedCrew++;
   }
 
   /** Resolve targets of an effect (section 10 "Targets", 12b "Targeting"). */
@@ -1947,7 +2033,7 @@ export class Battle {
           if (e.chance !== undefined && !chance(t, "buff", e.chance)) continue;
           if (sign < 0 && special && this.evades(t, "Stats Down", u, addr)) continue; // Evade: specials only
           for (const at of attrs) {
-            if (at === "Shield") { t.shield += TUNE.shieldPerLevel * (e.level ?? 1); continue; }
+            if (at === "Shield") { this.addShield(t, TUNE.shieldPerLevel * (e.level ?? 1), end); continue; }
             if (LEVEL_ATTRS.has(at)) t.mods.push({ attr: at, level: sign * (e.level ?? 1), end, owner: via === "special" ? undefined : u, by: u, via: special && this.firingSuper ? "super" : via });
           }
           if (sign < 0) for (const at of attrs) t.cnt.dbfReceived[at] = (t.cnt.dbfReceived[at] ?? 0) + 1;
@@ -1964,7 +2050,11 @@ export class Battle {
           if (e.type === "time") {
             if (this.blocked(t, "Damage Over Time", u, addr, special)) continue;
             t.statuses.push({ name: "Damage Over Time", end, level: e.level ?? 1 });
+            t.cnt.dbfReceived["Damage Over Time"] = (t.cnt.dbfReceived["Damage Over Time"] ?? 0) + 1;
             landed.push(t);
+            // "The first N times this character receives Damage Over Time" (Dorry & Broggy 4664/4665, Reiju 3966/3967):
+            // most DoT comes in this way (damage type "time"), not as a hinderance
+            this.trigger(t, "receives Damage Over Time");
             continue;
           }
           // "Randomly deals between 100-2,100 fixed damage" (type random): fixed damage, evaded as such (site text)
@@ -2033,6 +2123,9 @@ export class Battle {
               if (e.effect === "hinderance" && this.evades(t, "Special CT Delay", u, addr)) continue;
               if (e.effect === "hinderance" && e.chance !== undefined && !chance(t, at, e.chance)) continue;
               if (t.special) t.charge = Math.max(0, t.charge - this.chargeNeed(t) * (e.amount ?? 0) / 100);
+              // "After this character receives Special CT Delay 3 times" (super special, Yamato & Momonosuke 4476):
+              // a delay that lands counts (a special's own-side penalty doesn't) (2026-12-04)
+              if (e.effect === "hinderance") t.cnt.dbfReceived["Special CT Delay"] = (t.cnt.dbfReceived["Special CT Delay"] ?? 0) + 1;
               continue;
             }
             if (!HINDERANCES.has(at)) { this.skip(`${e.effect} ${at}`); continue; }
@@ -2099,14 +2192,14 @@ export class Battle {
   private boon(u: U, t: U, at: string, e: Effect & Record<string, any>, end: number) {
     switch (at) {
       case "Haste": t.haste = true; return;
-      case "Provoke": t.statuses.push({ name: "Provoke", end }); return;
+      case "Provoke": t.statuses.push({ name: "Provoke", end }); this.trigger(t, "receives Provoke"); return; // Ju Peter (Assault): "after receiving Provoke"
       case "Counter": t.statuses.push({ name: "Counter", end, amount: e.amount ?? 1 }); return;
       case "Damage Reflect": t.statuses.push({ name: "Damage Reflect", end, pct: e.percentage ?? 0, amount: e.amount ?? 0 }); return;
       case "Revive": // a group Revive ability is a shared pool (revivePools), not one revive per target
         if (u.abilities.some((a) => a.e === e) && isGroupRevive(e)) return;
         t.revives = Math.max(t.revives, e.repeat ?? 1); this.revivePct.set(t, e.amount ?? 50); return;
       case "On Death": t.onDeath = Math.max(t.onDeath, e.repeat ?? 1); return;
-      case "Shield": t.shield += TUNE.shieldPerLevel * (e.level ?? 1); return;
+      case "Shield": this.addShield(t, TUNE.shieldPerLevel * (e.level ?? 1), end); return;
       case "Switch": {
         const sw = String((e.targeting as Record<string, unknown> | undefined)?.["switch"] ?? "1st");
         this.switchOut(t, subIndex(sw));

@@ -3,8 +3,8 @@
 ## The gauge
 
 Every unit has a turn gauge that starts at 0 and fills by {{m:100 + 0.86 x (SPD - 100)}} points per second. SPD here is
-the unit's full SPD with buffs, key and Half Stats; **there is no cap** (the stat shown in the game stops at 250, the
-gauge doesn't).
+the unit's full SPD with buffs, key and Half Stats; **there is no cap** (the game
+shows SPD above 250 too, such as 280 with an SPD key).
 
 | SPD | Gauge per second |
 |---|---|
@@ -33,6 +33,10 @@ back, or has nobody to attack) the next one goes instead; the skipped unit keeps
 following beat. A speed change after the list is locked doesn't matter until the next list.
 
 ::diagram beat
+
+How the list is used at a beat (the numbers are an example):
+
+::diagram queue
 
 ## Who goes first
 

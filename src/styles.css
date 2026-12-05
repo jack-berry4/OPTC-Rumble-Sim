@@ -1201,7 +1201,7 @@ button.boss-load { font-size: 15px; padding: 9px 20px; font-weight: 700; }
 .gen-fit { min-width: 150px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .gen-units { display: inline-flex; gap: 2px; }
 .gen-unit.bench-start { margin-left: 6px; }
-.gen-origin { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gen-origin { flex: 1 1 100px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal.box-modal { width: min(820px, 100%); }
 .box-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; max-height: 46vh; overflow: auto; }
 .box-unit { position: relative; display: inline-flex; flex-direction: column; align-items: center; width: 56px; }
@@ -1331,7 +1331,9 @@ button.box-unit { position: relative; }
 button.import-tile { font: inherit; color: var(--text); cursor: pointer; text-align: center; }
 button.import-tile:hover { background: var(--surface-3); }
 .import-tile.checked { border-color: var(--ok); background: var(--up-bg); }
-.import-group { flex-direction: column; align-items: stretch; }
+/* each team in its own frame, well apart, so its buttons clearly belong to it (user 2026-12-04) */
+.import-group { flex-direction: column; align-items: stretch; border: 1px solid var(--border); border-left: 3px solid var(--accent); padding: 8px 10px 10px; margin: 14px 0; }
+.import-group-head > b { font-size: 14px; }
 .import-group-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .import-group-head .row-btns { margin: 0; }
 .fact.manual { background: #fdf0d8; color: #8a5a00; }
@@ -1425,8 +1427,20 @@ button.import-tile:hover { background: var(--surface-3); }
 .box-link .link { font-size: inherit; }
 
 /* site footer: credits, disclaimer, where data lives (docs/LAUNCH_PLAN.md) */
-.site-foot { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--border); max-width: 900px; }
-.site-foot p { margin: 4px 0; }
+.site-foot { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--border); max-width: 900px; color: var(--muted); }
+.site-foot p { margin: 0 0 4px; }
+.site-foot h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.site-foot-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 14px; }
+.site-foot-name { color: var(--text); }
+.site-foot a, .site-foot-bar .link { color: var(--accent); text-decoration: none; font-size: inherit; }
+.site-foot a:hover, .site-foot-bar .link:hover { text-decoration: underline; }
+.site-foot-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 28px; margin-bottom: 14px; }
+.site-foot-cols p { color: var(--text); }
+.site-foot-dates { margin: 0; display: grid; gap: 2px; }
+.site-foot-dates div { display: flex; justify-content: space-between; gap: 12px; max-width: 240px; }
+.site-foot-dates dt { color: var(--text); }
+.site-foot-dates dd { margin: 0; font-variant-numeric: tabular-nums; }
+.site-foot-legal { font-size: 11px; padding-top: 8px; border-top: 1px solid var(--border); }
 
 /* example screenshots in the import help */
 .help-thumb { width: 72px; height: auto; display: block; border: 1px solid var(--border); }
@@ -1511,3 +1525,15 @@ select.charge-input { max-width: 100%; }
 .gp-season-ends { color: var(--muted); font-size: 12px; }
 .gp-season-x { border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 4px; cursor: pointer; }
 .gp-season-x:hover { color: var(--text); }
+
+/* close button at the right of a card heading (the win rate) */
+.card h3 > .card-close { float: right; }
+
+/* "Rules from: The game | My own" (SourceSwitch): word buttons, not number buttons */
+.source-switch { margin: 4px 0 8px; }
+.source-switch .seg { --seg-w: 96px; }
+.source-switch .seg-btn { padding: 0 10px; white-space: nowrap; }
+
+/* the rules editor as a fieldset (locked while the rules come from the game) */
+.rules-locked-wrap { border: 0; margin: 0; padding: 0; min-width: 0; }
+.rules-locked-wrap:disabled { opacity: 0.75; }

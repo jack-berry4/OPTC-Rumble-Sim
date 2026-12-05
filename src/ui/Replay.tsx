@@ -215,6 +215,13 @@ function applySpecialParts(units: UnitSnapshot[], h: Hold, el: number, post: Fra
  */
 export interface ReplayGp { pins: Record<"atk" | "def", number[]>; onPin: (side: "atk" | "def", t: number) => void }
 
+/**
+ * Playback speeds, in battle seconds per second, named as the game's (user 2026-12-04), measured from the battle clock:
+ * FAST off counts 1 s per second (test runs 1 and 3-11), FAST ▶▶ (yellow) 1.5 (test run 2, battle 4), FAST ▶▶▶ (red) 3
+ * (2026-12-04 video). Ultra fast is the site's own, past the game's fastest.
+ */
+const SPEEDS: [number, string][] = [[0.5, "0.5×"], [1, "Normal (1×)"], [1.5, "Fast ▶▶ (1.5×)"], [3, "Faster ▶▶▶ (3×)"], [6, "Ultra fast (6×)"]];
+
 export function Replay(props: {
   result: BattleResult; db: UnitDb; gp?: ReplayGp;
   /** A rerun of the same battle (a GP pin moved): stay at the same moment instead of going back to 0 s. */
@@ -233,7 +240,7 @@ export function Replay(props: {
   const [playing, setPlaying] = useState(false);
   /** Unit under the mouse on the field: drawn again on top of everything. */
   const [hoverUid, setHoverUid] = useState<string>();
-  const [speed, setSpeed] = useState(2);
+  const [speed, setSpeed] = useState(3);
   const [logFilter, setLogFilter] = useState<LogLevel>(loadLogLevel);
   const [showTiles, setShowTiles] = usePersistedFlag(TILES_KEY, true);
   const [stillCrowd, setStillCrowd] = usePersistedFlag(STILL_KEY, false);
@@ -674,7 +681,7 @@ export function Replay(props: {
           );
         })()}
         <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Playback speed">
-          {[0.5, 1, 2, 4, 8].map((s) => <option key={s} value={s}>{s}×</option>)}
+          {SPEEDS.map(([s, label]) => <option key={s} value={s}>{label}</option>)}
         </select>
         <ReplaySettings
           groups={[
