@@ -5,7 +5,7 @@
  * title banner (src/import/screenRefs.json, scripts/portraits/screen_refs.py).
  */
 import refs from "./screenRefs.json";
-import { matchTile, rank, regionFeatures, type Match, type PortraitIndex } from "./portraits";
+import { matchTile, quickRank, rank, regionFeatures, type Match, type PortraitIndex } from "./portraits";
 
 export type ScreenKind = "attackEdit" | "vs" | "vsAssault" | "gpTeam" | "gpOpponent" | "box" | "details" | "rumbleDetails";
 export const SCREEN_NAMES: Record<ScreenKind, string> = {
@@ -34,9 +34,8 @@ export function gameRect(w: number, h: number) {
   return { x: (w - gw) / 2, y: 0, w: gw, h };
 }
 
-/** A screenshot (or video frame) redrawn as the game's 640 x 960 frame. */
-export function toGameCanvas(src: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
-  const r = gameRect(w, h);
+/** A screenshot (or video frame) redrawn as the game's 640 x 960 frame (`r`: where the frame is, if known). */
+export function toGameCanvas(src: CanvasImageSource, w: number, h: number, r = gameRect(w, h)): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = GAME_W; c.height = GAME_H;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
@@ -47,15 +46,18 @@ export function toGameCanvas(src: CanvasImageSource, w: number, h: number): HTML
 }
 
 type Ref = { box: number[]; w: number; h: number; fp: number[] };
+const fpCanvases = new Map<number, HTMLCanvasElement>();
 const SCREEN_REFS = (refs as { screens: Record<ScreenKind, Ref[]> }).screens;
 
-/** Grayscale fingerprint of a box, normalized (as screen_refs.py fp()). */
-function fingerprint(c: HTMLCanvasElement, box: number[], w: number, h: number): Float32Array {
-  const t = document.createElement("canvas");
-  t.width = w; t.height = h;
+/** Grayscale fingerprint of a box (moved down by `oy`), normalized (as screen_refs.py fp()). */
+function fingerprint(c: HTMLCanvasElement, box: number[], w: number, h: number, oy = 0): Float32Array {
+  // one small canvas per size (resizing one clears and reallocates it: slow when the frame is searched for)
+  let t = fpCanvases.get(w * 1000 + h);
+  if (!t) { t = document.createElement("canvas"); t.width = w; t.height = h; fpCanvases.set(w * 1000 + h, t); }
   const ctx = t.getContext("2d", { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(c, box[0]!, box[1]!, box[2]! - box[0]!, box[3]! - box[1]!, 0, 0, w, h);
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(c, box[0]!, box[1]! + oy, box[2]! - box[0]!, box[3]! - box[1]!, 0, 0, w, h);
   const px = ctx.getImageData(0, 0, w, h).data;
   const a = new Float32Array(w * h);
   for (let i = 0; i < a.length; i++) a[i] = 0.299 * px[i * 4]! + 0.587 * px[i * 4 + 1]! + 0.114 * px[i * 4 + 2]!;
@@ -69,13 +71,20 @@ function fingerprint(c: HTMLCanvasElement, box: number[], w: number, h: number):
   return a;
 }
 
-/** Which screen this is (best match and its score; under ~0.7 it is probably none of them). */
-export function classify(c: HTMLCanvasElement): { kind: ScreenKind; score: number; scores: Record<ScreenKind, number> } {
+/**
+ * Which screen this is, from its title banner (best match and its score; under ~0.7 it is probably none of them).
+ * `oy`: where the game frame starts in `c` (a taller picture searched for the frame, src/import/frame.ts).
+ */
+export function classify(c: HTMLCanvasElement, oy = 0): { kind: ScreenKind; score: number; scores: Record<ScreenKind, number> } {
   const scores = {} as Record<ScreenKind, number>;
+  // most screens' titles sit in the same box: its fingerprint is taken once
+  const fps = new Map<string, Float32Array>();
   for (const [kind, parts] of Object.entries(SCREEN_REFS) as [ScreenKind, Ref[]][]) {
     let s = 0;
     for (const p of parts) {
-      const f = fingerprint(c, p.box, p.w, p.h);
+      const key = `${p.box.join()}/${p.w}x${p.h}`;
+      let f = fps.get(key);
+      if (!f) fps.set(key, f = fingerprint(c, p.box, p.w, p.h, oy));
       let d = 0;
       for (let i = 0; i < f.length; i++) d += f[i]! * p.fp[i]!;
       s += d / f.length;
@@ -84,6 +93,64 @@ export function classify(c: HTMLCanvasElement): { kind: ScreenKind; score: numbe
   }
   const kind = (Object.keys(scores) as ScreenKind[]).reduce((a, b) => (scores[b] > scores[a] ? b : a));
   return { kind, score: scores[kind], scores };
+}
+
+/**
+ * `classify` for searching a tall picture for its frame (src/import/frame.ts): the picture's gray levels are summed
+ * once (an integral image), then each title box's fingerprint is box averages of it, at any offset, without drawing.
+ * Close to classify's (the browser's resize) but not the same: the offset it finds is checked with classify.
+ */
+export function titleScorer(c: HTMLCanvasElement): (oy: number) => { kind: ScreenKind; score: number } {
+  const w = c.width, h = c.height, W = w + 1;
+  const px = c.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
+  const sum = new Float64Array(W * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      row += 0.299 * px[o]! + 0.587 * px[o + 1]! + 0.114 * px[o + 2]!;
+      sum[(y + 1) * W + x + 1] = sum[y * W + x + 1]! + row;
+    }
+  }
+  const clampX = (x: number) => Math.max(0, Math.min(w, Math.round(x))), clampY = (y: number) => Math.max(0, Math.min(h, Math.round(y)));
+  /** The mean gray of a box (outside the picture: black, as a drawing would give). */
+  const mean = (x0: number, y0: number, x1: number, y1: number) => {
+    const a = clampX(x0), b = clampY(y0), cx = clampX(x1), d = clampY(y1);
+    const area = Math.max(1, Math.round(x1) - Math.round(x0)) * Math.max(1, Math.round(y1) - Math.round(y0));
+    return cx > a && d > b ? (sum[d * W + cx]! - sum[b * W + cx]! - sum[d * W + a]! + sum[b * W + a]!) / area : 0;
+  };
+  const fpAt = (box: number[], fw: number, fh: number, oy: number) => {
+    const [x0, y0, x1, y1] = box as [number, number, number, number];
+    const cw = (x1 - x0) / fw, ch = (y1 - y0) / fh;
+    const a = new Float32Array(fw * fh);
+    for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) a[j * fw + i] = mean(x0 + i * cw, y0 + oy + j * ch, x0 + (i + 1) * cw, y0 + oy + (j + 1) * ch);
+    let m = 0;
+    for (const v of a) m += v;
+    m /= a.length;
+    let sd = 0;
+    for (const v of a) sd += (v - m) ** 2;
+    sd = Math.sqrt(sd / a.length) + 1e-6;
+    for (let k = 0; k < a.length; k++) a[k] = (a[k]! - m) / sd;
+    return a;
+  };
+  return (oy) => {
+    const fps = new Map<string, Float32Array>();
+    let best = { kind: "attackEdit" as ScreenKind, score: -Infinity };
+    for (const [kind, parts] of Object.entries(SCREEN_REFS) as [ScreenKind, Ref[]][]) {
+      let s = 0;
+      for (const p of parts) {
+        const key = `${p.box.join()}/${p.w}x${p.h}`;
+        let f = fps.get(key);
+        if (!f) fps.set(key, f = fpAt(p.box, p.w, p.h, oy));
+        let d = 0;
+        for (let k = 0; k < f.length; k++) d += f[k]! * p.fp[k]!;
+        s += d / f.length;
+      }
+      s /= parts.length;
+      if (s > best.score) best = { kind, score: s };
+    }
+    return best;
+  };
 }
 
 /** A unit place on a screen: where its portrait is, and what it is (team / position). */
@@ -114,15 +181,41 @@ export function places(kind: ScreenKind): Place[] {
 }
 
 /**
- * Screens whose title isn't one of the known banners (Defense / Assault Edit, Opponent Info, the Assault VS marquee):
- * the team layout whose places hold the best-matching portraits.
+ * How well a layout's places fit, from each place's best portrait score: the best 4 places' mean (teams can have empty
+ * places), averaged with the rows' fit (each row's best `per` places' mean, averaged over the rows). The rows matter:
+ * the layouts differ mostly in how far apart their rows are (Confirm Opponent and the Assault VS screen: only the lower
+ * row's 15 px), and a frame a whole row off fits one row well (user 2026-12-09: a VS screen a few px low was taken for
+ * the Assault one).
  */
-export function classifyByLayout(idx: PortraitIndex, c: HTMLCanvasElement): { kind: ScreenKind; score: number } | undefined {
+export function placesFit(scored: { y: number; s: number }[], per = 2): number {
+  const all = scored.map((x) => x.s).sort((a, b) => b - a).slice(0, 4);
+  const top4 = all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
+  const by = new Map<number, number[]>();
+  for (const x of scored) { const l = by.get(x.y) ?? []; l.push(x.s); by.set(x.y, l); }
+  let rows = 0;
+  for (const l of by.values()) { l.sort((a, b) => b - a); const top = l.slice(0, per); rows += top.reduce((a, b) => a + b, 0) / top.length; }
+  return by.size ? (top4 + rows / by.size) / 2 : 0;
+}
+
+/**
+ * How well a team layout fits at `oy` (where the game frame starts in `c`): placesFit of its places' best matches.
+ * Places outside `c` don't count (a cut-out of some rows); it doesn't fit with fewer than 3 inside, or fewer than
+ * `minRows` rows (a single row of 8 units fits every layout's row of 8).
+ */
+export function layoutScore(idx: PortraitIndex, c: HTMLCanvasElement, kind: ScreenKind, oy = 0, minRows = 2): number {
+  const all = places(kind), ps = all.filter((p) => p.y + oy >= -4 && p.y + oy + p.size <= c.height + 4);
+  if (ps.length < 3 || new Set(ps.map((p) => p.y)).size < Math.min(minRows, new Set(all.map((p) => p.y)).size)) return 0;
+  return placesFit(ps.map((p) => ({ y: p.y, s: quickRank(idx, regionFeatures(c, p.x, p.y + oy, p.size, p.size, idx), 1)[0]![1] })));
+}
+
+/**
+ * Screens whose title isn't one of the known banners (Defense / Assault Edit, Opponent Info, the Assault VS marquee,
+ * and every screen of a game in another language): the team layout whose places hold the best-matching portraits.
+ */
+export function classifyByLayout(idx: PortraitIndex, c: HTMLCanvasElement, oy = 0): { kind: ScreenKind; score: number } | undefined {
   let best: { kind: ScreenKind; score: number } | undefined;
   for (const kind of TEAM_KINDS) {
-    const ss = places(kind).map((p) => rank(idx, regionFeatures(c, p.x, p.y, p.size, p.size, idx), 1)[0]![1]).sort((a, b) => b - a);
-    const top = ss.slice(0, 4);
-    const score = top.reduce((a, b) => a + b, 0) / top.length;
+    const score = layoutScore(idx, c, kind, oy);
     if (!best || score > best.score) best = { kind, score };
   }
   return best && best.score >= 0.7 ? best : undefined;

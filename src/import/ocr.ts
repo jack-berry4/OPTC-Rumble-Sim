@@ -13,13 +13,28 @@
 import type { Worker } from "tesseract.js";
 import workerUrl from "tesseract.js/dist/worker.min.js?url";
 import coreUrl from "tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url";
+import { TIMED_OUT, within } from "./timeLimit";
 
 export type TextLook = "white" | "yellow" | "red" | "outline" | "dark";
 
+/**
+ * Time limits (user 2026-12-06: reading a screenshot sometimes hung): the reader's first load (the 3 MB model and the
+ * engine, on a slow phone connection too) and one read (well under a second normally; a phone that takes the reader's
+ * memory away never answers). A read that times out restarts the reader and is tried once more; a second time stops
+ * the import with a message.
+ */
+const START_MS = 90_000;
+const READ_MS = 20_000;
+const LOAD_FAILED = "The text reader didn't load. Check the connection and try again.";
+const READ_FAILED = "Reading the text stopped responding. Try again; on a phone, close other apps or add fewer screenshots at once.";
+
 let workerP: Promise<Worker> | undefined;
+/** Bumped whenever the worker is thrown away: a read on the old one is tried again on the new one. */
+let generation = 0;
 /** One shared worker, made on first use. */
-async function worker(): Promise<Worker> {
-  return (workerP ??= (async () => {
+function worker(): Promise<Worker> {
+  if (workerP) return workerP;
+  const made = (async () => {
     const T = await import("tesseract.js");
     return T.createWorker("eng", 1, {
       workerPath: new URL(workerUrl, document.baseURI).href,
@@ -28,14 +43,31 @@ async function worker(): Promise<Worker> {
       gzip: true, // public/ocr/eng.traineddata.gz: 3 MB sent instead of 5 (hosts don't compress the raw model)
       cacheMethod: "none",
     });
-  })());
+  })();
+  const p = workerP = within(made, START_MS).then((w) => {
+    if (w !== TIMED_OUT) return w;
+    void made.then((late) => late.terminate()).catch(() => undefined); // came too late: not kept
+    throw new Error(LOAD_FAILED);
+  });
+  // a failed load isn't kept: the next read tries again
+  p.catch(() => { if (workerP === p) { workerP = undefined; generation++; } });
+  return p;
+}
+
+/** Throws the worker away (it stopped answering); the next read makes a new one. */
+function dropWorker() {
+  const w = workerP;
+  workerP = undefined;
+  generation++;
+  if (w) void w.then((x) => x.terminate()).catch(() => undefined);
 }
 
 /** Free the worker (the import dialog closes). */
 export async function stopOcr() {
   const w = workerP;
   workerP = undefined;
-  if (w) await (await w).terminate();
+  generation++;
+  if (w) await w.then((x) => x.terminate()).catch(() => undefined);
 }
 
 const lumOf = (d: Uint8ClampedArray, o: number) => 0.299 * d[o]! + 0.587 * d[o + 1]! + 0.114 * d[o + 2]!;
@@ -126,13 +158,27 @@ export interface OcrText { text: string; conf: number }
 
 /** Read a mask. `chars` limits the characters; `block` reads several lines, `single` one character (else one line). */
 export async function readText(m: HTMLCanvasElement, opts: { chars?: string; block?: boolean; single?: boolean } = {}): Promise<OcrText> {
-  const w = await worker();
-  await w.setParameters({
-    tessedit_char_whitelist: opts.chars ?? "",
-    tessedit_pageseg_mode: (opts.single ? "10" : opts.block ? "6" : "7") as never,
-  });
-  const r = await w.recognize(m);
-  return { text: r.data.text.trim(), conf: r.data.confidence };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const gen = generation;
+    const w = await worker();
+    const job = (async () => {
+      await w.setParameters({
+        tessedit_char_whitelist: opts.chars ?? "",
+        tessedit_pageseg_mode: (opts.single ? "10" : opts.block ? "6" : "7") as never,
+      });
+      const r = await w.recognize(m);
+      return { text: r.data.text.trim(), conf: r.data.confidence };
+    })();
+    try {
+      const r = await within(job, READ_MS);
+      if (r !== TIMED_OUT) return r;
+      if (gen === generation) dropWorker();
+    } catch (e) {
+      // its worker was thrown away meanwhile (another read timed out, or the dialog closed): try the new one
+      if (gen === generation) throw e;
+    }
+  }
+  throw new Error(READ_FAILED);
 }
 
 /** Read a box of the game frame. */

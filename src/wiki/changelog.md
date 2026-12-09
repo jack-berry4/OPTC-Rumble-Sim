@@ -4,6 +4,13 @@
      reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
      Data-only updates need no entry. -->
 
+## Version 1.0.2 (2026-12-09)
+
+- **Screenshot import** works with more phones, cropped and Japanese screenshots, says why one didn't read, and no
+  longer hangs.
+- **Team generator** warns when it uses illegal units, with an "Enforce cost limits?" box.
+- **Rumble seasons** are numbered and named; **Reset website data** at the bottom of the site.
+
 ## Version 1.0.1 (2026-12-05)
 
 - **Team generator:** reuses known results instead of replaying the same battles, shows how far top teams fall

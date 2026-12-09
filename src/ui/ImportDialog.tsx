@@ -194,7 +194,9 @@ export function ImportDialog(props: {
     try {
       if (imgs.length) {
         setBusy(`Reading ${imgs.length} screenshot${imgs.length === 1 ? "" : "s"}… (the first one loads the text reader)`);
-        add(await readImages(imgs, db, (d, t) => setBusy(`Reading screenshots… ${d}/${t}`)));
+        const skipped: string[] = [];
+        add(await readImages(imgs, db, (d, t) => setBusy(`Reading screenshots… ${d}/${t}`), (name, why) => skipped.push(`${name}: ${why}`)));
+        if (skipped.length) setError(`Skipped ${skipped.length === 1 ? "a screenshot" : `${skipped.length} screenshots`}: ${skipped.join("; ")}.`);
       }
       for (const v of vids) {
         stop.current = { stopped: false };
@@ -234,11 +236,16 @@ export function ImportDialog(props: {
     const s = shots[i];
     if (!s?.canvas) return;
     setBusy(`Reading ${s.name} as ${SCREEN_NAMES[kind]}…`);
+    setError(undefined);
     try {
       const idx = await loadPortraits();
-      const r = { ...(await readCanvas(idx, db, s.canvas, s.name, kind)), key: s.key };
+      // an unrecognized screenshot: its frame looked for again as the picked screen (a cut-out)
+      const c = s.refind?.(kind) ?? s.canvas;
+      const r = { ...(await readCanvas(idx, db, c, s.name, kind)), key: s.key, refind: s.refind };
       setShots((list) => list.map((x) => (x.key === s.key ? r : x)));
       setPicks((p) => ({ ...p, [s.key]: r.tiles.map(pickOf) }));
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
     } finally {
       setBusy(undefined);
     }
@@ -691,11 +698,12 @@ function ShotView(props: {
             </select>
             {s.kind !== "unknown" && s.kindScore < 0.7 && <span className="muted small">(not sure: check)</span>}
           </label>
-          <div className="muted small">
+          {!(s.kind === "unknown" && s.note) && <div className="muted small">
             {s.kind === "unknown" ? "Not a screen this can read: pick the screen above if it is one." : `${filled.length} unit${filled.length === 1 ? "" : "s"} found`}
             {look.length ? ` · ${look.length} worth a look (marked)` : filled.length ? " · all read cleanly" : ""}
             {" · click a unit to check or change it"}
-          </div>
+          </div>}
+          {s.note && <div className="warn-box small" role="note">{s.note}</div>}
           {gp && s.hiddenGroups?.length ? <div className="muted small">Hidden by the opponent: {s.hiddenGroups.map(name).join(", ")}.</div> : null}
           {gp && props.lead && <GpLeaderConfirm db={db} shot={s} lead={props.lead} onLead={props.onLead} name={name} />}
           <div className="row-btns">

@@ -357,7 +357,13 @@ function textLines(c: HTMLCanvasElement, b: number[], want: number): [number, nu
 export async function readEditPanel(c: HTMLCanvasElement, p: Place): Promise<{ seen: Seen; cost?: number }> {
   const seen: Seen = {};
   const label = (await readBox(c, abs(p, EDIT.label), "white", { chars: "HPSATKRCVBL", scale: 4 })).text.toUpperCase();
-  const sp = label.includes("S") && !label.includes("H");
+  // the first line's label in English: "HP" (stats) or "SP" (Rumble view); in another language (user 2026-12-09:
+  // Japanese) it doesn't read, so its number tells: "10/10" (the special's level) only on the Rumble view
+  let sp = /HP/.test(label) ? false : /SP/.test(label) ? true : undefined;
+  if (sp === undefined) {
+    const first = await readRanked(c, abs(p, EDIT.rows[0]!), [["outline", 4], ["white", 4]], `${DIGITS}/`, (t) => (/^\d{1,2}\/\d{1,2}$/.test(t) ? t : undefined));
+    sp = first.length > 0;
+  }
   const tries = [["outline", 4], ["outline", 5], ["white", 4], ["white", 5]] as const;
   const costT = await readVoted(c, abs(p, EDIT.cost), [["outline", 4], ["white", 4]], DIGITS, num(99));
   const rows: (string | undefined)[] = [];

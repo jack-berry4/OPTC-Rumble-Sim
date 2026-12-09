@@ -9,11 +9,13 @@ import { keyState, voteKey } from "./keyIcon";
 import { matchByName } from "./names";
 import { FEATURES } from "../features";
 import { loadPortraits, type PortraitIndex } from "./portraits";
+import { withinOr } from "./timeLimit";
 import {
-  boxPlaces, classify, classifyByLayout, EMPTY, GP_KINDS, places, readPlaces, SCREEN_NAMES, theirs, toGameCanvas,
-  type Place, type ScreenKind, type TileRead,
+  boxPlaces, classify, classifyByLayout, EMPTY, GP_KINDS, places, readPlaces, SCREEN_NAMES, SURE, TEAM_KINDS, theirs,
+  toGameCanvas, type Place, type ScreenKind, type TileRead,
 } from "./screens";
 import { BoxTracker, realCopies } from "./boxTrack";
+import { findScreen, frameAs, videoFrame, type FrameInfo, type Found } from "./frame";
 import { lbBadge, lbBadgeLook, leaderScore, readEditPanel, readPage, readTile, type PageUnit } from "./tileRead";
 
 export interface ReadTile extends TileRead {
@@ -35,6 +37,8 @@ export interface ReadShot {
   name: string;
   /** The game frame (kept to read it again as another screen). */
   canvas?: HTMLCanvasElement;
+  /** A screenshot that wasn't recognized: its frame looked for again as the screen the user picks (frame.ts frameAs). */
+  refind?: (kind: ScreenKind) => HTMLCanvasElement | undefined;
   kind: ScreenKind | "unknown";
   /** How sure the screen kind is (title banner or layout match). */
   kindScore: number;
@@ -45,6 +49,8 @@ export interface ReadShot {
   page?: PageUnit;
   /** Groups (teams) that are hidden (GP Opponent Info). */
   hiddenGroups?: string[];
+  /** A short word on what went wrong, for a screenshot that read badly or not at all (shotNote). */
+  note?: string;
 }
 
 /**
@@ -94,7 +100,15 @@ function previewUrl(c: HTMLCanvasElement): string {
   return o.toDataURL("image/jpeg", 0.7);
 }
 
-async function decodeImage(file: Blob): Promise<{ src: CanvasImageSource; w: number; h: number }> {
+/** Opening one screenshot: a picked photo still downloading from Google Photos / iCloud can stall for good. */
+const DECODE_MS = 20_000;
+const DECODE_STALLED = "it didn't open (if it's in Google Photos or iCloud, let it download to the device first: open it once)";
+
+function decodeImage(file: Blob): Promise<{ src: CanvasImageSource; w: number; h: number }> {
+  return withinOr(decodeNow(file), DECODE_MS, DECODE_STALLED);
+}
+
+async function decodeNow(file: Blob): Promise<{ src: CanvasImageSource; w: number; h: number }> {
   if ("createImageBitmap" in window) {
     const b = await createImageBitmap(file);
     return { src: b, w: b.width, h: b.height };
@@ -112,10 +126,14 @@ async function decodeImage(file: Blob): Promise<{ src: CanvasImageSource; w: num
 
 /** Which screen a frame is: its title banner, else the team layout that fits its portraits. */
 export function screenOf(idx: PortraitIndex, c: HTMLCanvasElement): { kind: ScreenKind | "unknown"; score: number } {
-  const found = screenFound(idx, c);
-  // reading GP screenshots isn't released yet (src/features.ts): its screens are still recognized (so they aren't mistaken for
-  // another screen) but read as "not a screen this can read"
-  return !FEATURES.gpImport && found.kind !== "unknown" && GP_KINDS.includes(found.kind) ? { kind: "unknown", score: found.score } : found;
+  return released(screenFound(idx, c));
+}
+/**
+ * Reading GP screenshots isn't released yet (src/features.ts): its screens are still recognized (so they aren't mistaken
+ * for another screen) but read as "not a screen this can read".
+ */
+function released<T extends { kind: ScreenKind | "unknown"; score: number }>(found: T): T {
+  return !FEATURES.gpImport && found.kind !== "unknown" && GP_KINDS.includes(found.kind) ? { ...found, kind: "unknown" } : found;
 }
 
 function screenFound(idx: PortraitIndex, c: HTMLCanvasElement): { kind: ScreenKind | "unknown"; score: number } {
@@ -125,6 +143,12 @@ function screenFound(idx: PortraitIndex, c: HTMLCanvasElement): { kind: ScreenKi
   if (lay) return lay;
   return cl.score >= 0.55 ? cl : { kind: "unknown", score: cl.score };
 }
+
+/**
+ * The unit an empty place is read as most often (Bellamy the Hyena, 431: his thumbnail is mostly the frame's brown).
+ * Empty places are far more common than him, so he is taken as an empty place (user 2026-12-09).
+ */
+export const EMPTY_LOOKALIKE = 431;
 
 /** Box screens: tiles under the Auto Power Up button (bottom left, when shown) are skipped. */
 const POWER_UP = { x0: 0, y0: 735, x1: 205, y1: 812 };
@@ -150,12 +174,12 @@ function countShown(c: HTMLCanvasElement): boolean {
 const underCount = (p: Place) => p.x + p.size > COUNT_LABEL.x0 && p.y + p.size > COUNT_LABEL.y0;
 
 /**
- * The GP screens' rows sit a little higher or lower from one screenshot to another (GP Opponent Info rows measured at
- * y 414 / 574 / 734 on a 2026-11-23 sample, 400 / 560 / 720 on the user's 2026-12-01 ones): the rows are moved to
- * where the portraits match best, tried every 4 px within 24 px (two places per team, a quick match), then to the
- * nearest px.
+ * A team screen's rows sit a little higher or lower from one screenshot to another (GP Opponent Info rows measured at
+ * y 414 / 574 / 734 on a 2026-11-23 sample, 400 / 560 / 720 on the user's 2026-12-01 ones; and a frame found a few px
+ * off): the rows are moved to where the portraits match best, tried every 4 px within 24 px (a few places per team, a
+ * quick match), then to the nearest px.
  */
-function gpRowsShifted(idx: PortraitIndex, c: HTMLCanvasElement, ps: Place[]): Place[] {
+function rowsShifted(idx: PortraitIndex, c: HTMLCanvasElement, ps: Place[]): Place[] {
   const probe = ps.filter((p) => p.index === 0 || p.index === 3 || p.index === 6);
   const at = (dy: number) => readPlaces(idx, c, probe.map((p) => ({ ...p, y: p.y + dy })), true).reduce((a, t) => a + t.match.score, 0) / probe.length;
   let best = 0, bestS = at(0);
@@ -164,9 +188,37 @@ function gpRowsShifted(idx: PortraitIndex, c: HTMLCanvasElement, ps: Place[]): P
   return best ? ps.map((p) => ({ ...p, y: p.y + best })) : ps;
 }
 
+const pct = (x: number) => `${Math.round(Math.max(0, x) * 100)}%`;
+
+/**
+ * What went wrong with a screenshot, in a line (user 2026-12-09: say what it was taken for, whether anything matched,
+ * which part failed; short and friendly). Nothing when it read fine.
+ */
+export function shotNote(shot: Pick<ReadShot, "kind" | "tiles">, found: Pick<Found, "info">): string | undefined {
+  const i: FrameInfo = found.info;
+  const hints: string[] = [];
+  if (Math.min(i.w, i.h) < 400) hints.push(`it's small (${i.w} × ${i.h}): the original screenshot reads better`);
+  else if (i.cropped) hints.push("it looks cut off: the whole screenshot reads best");
+  if (shot.kind === "unknown") {
+    const near = i.nearest && i.nearest.score >= 0.35 ? ` The closest was ${SCREEN_NAMES[i.nearest.kind]} (${pct(i.nearest.score)} alike).` : "";
+    return `Couldn't tell which screen this is.${near}${hints.length ? ` Tip: ${hints.join("; ")}.` : ""} If it's one this can read, pick it above.`;
+  }
+  if (shot.kind === "details" || shot.kind === "rumbleDetails") return undefined;
+  const units = shot.tiles.filter((t) => !t.empty);
+  const how = i.via === "units" ? " (told by its unit places: its title wasn't recognized)" : "";
+  if (!units.length) return `Taken for ${SCREEN_NAMES[shot.kind]}${how}, but no units matched.${hints.length ? ` Tip: ${hints.join("; ")}.` : " If it's another screen, pick it above."}`;
+  const weak = units.filter((t) => t.match.score < 0.8).length;
+  if (weak > units.length / 2) return `Taken for ${SCREEN_NAMES[shot.kind]}${how}; most units matched only weakly.${hints.length ? ` Tip: ${hints.join("; ")}.` : ""}`;
+  return undefined;
+}
+
 /** Read one game frame as a given screen (or its detected one), numbers included. */
-export async function readCanvas(idx: PortraitIndex, db: UnitDb | undefined, c: HTMLCanvasElement, name: string, force?: ScreenKind): Promise<ReadShot> {
-  const sc = force ? { kind: force, score: 1 } : screenOf(idx, c);
+/**
+ * `align`: move the rows to where the portraits fit (GP screens always): for a frame found by searching (src/import/frame.ts) or
+ * a screen picked by the user. A frame found where it always was is read exactly as before (the readings were tuned on it).
+ */
+export async function readCanvas(idx: PortraitIndex, db: UnitDb | undefined, c: HTMLCanvasElement, name: string, force?: ScreenKind, found?: { kind: ScreenKind | "unknown"; score: number }, align = !!force): Promise<ReadShot> {
+  const sc = force ? { kind: force, score: 1 } : found ? released(found) : screenOf(idx, c);
   const kind = sc.kind;
   const shot: ReadShot = { name, kind, kindScore: sc.score, tiles: [], preview: previewUrl(c), canvas: c };
   if (kind === "unknown") return shot;
@@ -192,10 +244,12 @@ export async function readCanvas(idx: PortraitIndex, db: UnitDb | undefined, c: 
     return shot;
   }
   let ps = kind === "box" ? boxPlaces(c, idx) : places(kind);
-  if (GP_KINDS.includes(kind)) ps = gpRowsShifted(idx, c, ps);
+  if (GP_KINDS.includes(kind) || (align && TEAM_KINDS.includes(kind))) ps = rowsShifted(idx, c, ps);
   if (kind === "box" && powerUpShown(c)) ps = ps.filter((p) => !underPowerUp(p));
   if (kind === "box" && countShown(c)) ps = ps.filter((p) => !underCount(p));
   const tiles: ReadTile[] = readPlaces(idx, c, ps).map((t) => ({ ...t, crop: cropUrl(c, t.match) }));
+  // an empty place's frame matches Bellamy (431) more than anything: taken as empty (user 2026-12-09)
+  for (const t of tiles) if (t.match.id === EMPTY_LOOKALIKE) t.empty = true;
   // Empty and hidden places all look alike: the same "unit" matched weakly at two or more places is a placeholder
   // (a team never has the same unit twice)
   const weak = new Map<number, number>();
@@ -228,18 +282,36 @@ export async function readCanvas(idx: PortraitIndex, db: UnitDb | undefined, c: 
     const boss = kind === "vsAssault" && t.group === "opponent";
     // (GP teams are full: a fair match there is a unit even when its level didn't read, user's 2026-12-01 GP Team)
     if (!boss && t.match.score < (GP_KINDS.includes(kind) ? 0.7 : 0.8) && t.seen.level == null) t.empty = true;
+    // the frame's edge of an empty place can read as a level ("max", "1"; 2026-12-09 checks of cropped and blurry
+    // screenshots): on a team, a very weak match is empty anyway, and so is a weak one at level 1 (Rumble teams don't
+    // bring level-1 units; a box does have them, so not there)
+    if (!boss && TEAM_KINDS.includes(kind) && (t.match.score < 0.62 || (t.match.score < SURE && t.seen.level === 1))) t.empty = true;
   }
   shot.tiles = tiles;
   return shot;
 }
 
-/** Read screenshots. */
-export async function readImages(files: File[], db: UnitDb | undefined, onProgress?: (done: number, total: number) => void): Promise<ReadShot[]> {
+/**
+ * Read screenshots. One that doesn't open is skipped (`onSkip` says which and why) and the rest are read; the text
+ * reader stopping (src/import/ocr.ts) ends it all with an error.
+ */
+export async function readImages(files: File[], db: UnitDb | undefined, onProgress?: (done: number, total: number) => void, onSkip?: (name: string, why: string) => void): Promise<ReadShot[]> {
   const idx = await loadPortraits();
   const out: ReadShot[] = [];
   for (const [i, f] of files.entries()) {
-    const { src, w, h } = await decodeImage(f);
-    out.push(await readCanvas(idx, db, toGameCanvas(src, w, h), f.name));
+    let img: Awaited<ReturnType<typeof decodeImage>>;
+    try { img = await decodeImage(f); } catch (e) {
+      onSkip?.(f.name, e instanceof Error && e.message === DECODE_STALLED ? e.message : "it can't be opened as a picture");
+      onProgress?.(i + 1, files.length);
+      continue;
+    }
+    const { src, w, h } = img;
+    // a cut-out is searched for slowly: only among the screens that can be read (GP isn't released yet)
+    const found = findScreen(idx, src, w, h, FEATURES.gpImport ? TEAM_KINDS : TEAM_KINDS.filter((k) => !GP_KINDS.includes(k)));
+    const shot = await readCanvas(idx, db, found.canvas, f.name, undefined, found, !found.info.asBefore);
+    shot.note = shotNote(shot, found);
+    if (shot.kind === "unknown") shot.refind = (kind) => frameAs(idx, src, w, h, kind);
+    out.push(shot);
     onProgress?.(i + 1, files.length);
     await yieldToPage(); // let the page draw the progress
   }
@@ -291,6 +363,7 @@ export async function readVideo(file: File, opts: { step?: number; onProgress?: 
       return tile;
     };
     let preview = "";
+    let frame: ReturnType<typeof videoFrame> | undefined;
     /** Frames skipped in a row because the browser didn't answer: a unit is seen ~10 times, so a few lost frames are fine. */
     let lost = 0;
     for (let k = 0; k <= total; k++) {
@@ -308,11 +381,13 @@ export async function readVideo(file: File, opts: { step?: number; onProgress?: 
         continue;
       }
       lost = 0;
-      const c = toGameCanvas(v, v.videoWidth, v.videoHeight);
+      // the recording's bars, measured once (status / navigation bars stay put)
+      frame ??= videoFrame(v, v.videoWidth, v.videoHeight);
+      const c = toGameCanvas(v, v.videoWidth, v.videoHeight, frame);
       if (!preview) preview = previewUrl(c);
       const counted = countShown(c);
       const ps = boxPlaces(c, idx).filter((p) => !underPowerUp(p) && !(counted && underCount(p)));
-      const tiles = readPlaces(idx, c, ps, true).filter((t) => t.match.score >= 0.6);
+      const tiles = readPlaces(idx, c, ps, true).filter((t) => t.match.score >= 0.6 && t.match.id !== EMPTY_LOOKALIKE);
       const looks = tiles.map((t) => lbBadgeLook(c, { ...t.match, group: "box", index: 0 }));
       // badges show on this frame (the stars are faded out): a tile with none here has none. Most tiles must show one:
       // a unit that isn't a favorite shows its badge all the time, while the others' stars are still up

@@ -5,6 +5,7 @@
  */
 
 import { fetchData, fetchJson } from "../data/fetchData";
+import { withinOr } from "./timeLimit";
 
 export interface PortraitIndex {
   n: number;
@@ -17,12 +18,16 @@ export interface PortraitIndex {
 
 let cached: Promise<PortraitIndex> | undefined;
 
+/** The portrait data's download limit (user 2026-12-06: the import must not hang); a failed load isn't kept. */
+const LOAD_MS = 90_000;
+
 export function loadPortraits(base = ""): Promise<PortraitIndex> {
-  return (cached ??= (async () => {
-    const [meta, bin] = await Promise.all([
+  if (cached) return cached;
+  const p = cached = (async () => {
+    const [meta, bin] = await withinOr(Promise.all([
       fetchJson<{ count: number; grid: number; box: [number, number, number, number] }>(`${base}import/portraits.json`),
       fetchData(`${base}import/portraits.bin`).then((r) => r.arrayBuffer()),
-    ]);
+    ]), LOAD_MS, "The portrait data didn't load. Check the connection and try again.");
     const head = new DataView(bin, 0, 12);
     const n = head.getUint32(0, true), grid = head.getUint32(4, true), ch = head.getUint32(8, true);
     // stored as float32: 4529.1 comes back as 4529.1000977, so round to the one decimal VS forms use
@@ -36,7 +41,9 @@ export function loadPortraits(base = ""): Promise<PortraitIndex> {
       norms[i] = Math.sqrt(s) || 1;
     }
     return { n, grid, box: meta.box, ids, feats, norms };
-  })());
+  })();
+  p.catch(() => { if (cached === p) cached = undefined; });
+  return p;
 }
 
 const scratch = typeof document !== "undefined" ? document.createElement("canvas") : undefined;
@@ -79,23 +86,91 @@ export function regionFeatures(src: CanvasImageSource, x: number, y: number, w: 
 
 const normOf = (f: Float32Array) => { let s = 0; for (let i = 0; i < f.length; i++) s += f[i]! * f[i]!; return Math.sqrt(s) || 1; };
 
+/** Dot product of row `i`'s features with `f` (its own function: one shape of call, so the engine keeps it fast). */
+function dot(feats: Int8Array, i: number, f: Float32Array, dim: number): number {
+  let s = 0;
+  for (let d = 0, o = i * dim; d < dim; d++) s += feats[o + d]! * f[d]!;
+  return s;
+}
+
 /** Correlation of features with every unit (or only `among`, by row index); top `k` as [row, score]. */
 export function rank(idx: PortraitIndex, f: Float32Array, k: number, among?: number[]): [number, number][] {
-  const dim = f.length, fn = normOf(f);
+  const dim = f.length, fn = normOf(f), feats = idx.feats, norms = idx.norms;
+  // kept best first; a new score goes after the ones it doesn't beat (as a stable sort would put it)
   const top: [number, number][] = [];
-  const consider = (i: number) => {
-    let s = 0;
-    for (let d = 0, o = i * dim; d < dim; d++) s += idx.feats[o + d]! * f[d]!;
-    s /= idx.norms[i]! * fn;
-    if (top.length < k || s > top[top.length - 1]![1]) {
-      top.push([i, s]);
-      top.sort((a, b) => b[1] - a[1]);
-      if (top.length > k) top.pop();
-    }
+  let floor = -Infinity;
+  const keep = (i: number, s: number) => {
+    let at = top.length;
+    while (at > 0 && top[at - 1]![1] < s) at--;
+    top.splice(at, 0, [i, s]);
+    if (top.length > k) top.pop();
+    floor = top.length >= k ? top[top.length - 1]![1] : -Infinity;
   };
-  if (among) for (const i of among) consider(i);
-  else for (let i = 0; i < idx.n; i++) consider(i);
+  if (among) {
+    for (let j = 0; j < among.length; j++) { const i = among[j]!, s = dot(feats, i, f, dim) / (norms[i]! * fn); if (top.length < k || s > floor) keep(i, s); }
+  } else {
+    for (let i = 0; i < idx.n; i++) { const s = dot(feats, i, f, dim) / (norms[i]! * fn); if (top.length < k || s > floor) keep(i, s); }
+  }
   return top;
+}
+
+/**
+ * Quick ranking for searches (where the frame is, src/import/frame.ts): every portrait's features shrunk to 4 x 4
+ * (3 x 3 blocks of the 12 x 12 grid averaged, each channel normalized again) are compared first (9x fewer numbers, and
+ * a few px off matters less), then the best `wide` of those fully (rank among them).
+ */
+export function quickRank(idx: PortraitIndex, f: Float32Array, k: number, wide = 60): [number, number][] {
+  const c = coarseOf(idx);
+  const q = shrink(f, idx.grid);
+  const dim = q.length, qn = normOf(q);
+  const top: [number, number][] = [];
+  let floor = -Infinity;
+  for (let i = 0; i < idx.n; i++) {
+    let s = 0;
+    for (let d = 0, o = i * dim; d < dim; d++) s += c.feats[o + d]! * q[d]!;
+    s /= c.norms[i]! * qn;
+    if (top.length >= wide && !(s > floor)) continue;
+    let at = top.length;
+    while (at > 0 && top[at - 1]![1] < s) at--;
+    top.splice(at, 0, [i, s]);
+    if (top.length > wide) top.pop();
+    floor = top.length >= wide ? top[top.length - 1]![1] : -Infinity;
+  }
+  return rank(idx, f, k, top.map(([i]) => i));
+}
+
+/** Features (grid x grid x 3) shrunk to 4 x 4 x 3, each channel normalized. */
+function shrink(f: ArrayLike<number>, grid: number, at = 0): Float32Array {
+  const b = grid / 4, out = new Float32Array(48);
+  for (let y = 0; y < grid; y++) for (let x = 0; x < grid; x++) {
+    const o = at + (y * grid + x) * 3, k = (Math.floor(y / b) * 4 + Math.floor(x / b)) * 3;
+    out[k] = out[k]! + f[o]!; out[k + 1] = out[k + 1]! + f[o + 1]!; out[k + 2] = out[k + 2]! + f[o + 2]!;
+  }
+  for (let ch = 0; ch < 3; ch++) {
+    let m = 0;
+    for (let k = ch; k < 48; k += 3) m += out[k]!;
+    m /= 16;
+    let v = 0;
+    for (let k = ch; k < 48; k += 3) v += (out[k]! - m) ** 2;
+    const sd = Math.sqrt(v / 16) + 1e-6;
+    for (let k = ch; k < 48; k += 3) out[k] = (out[k]! - m) / sd;
+  }
+  return out;
+}
+
+const COARSE = new WeakMap<PortraitIndex, { feats: Float32Array; norms: Float32Array }>();
+function coarseOf(idx: PortraitIndex) {
+  let c = COARSE.get(idx);
+  if (c) return c;
+  const dim = idx.grid * idx.grid * 3;
+  const feats = new Float32Array(idx.n * 48), norms = new Float32Array(idx.n);
+  for (let i = 0; i < idx.n; i++) {
+    const q = shrink(idx.feats, idx.grid, i * dim);
+    feats.set(q, i * 48);
+    norms[i] = normOf(q);
+  }
+  COARSE.set(idx, c = { feats, norms });
+  return c;
 }
 
 export interface Match {

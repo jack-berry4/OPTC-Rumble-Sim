@@ -36,6 +36,8 @@ export interface MemberConfig {
    * exact stats allowed, costs 0, and ignores the duplicate and family rules.
    */
   illegal?: boolean;
+  /** An illegal unit that counts its real cost anyway (team generator, "Enforce cost limits?": user 2026-12-09). */
+  realCost?: boolean;
   /**
    * Team generator: a bench filler (src/engine/fillers.ts): a place there mostly for its HP and the team conditions it
    * keeps; `unitId` is the unit it's simulated with, picked for the rest of the team. `needs`: the conditions it was

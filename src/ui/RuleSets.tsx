@@ -2,8 +2,8 @@
  * Pirate Rumble rule sets (user, 2026-11-22): the game's rules in effect today by default (from the game data, updated
  * by Sync Data.bat), any Rumble stage's rules, and your own saved sets.
  */
-import { useEffect, useState } from "react";
-import { listStages, loadRumbleRules, stageAt, stageChangeTime, stageLabel, stageRules, type RumbleRulesFile } from "../engine/gameRules";
+import { useEffect, useMemo, useState } from "react";
+import { listStages, loadRumbleRules, seasonInfo, stageAt, stageChangeTime, stageLabel as labelOf, stageRules, type GameStage, type RumbleRulesFile } from "../engine/gameRules";
 import type { GlobalRule } from "../engine/rules";
 import { Typed } from "./Typed";
 import { SourceSwitch, type Source } from "./SourceSwitch";
@@ -25,6 +25,8 @@ export function RuleSets(props: {
   /** The game's rules (locked) or your own. */
   view: Source;
   onView: (v: Source) => void;
+  /** Every unit (name and release date): each season is named after its unit (seasonInfo). */
+  units?: readonly { id: number; name: string; released?: string; game?: { released?: string } }[];
 }) {
   const { view, onView: setView } = props;
   const [file, setFile] = useState<RumbleRulesFile>();
@@ -35,6 +37,8 @@ export function RuleSets(props: {
   const [name, setName] = useState("");
   const setSets = (s: RuleSet[]) => { setSetsRaw(s); try { localStorage.setItem(SETS_KEY, JSON.stringify(s)); } catch { /* storage unavailable */ } };
   useEffect(() => { loadRumbleRules().then(setFile, (e) => setErr(String(e))); }, []);
+  const seasons = useMemo(() => (file ? seasonInfo(file, props.units) : undefined), [file, props.units]);
+  const stageLabel = (s: GameStage) => labelOf(s, undefined, seasons?.get(s.arena));
   const today = file ? stageAt(file) : undefined;
   const stages = file ? listStages(file).sort((a, b) => b.start - a.start || b.id - a.id) : [];
 

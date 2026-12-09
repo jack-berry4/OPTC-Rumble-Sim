@@ -349,8 +349,8 @@ export function rumbleDefSpd(rec: UnitRecord, m: MemberConfig) {
 export const socketSlots = (rec: UnitRecord, lbNodes: number) =>
   (rec.sockets ?? 0) + (rec.lb?.socketNodes ?? []).filter((s) => s.at < lbNodes).reduce((a, s) => a + s.n, 0);
 
-/** Team cost of one member: illegal (admin) units cost nothing. */
-export const memberCost = (rec: UnitRecord | undefined, m: MemberConfig) => (m.illegal ? 0 : rec?.cost ?? 0);
+/** Team cost of one member: illegal (admin) units cost nothing (unless marked to count it: `realCost`). */
+export const memberCost = (rec: UnitRecord | undefined, m: MemberConfig) => (m.illegal && !m.realCost ? 0 : rec?.cost ?? 0);
 
 /**
  * Stored values brought back inside the game's limits (used when a unit is marked legal again):

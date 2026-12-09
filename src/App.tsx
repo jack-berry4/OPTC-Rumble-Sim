@@ -44,6 +44,7 @@ import { GpSeasonBanner } from "./ui/GpSeasonBanner";
 import { SourceSwitch, type Source } from "./ui/SourceSwitch";
 import { startGpRun, stopGpRun, useGpRun } from "./ui/gpRunStore";
 import { simPool } from "./ui/simPool";
+import { askResetData } from "./ui/resetData";
 import { mergeSweeps } from "./engine/gpSweep";
 import { compactFrames } from "./sim/compactFrames";
 
@@ -1090,7 +1091,7 @@ function Sim({ db }: { db: UnitDb }) {
             <AccountCc value={def.maxCc} onChange={(cc) => setDef({ ...def, maxCc: cc })} />
           </div>
           <h4>Global rules</h4>
-          <RuleSets rules={rules} follow={rulesFollow} onFollow={setRulesFollow} view={rulesSource} onView={setRulesSource} onRules={(r, what) => { setRules(r); setNotice(`Rules: ${what}.`); }} />
+          <RuleSets units={db.all} rules={rules} follow={rulesFollow} onFollow={setRulesFollow} view={rulesSource} onView={setRulesSource} onRules={(r, what) => { setRules(r); setNotice(`Rules: ${what}.`); }} />
           <RulesEditor db={db} rules={rules} locked={rulesSource === "game"} onChange={(r) => { setRules(r); setRulesFollow(false); }} />
         </ModeCard>
       )}
@@ -1339,6 +1340,7 @@ function Sim({ db }: { db: UnitDb }) {
             <h4>Your data</h4>
             <p>Your teams, boxes and settings stay in this browser.</p>
             <p>Screenshots and videos are read on your own device and never uploaded.</p>
+            <button className="danger-btn site-reset" onClick={askResetData} title="Delete everything this site keeps in this browser (saved teams, boxes, generated teams, rule sets, settings) and reload">Reset website data</button>
           </section>
           {foot.dates.length > 0 && (
             <section>

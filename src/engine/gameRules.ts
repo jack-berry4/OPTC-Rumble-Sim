@@ -71,8 +71,51 @@ export function stageDates(s: GameStage, timeZone?: string): string {
 export const stageChangeTime = (timeZone?: string) =>
   new Date(Date.UTC(2026, 0, 1, 3)).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
 
-export const stageLabel = (s: GameStage, timeZone?: string) =>
-  `${s.title} · ${s.kind}${s.kind === "Qualifying" ? ` ${s.num}` : ""} (${stageDates(s, timeZone)})`;
+/**
+ * A Rumble season (user 2026-12-06): its number (1 = the first season, by start date; the game's arena ids skip and
+ * swap) and the unit it's named for. A season is named after the unit whose super evolution came with it: the game
+ * name's part after " - " is the season's title (released at the season's start; when several share the title, e.g.
+ * "Night of Halloween", the one released nearest to it). A season with no such unit keeps the game's own name
+ * (stageLabel); SEASON_STAND_INS name one by hand until its unit is in the data.
+ */
+export interface SeasonInfo { num: number; unit?: { id: number; name: string } }
+type NamedUnit = { id: number; name: string; released?: string; game?: { released?: string } };
+/** A season's unit by hand (title -> unit number) while the data has no unit with its title (user 2026-12-06). */
+export const SEASON_STAND_INS: Record<string, number> = { "Race-Crossing Friendship": 2603 };
+
+export function seasonInfo(file: RumbleRulesFile, units: readonly NamedUnit[] = []): Map<number, SeasonInfo> {
+  const first = new Map<number, GameStage>();
+  for (const s of file.stages) { const f = first.get(s.arena); if (!f || s.start < f.start) first.set(s.arena, s); }
+  const key = (t: string) => t.trim().toLowerCase();
+  const byTitle = new Map<string, NamedUnit[]>();
+  for (const u of units) {
+    const i = u.name.lastIndexOf(" - ");
+    if (i < 0) continue;
+    const k = key(u.name.slice(i + 3));
+    byTitle.set(k, [...(byTitle.get(k) ?? []), u]);
+  }
+  const out = new Map<number, SeasonInfo>();
+  [...first.values()].sort((a, b) => a.start - b.start || a.arena - b.arena).forEach((s, i) => {
+    const away = (u: NamedUnit) => { const r = u.released ?? u.game?.released; return r ? Math.abs(Date.parse(r) / 1000 - s.start) : Infinity; };
+    const stand = Object.entries(SEASON_STAND_INS).find(([t]) => key(t) === key(s.title))?.[1];
+    const u = (byTitle.get(key(s.title)) ?? []).sort((a, b) => away(a) - away(b) || b.id - a.id)[0] ?? units.find((x) => x.id === stand);
+    const cut = u ? u.name.lastIndexOf(" - ") : -1;
+    out.set(s.arena, { num: i + 1, ...(u ? { unit: { id: u.id, name: cut < 0 ? u.name : u.name.slice(0, cut) } } : {}) });
+  });
+  return out;
+}
+
+/** "Ace & Sabo's", "Red-Hair Pirates'". */
+const possessive = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
+
+/**
+ * "#74: Ace & Sabo's (4679) evolution · Qualifying 1 (Nov 9 – Nov 17, 2026)" when the season's unit is known
+ * (seasonInfo), else the game's own name: "Frozen Conviction of Absolute Justice · Qualifying 1 (...)".
+ */
+export function stageLabel(s: GameStage, timeZone?: string, season?: SeasonInfo) {
+  const name = season?.unit ? `#${season.num}: ${possessive(season.unit.name)} (${season.unit.id}) evolution` : s.title;
+  return `${name} · ${s.kind}${s.kind === "Qualifying" ? ` ${s.num}` : ""} (${stageDates(s, timeZone)})`;
+}
 
 /** A stage's rules as the app's global rules (`notes`: parts that couldn't be read). */
 export function stageRules(file: RumbleRulesFile, st: GameStage): { rules: GlobalRule[]; notes: string[] } {

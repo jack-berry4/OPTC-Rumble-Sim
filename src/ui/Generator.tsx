@@ -44,6 +44,8 @@ const GEN_KEY = "rumble-sim-generator-v2";
  */
 interface GenSettings {
   available: "all" | "box"; search: "all" | "meta"; preset: string; lowDeath: boolean; step: number; final: number;
+  /** Illegal units count their real cost (they cost 0 otherwise: user 2026-12-09, shown only when some are used). */
+  enforceCost?: boolean;
   /** Units never used, even in the box or among the relevant ones (user, 2026-11-24). */
   exclude: number[];
   /** Death-special units NOT tried at low level (user, 2026-12-01); a 6★ id also covers its 5★ form. */
@@ -240,6 +242,16 @@ export function GeneratorPanel(props: {
     return ids.filter((id) => { const r = db.byId.get(id); return !!r && maybeSupportRecruit(r) && !excluded.has(id); });
   }, [st.supports, st.available, box, db, excluded]);
   const total = candidates.length;
+  // illegal units cost 0 (and skip the family rule): teams with them can go over the game's cost limit (a 2026-12-09
+  // report: six 55-cost units and Shanks marked illegal). Warned about, with a choice to count their real cost
+  const illegalNames = useMemo(() => {
+    const main = mainCopies(box);
+    const ids = new Set(candidates.filter((id) => (included.find((x) => x.mode === "replace" && x.m.unitId === id)?.m ?? main.get(id))?.illegal));
+    for (const x of included) if (x.mode === "extra" && x.m.illegal && !excluded.has(x.m.unitId)) ids.add(x.m.unitId);
+    return [...ids].map((id) => db.byId.get(id)?.name ?? `#${id}`);
+  }, [candidates, included, box, db, excluded]);
+  /** "Enforce cost limits?": illegal units count their real cost. */
+  const costed = (m: MemberConfig): MemberConfig => (st.enforceCost && m.illegal ? { ...m, realCost: true } : m);
 
   const aim: Aim = { tries: Math.max(1, Math.round(st.tries ?? 1)), sure: st.sure ?? 0.5 };
   /** Units, builds and the search's options (genRun.ts runs it). */
@@ -273,7 +285,7 @@ export function GeneratorPanel(props: {
       if (floorP) m = atLeastPreset(rec, m, floorP, props.atk.maxCc);
       return m;
     };
-    const members = ids.map(buildOf);
+    const members = ids.map(buildOf).map(costed);
     const lowOff = new Set(st.lowExclude ?? []);
     const lowOpts = { available: st.available, box: box.filter((m) => !m.boss), main };
     const lowForce = (st.lowInclude ?? []).filter((id) => !excluded.has(id));
@@ -281,8 +293,8 @@ export function GeneratorPanel(props: {
       ...(st.lowDeath ? deathSpecialVariants(db, ids, lowOpts).filter((m) => !lowOff.has(m.unitId) && !lowOff.has(db.byId.get(m.unitId)?.sixStarForm ?? -1)) : []),
       ...deathSpecialVariants(db, lowForce, { ...lowOpts, force: new Set(lowForce) }),
     ].filter((m, i, a) => a.findIndex((x) => memberKey(x) === memberKey(m)) === i);
-    const variants = [...lowCopies, ...included.filter((x) => x.mode === "extra" && !excluded.has(x.m.unitId)).map((x) => x.m)];
-    const supports = supportIds.filter((id) => isSupportRecruit(db.byId.get(id))).map(buildOf);
+    const variants = [...lowCopies, ...included.filter((x) => x.mode === "extra" && !excluded.has(x.m.unitId)).map((x) => x.m)].map(costed);
+    const supports = supportIds.filter((id) => isSupportRecruit(db.byId.get(id))).map(buildOf).map(costed);
     // bench fillers only with "support recruits and bench fillers" ticked (user 2026-12-01)
     const fillers = st.supports ? pickFillers(db, members, supports, POOL_FILLERS, props.atk.maxCc) : [];
     // the opponent's and both leaders' records go to every job; each team adds its own
@@ -651,6 +663,16 @@ export function GeneratorPanel(props: {
           )}
         </div>
       </details>
+      {illegalNames.length > 0 && (
+        <div className="warn-box small gen-illegal" role="note">
+          <b>Generator using illegal units</b>{" "}
+          <span className="muted" title="Units marked illegal (the legal box unticked) cost 0 and skip the family rule, so its teams can go over the cost limit">({illegalNames.slice(0, 3).join(", ")}{illegalNames.length > 3 ? ` +${illegalNames.length - 3} more` : ""})</span>
+          <label className="check-row" title="Count these units' real cost, so every team fits the game's 300 cost limit">
+            <input type="checkbox" checked={!!st.enforceCost} onChange={(e) => setSt({ enforceCost: e.target.checked })} />
+            Enforce cost limits?
+          </label>
+        </div>
+      )}
       <div className="row-btns gen-actions">
         {running
           ? <button className="danger-btn big" onClick={stopRun} disabled={run.stopping}>{run.stopping ? "Pausing…" : fullStep ? "Stop" : "Pause"}</button>
