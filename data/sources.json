@@ -1,31 +1,31 @@
 {
-  "builtAt": "2026-12-08T23:30:51.906Z",
+  "builtAt": "2026-12-11T03:31:12.538Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
-    "sha": "d77f07063cd4eba6fc4ebb89e43cc41ab425c0ac",
-    "date": "2026-12-08T21:38:54Z",
-    "message": "Dec TM Batch PVP Filters",
+    "sha": "f3ec6ff7b91485b469fd71d346b224f0bf0ad046",
+    "date": "2026-12-11T03:01:25Z",
+    "message": "Dec Kizuna Batch",
     "files": {
-      "rumble.json": "0ac0250a9fa604524e41a511db36e459160c0bfafb9153e2128884b7d67c4373",
-      "units.js": "47874c9d3910620c9f6fd78e992d174f164e7abbb3406c8e7a23f0f76cd76d74",
-      "families.js": "42e022b90df05617a3a2094ac56b5af91730ecf924c4ca1ef2b6e247a9af433a",
-      "tags.js": "9cddc3476ed9eebc4b882e3878064355cf7e15cc21a0a6602b9bf55d6bd47673",
-      "details.js": "cec69a6955dae60f164559ad7456e9bc35d98d73f45e1260d36d7dad004dcd7f",
-      "flags.js": "f99f116385ce953419bcce5ff6af4c8f6a7bc409eac402f814dfb13666df1d78",
-      "cooldowns.js": "20f18c83071357b28132262c68d4c420d8b6f668ffc8528e4d777ca75e28fd83",
+      "rumble.json": "2af7261ce202dcee127aa567b650c2641e46d8e18daed7540556dfa78dcff956",
+      "units.js": "d11ad2373789471a17e85f01d3bb2d3f1cf6c52762e912e5ec5836d87be11f07",
+      "families.js": "4115aed75302069f71e3725363368b50421d1c771bb242f4b02667f12aeda63d",
+      "tags.js": "4a38fca451ba38a56a38eb3d0205a3e4e76e5d877305bca8d8c9936f5b61d1bf",
+      "details.js": "bbcfbcf80a2efd78c7bbe6f33f08ae5349371a7465a4525563aee857f1f3ac24",
+      "flags.js": "fa3e9b182082aa58df6cb246a6138bb6891d555044963d0469d4d4f5d5f8aa2a",
+      "cooldowns.js": "0b39c2a3216de299252bb37ad13f9f9997acdc8c28dfe43d2ca928abd903f5af",
       "aliases.js": "e387f052964747f1c4ba2bcd1535be9b6aa3aa505f5519b2ea95d48056371b87",
-      "evolutions.js": "2490b1d05c79c33e45a51d20e9af1efd2247a971bd8b91fa9f77a222950a3b9a"
+      "evolutions.js": "fd46c14e1c867ddece0ce95ce18f8d8298f7a4d1df0f0fe0da06ab3d63b95866"
     }
   },
   "game": {
     "sakuraDb": {
       "path": "../decomp/master_db_tool/sakura.db",
-      "size": 156643328,
-      "mtime": "2026-12-04T23:44:23.334Z",
-      "sha256": "68f2fd2337d65c17086545ad9cfde2b6d532ae61f8d2d12edda54993250ef60b"
+      "size": 156983296,
+      "mtime": "2026-12-11T03:30:55.948Z",
+      "sha256": "dc036b7b3e289df94fd80b9e4571b4d61878d3ee30ce18b4520a1f531b23cf1b"
     },
-    "dataTimestamp": "2026-12-01T09:09:11.000Z",
-    "characters": 6811,
+    "dataTimestamp": "2026-12-08T07:21:35.000Z",
+    "characters": 6818,
     "motionManifest": {
       "path": "../decomp/master_db_tool/motion_ssd/motion_manifest.csv",
       "size": 646277,
