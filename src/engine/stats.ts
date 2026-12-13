@@ -168,8 +168,9 @@ export function withDefaults(rec: UnitRecord, m: MemberConfig, maxCc?: Cc) {
   const open = pots.map((p) => custom || p.at < lbNodes);
   const nOpen = open.filter(Boolean).length;
   const legacyEach = m.potentials !== undefined && !m.potentialLevels ? m.potentials / Math.max(1, nOpen) : undefined;
-  // The level set for each potential (1-5), whether or not the Limit Break has unlocked it yet
-  const potentialChosen = pots.map((_, i) => clamp(Math.round(m.potentialLevels?.[i] ?? legacyEach ?? POTENTIAL_MAX_LEVEL), 1, POTENTIAL_MAX_LEVEL));
+  // The level set for each potential (1-5), whether or not the Limit Break has unlocked it yet; special customizations
+  // may set 0 (the single-match teams' units, 2026-12-12)
+  const potentialChosen = pots.map((_, i) => clamp(Math.round(m.potentialLevels?.[i] ?? legacyEach ?? POTENTIAL_MAX_LEVEL), custom ? 0 : 1, POTENTIAL_MAX_LEVEL));
   // ...and what counts for stats: 0 while still locked
   const potentialLevels = potentialChosen.map((v, i) => (open[i] ? v : 0));
   let potentials = potentialLevels.reduce((a, b) => a + b, 0);
@@ -275,8 +276,9 @@ export function rumbleBaseStats(
 
 /** Rumble HP/ATK/RCV before any buffs (displayed stats × the potentials/sockets/special-level multiplier). */
 export function rumbleStats(rec: UnitRecord, m: MemberConfig, maxCc?: Cc) {
-  // Exact stats (illegal units only) are the Rumble status screen, which already includes any Rumble key.
-  if (m.illegal && m.exact) return { hp: m.exact.hp, atk: m.exact.atk, rcv: m.exact.rcv };
+  // Typed-in stats (an illegal unit's, or a legal one's typed in from the import's check, user 2026-12-12) are the
+  // Rumble status screen, which already includes any Rumble key.
+  if (m.exact) return { hp: m.exact.hp, atk: m.exact.atk, rcv: m.exact.rcv };
   const d = withDefaults(rec, m, maxCc);
   // The multiplier scales with special level / max special level, so units without a Rumble special get none
   // (verified against in-game stats for kit-less units, 2026-11-05).
@@ -335,10 +337,10 @@ export function llbPartsActive(rec: UnitRecord, m: MemberConfig) {
 /** How a stat is shown: always rounded up (calculations keep the unrounded value). Ignores float noise. */
 export const statUp = (v: number) => Math.ceil(v - 1e-6) || 0; // "|| 0": no -0
 
-/** DEF and SPD: fixed per unit, raised by a Rumble key; exact stats (custom mode) override them. */
+/** DEF and SPD: fixed per unit, raised by a Rumble key; typed-in stats override them. */
 export function rumbleDefSpd(rec: UnitRecord, m: MemberConfig) {
   const key = keyBonusFor(rec, m);
-  const ex = m.illegal ? m.exact : undefined;
+  const ex = m.exact;
   return {
     def: ex?.def ?? rec.stats.def * (1 + (key?.def ?? 0)),
     spd: ex?.spd ?? rec.stats.spd * (1 + (key?.spd ?? 0)),
@@ -349,16 +351,18 @@ export function rumbleDefSpd(rec: UnitRecord, m: MemberConfig) {
 export const socketSlots = (rec: UnitRecord, lbNodes: number) =>
   (rec.sockets ?? 0) + (rec.lb?.socketNodes ?? []).filter((s) => s.at < lbNodes).reduce((a, s) => a + s.n, 0);
 
-/** Team cost of one member: illegal (admin) units cost nothing (unless marked to count it: `realCost`). */
-export const memberCost = (rec: UnitRecord | undefined, m: MemberConfig) => (m.illegal && !m.realCost ? 0 : rec?.cost ?? 0);
+/** Team cost of one member: a unit with special customizations costs its custom cost, else 0 (unless marked to count it: `realCost`). */
+export const memberCost = (rec: UnitRecord | undefined, m: MemberConfig) =>
+  m.illegal ? (m.realCost ? rec?.cost ?? 0 : m.customCost ?? 0) : rec?.cost ?? 0;
 
 /**
  * Stored values brought back inside the game's limits (used when a unit is marked legal again):
- * levels, Limit Break, cotton candy and the Rumble key are clamped, and exact stats are dropped.
+ * levels, Limit Break, cotton candy and the Rumble key are clamped, and a custom cost and charge time are dropped.
  */
 export function legalize(rec: UnitRecord, m: MemberConfig, maxCc?: Cc): MemberConfig {
-  const { exact: _exact, illegal: _illegal, ...rest } = m;
-  void _exact; void _illegal;
+  // typed-in stats stay (they don't need special customizations: user 2026-12-12)
+  const { illegal: _illegal, customCost: _c, specialCt: _ct, ...rest } = m;
+  void _illegal; void _c; void _ct;
   const d = withDefaults(rec, rest, maxCc);
   return {
     ...rest,
@@ -399,10 +403,10 @@ export function legalizeChanges(rec: UnitRecord, m: MemberConfig, maxCc?: Cc): s
   diff("Socket levels", a.sockets, b.sockets);
   const sa = { ...rumbleStats(rec, m, maxCc), ...rumbleDefSpd(rec, m) };
   const sb = { ...rumbleStats(rec, legal, maxCc), ...rumbleDefSpd(rec, legal) };
-  if (m.exact) out.push("Typed-in stats are replaced by calculated ones");
+  if (m.specialCt != null) out.push(`Special charge time: ${m.specialCt}s → the game's`);
   for (const k of ["hp", "atk", "rcv", "def", "spd"] as const)
     diff(k.toUpperCase(), statUp(sa[k]).toLocaleString("en-US"), statUp(sb[k]).toLocaleString("en-US"));
-  if (rec.cost) out.push(`Team cost: +${rec.cost} (illegal units cost 0)`);
+  if (memberCost(rec, m) !== rec.cost) out.push(`Team cost: ${memberCost(rec, m)} → ${rec.cost}`);
   return out;
 }
 

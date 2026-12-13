@@ -4,6 +4,16 @@
      reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
      Data-only updates need no entry. -->
 
+## Version 1.0.3 (2026-12-12)
+
+- **Single matches:** the game's single-match teams with their exact stats, in two new tabs of the team list: the 28
+  normal teams and the 116 event teams.
+- **Screenshot import** reads levels far more reliably and checks each unit with its main parts first.
+- **Extra customizability:** a unit's own cost and special charge time; custom stats keep a unit legal.
+- **Teams over the cost limit** or with special customizations can battle, with a warning by the run buttons.
+- **Special charge times** come from the game's own data where 2Shankz's differ; generated teams keep the opponent
+  they were tested against.
+
 ## Version 1.0.2 (2026-12-09)
 
 - **Screenshot import** works with more phones, cropped and Japanese screenshots, says why one didn't read, and no

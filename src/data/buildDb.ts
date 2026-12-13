@@ -58,7 +58,13 @@ export interface UnitDb {
   customCount: number;
 }
 
-export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: CustomUnitFile[]): UnitDb {
+/**
+ * Builds the unit database. `gameCooldowns` (default on): Rumble special charge times per level from the game's own data
+ * (sakura.db, `game.special.cooldowns`) where OPTC-DB disagrees (9 units at 2026-12-12, e.g. Blackbeard 3280: 28 in
+ * OPTC-DB, 33 in the game and in-game; Pica 932: 25 at every level, the game 25 down to 16). Off only for the
+ * cross-check report, which lists the disagreements.
+ */
+export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: CustomUnitFile[], opts: { gameCooldowns?: boolean } = {}): UnitDb {
   const entries = new Map<number, { meta: ImportedFile["units"][number]; source: UnitRecord["source"] }>();
   for (const u of importedUnits) entries.set(u.id, { meta: u, source: "optc-db" });
   for (const u of customUnits) entries.set(u.id, { meta: u, source: "custom" });
@@ -72,6 +78,8 @@ export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: C
     // corrections from the game (src/data/patches.ts)
     KIT_PATCHES[raw.id]?.(kit);
     if (llbKit) KIT_PATCHES[raw.id]?.(llbKit);
+    const gameCds = opts.gameCooldowns === false ? undefined : meta.game?.special?.cooldowns;
+    if (gameCds?.length === kit.specials.length) kit.specials.forEach((sp, i) => { if (gameCds[i]! > 0) sp.cooldown = gameCds[i]!; });
     all.push({
       id: meta.id,
       name: meta.name,

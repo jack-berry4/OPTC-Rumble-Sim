@@ -93,15 +93,17 @@ export function TeamEditor(props: {
   const { open, onOpen: setOpen } = props;
   const sectionRef = useRef<HTMLElement>(null);
   const cost = teamCost(db, team);
-  // Illegal units don't count toward the cost, but their real cost is still shown (with *).
-  const illegalCost = team.members.reduce((n, m) => n + (m?.illegal ? db.byId.get(m.unitId)?.cost ?? 0 : 0), 0);
+  // Units with special customizations count their custom cost (default 0); the cost they'd have is shown with *.
+  const illegalCost = team.members.reduce((n, m) => { const r = m?.illegal ? db.byId.get(m.unitId) : undefined; return n + (r ? Math.max(0, r.cost - memberCost(r, m!)) : 0); }, 0);
   const problems = validateTeam(db, team);
   const bosses = props.bosses;
   const rows = Array.from({ length: bosses ? BOSS_TEAM_MAX : 8 }, (_, i) => team.members[i] ?? null);
-  /** An emptied team is no longer the saved / shared team it came from: its title and authors go too. */
+  /** A changed team is no longer the game's own (`game`); an emptied one is no longer the saved / shared team it came from either: its title and authors go too. */
+  const { game: _game, ...edited } = team;
+  void _game;
   const withMembers = (members: (MemberConfig | null)[]): TeamConfig => {
-    if (members.some(Boolean)) return { ...team, members };
-    const { meta: _meta, ...rest } = team;
+    if (members.some(Boolean)) return { ...edited, members };
+    const { meta: _meta, ...rest } = edited;
     void _meta;
     return { ...rest, members: bosses ? [...members, ...Array<null>(8 - BOSS_TEAM_MAX).fill(null)] : members };
   };
@@ -127,7 +129,7 @@ export function TeamEditor(props: {
   const boxSynced = box?.sync ? rows.filter((m) => linkedBox(m)).length : 0;
   const presetAll = (p: PresetDef) =>
     onChange({
-      ...team,
+      ...edited,
       members: rows.map((m) => {
         if (!m || !db.byId.get(m.unitId)) return m;
         const nm = applyPreset(db.byId.get(m.unitId)!, m, p);
@@ -148,7 +150,7 @@ export function TeamEditor(props: {
         </h2>
         {!bosses && <><span
           className={`cost ${cost > TEAM_COST_LIMIT ? "bad" : ""}`}
-          title={`Team cost (limit 300).${illegalCost ? ` Illegal units (${illegalCost} cost, marked *) are not counted.` : ""}`}
+          title={`Team cost (limit 300).${illegalCost ? ` Units with special customizations count their custom cost (${illegalCost} less than their real cost, marked *).` : ""}`}
         >
           <span className="cost-bar"><span style={{ width: `${Math.min(100, (cost / TEAM_COST_LIMIT) * 100)}%` }} /></span>
           {cost} / {TEAM_COST_LIMIT}
@@ -216,6 +218,7 @@ export function TeamEditor(props: {
       {problems.length > 0 && (
         <ul className="problems">
           {problems.map((p) => <li key={p}>{p}</li>)}
+          {team.game && <li className="muted">The game's own team: the game fields it like this.</li>}
         </ul>
       )}
     </section>
@@ -401,7 +404,7 @@ function Slot(props: {
               <span className={`style-badge style-${unit.style}`}>{unit.style}</span>
               {kitFor(unit, member).superSpecial && <span className="super-badge" title="Has a Rumble super special">SUPER</span>}
               {member.illegal ? (
-                <span className="meta" title="Illegal unit: not counted in the team cost">{unit.cost}c*</span>
+                <span className="meta" title={`Special customizations: counts ${memberCost(unit, member)} cost (its real cost is ${unit.cost})`}>{memberCost(unit, member)}c*</span>
               ) : (
                 <span className="meta">{memberCost(unit, member)}c</span>
               )}
@@ -479,7 +482,7 @@ export function UnitIcon(props: { unit: UnitRecord; member: MemberConfig; maxCc?
         </span>
       )}
       {d.rumbleKey && d.keyTier && <span className="rkey" title={`Rumble key (${d.keyTier.label})`}><KeyIcon /></span>}
-      {member.illegal && <span className="illegal-dot" title="Illegal (admin) unit: no limits, costs 0">!</span>}
+      {member.illegal && <span className="illegal-dot" title="Special customizations: no game limits, its own cost and charge time">!</span>}
     </button>
   );
 }
@@ -528,7 +531,8 @@ export function UnitSettings(props: {
   const calc = { ...rumbleStats(unit, noExact, team.maxCc), ...rumbleDefSpd(unit, noExact) };
   const calcText = `HP ${statUp(calc.hp).toLocaleString()} / ATK ${statUp(calc.atk).toLocaleString()} / RCV ${statUp(calc.rcv).toLocaleString()} / DEF ${statUp(calc.def)} / SPD ${statUp(calc.spd)}`;
   const shown = displayedStats(unit, member, team.maxCc);
-  const exactOn = custom && !!member.exact;
+  // typed-in stats: an illegal unit's, or a legal one's from the import's check (user 2026-12-12)
+  const exactOn = !!member.exact;
   const canLb = custom || canLimitBreak(unit);
   const levelMax = custom ? Math.max(d.maxLevel, MAX_LEVEL_LLB) : d.maxLevel;
   const lbCap = custom ? unit.lb?.steps.length ?? 0 : canLimitBreak(unit) ? lbMaxNodes(unit, d.lbKey) : 0;
@@ -536,7 +540,7 @@ export function UnitSettings(props: {
   const keyMin = d.keyTier?.minLevel ?? RUMBLE_KEY_MIN_LEVEL;
   const hasMainSp = unit.kit.specials.length > 0 && unit.specialLevels > 1;
   const mainSpLv = Math.min(member.mainSpecialLevel ?? unit.specialLevels, unit.specialLevels);
-  // The Rumble key checkbox shows under Limit Break and on its own between the sections (seen with them all closed)
+  // The Rumble key checkbox shows under Limit Break and on its own above Main-game stats (seen with them all closed)
   const rumbleKeyRow = (className = "") => (
     <label className={`check-row ${className} ${keyAllowed ? "" : "disabled"}`} title={!d.keyTier ? "The game gives this unit no Rumble key" : keyAllowed ? keyText(d.keyTier) : `Rumble key needs level ${keyMin}+. ${keyText(d.keyTier)}`}>
       <input type="checkbox" checked={d.rumbleKey} disabled={!keyAllowed} onChange={(e) => set({ rumbleKey: e.target.checked })} />
@@ -584,25 +588,6 @@ export function UnitSettings(props: {
 
   return (
     <div className="unit-settings">
-      <label
-        className={`check-row legal-row ${legalProblem ? "disabled" : ""}`}
-        title={legalProblem
-          ? `Can't be legal here: ${legalProblem}. Drag it to Recent units to make it legal there.` +
-            (legalChanges.length ? `${NL}${NL}What's illegal now (→ would become):${NL}${legalChanges.join(NL)}` : "")
-          : custom
-            ? (legalChanges.length
-              ? `Tick to make it legal. What's illegal now (→ the legal value it gets):${NL}${legalChanges.join(NL)}`
-              : "Tick to make it legal: nothing changes.")
-            : "Legal: obtainable in the game and kept within its limits. Untick for admin / test units (no limits, cost 0)."}
-      >
-        <input
-          type="checkbox"
-          checked={!custom}
-          disabled={!!legalProblem}
-          onChange={(e) => onChange(e.target.checked ? legalize(unit, member, team.maxCc) : { ...member, illegal: true })}
-        />
-        Legal {legalProblem && <span className="warn small">⚠ {legalProblem.startsWith("same family") ? "family clash" : legalProblem.includes("cost") ? "over cost" : "duplicate"}</span>}
-      </label>
       {props.actions}
 
       <details className="mini" open>
@@ -618,6 +603,8 @@ export function UnitSettings(props: {
         </div>
       </details>
 
+      {rumbleKeyRow("key-row")}
+
       <details className="mini group">
         <summary title="Main-game (non-Rumble) investment: special level, potentials, sockets, cotton candy and Limit Break">Main-game stats</summary>
         <div className="mini-body">
@@ -629,12 +616,12 @@ export function UnitSettings(props: {
           >
             <div className="stat-box-head">
               <span>Rumble Stats</span>
-              {custom && (
+              {(
                 <label
                   className="mini-check"
                   title={exactOn
                     ? `Untick to use the calculated stats instead: ${calcText}`
-                    : "Type the stats in directly (e.g. from the game's Rumble status screen)"}
+                    : "Custom stats: type them in (e.g. from the unit's Rumble status screen). They replace what Limit Break, sockets, potentials, cotton candy and the main special would give, and the unit stays legal."}
                 >
                   <input
                     type="checkbox"
@@ -644,7 +631,7 @@ export function UnitSettings(props: {
                       else { const { exact: _x, ...rest } = member; void _x; onChange(rest); }
                     }}
                   />
-                  edit
+                  custom stats
                 </label>
               )}
             </div>
@@ -686,7 +673,7 @@ export function UnitSettings(props: {
                   compact
                   label="All potentials level"
                   value={commonValue(d.potentialChosen)}
-                  options={range(1, POTENTIAL_MAX_LEVEL).map((v) => ({ value: v, title: `Every potential to level ${v}` }))}
+                  options={range(custom ? 0 : 1, POTENTIAL_MAX_LEVEL).map((v) => ({ value: v, title: `Every potential to level ${v}` }))}
                   onChange={(v) => set({ potentialLevels: d.potentialChosen.map(() => v), potentials: undefined })}
                 />
               </div>
@@ -704,7 +691,7 @@ export function UnitSettings(props: {
                   compact
                   label={`${p.name} level`}
                   value={d.potentialChosen[i]}
-                  options={range(1, POTENTIAL_MAX_LEVEL).map((v) => ({ value: v }))}
+                  options={range(custom ? 0 : 1, POTENTIAL_MAX_LEVEL).map((v) => ({ value: v }))}
                   onChange={(v) => set({ potentialLevels: d.potentialChosen.map((x, j) => (j === i ? v : x)), potentials: undefined })}
                 />
               </div>
@@ -784,8 +771,6 @@ export function UnitSettings(props: {
         </div>
       </details>
 
-      {rumbleKeyRow("key-row")}
-
       <details className="mini">
         <summary title="Rumble special and ability levels and LLB Rumble upgrades">Rumble special &amp; ability</summary>
         <div className="mini-body">
@@ -837,6 +822,60 @@ export function UnitSettings(props: {
           {unit.llbKit && llbSlider}
         </div>
       </details>
+
+      <details className="mini" open={custom || undefined}>
+        <summary title="Things the game doesn't let you change: no game limits, its own cost and special charge time">
+          Extra customizability <span className="muted">{custom ? "on" : "off"}</span>
+        </summary>
+        <div className="mini-body">
+          <label
+            className={`check-row legal-row ${legalProblem ? "disabled" : ""}`}
+            title={legalProblem
+              ? `Can't turn these off here: ${legalProblem}. Drag it to Recent units to do it there.` +
+                (legalChanges.length ? `${NL}${NL}What's past the game's limits now (→ would become):${NL}${legalChanges.join(NL)}` : "")
+              : custom
+                ? (legalChanges.length
+                  ? `Untick to go back to the game's limits. What changes (→ the value it gets):${NL}${legalChanges.join(NL)}`
+                  : "Untick to go back to the game's limits: nothing changes.")
+                : "Tick for things the game doesn't allow: no limits on level, Limit Break, cotton candy and the Rumble key, its own cost and special charge time, and no duplicate or family rule. Custom stats (above) don't need this."}
+          >
+            <input
+              type="checkbox"
+              checked={custom}
+              disabled={!!legalProblem}
+              onChange={(e) => onChange(e.target.checked ? { ...member, illegal: true } : legalize(unit, member, team.maxCc))}
+            />
+            Allow special customizations {legalProblem && <span className="warn small">⚠ {legalProblem.startsWith("same family") ? "family clash" : legalProblem.includes("cost") ? "over cost" : "duplicate"}</span>}
+          </label>
+          {custom && (
+            <>
+              <NumberRow
+                label="Cost"
+                value={memberCost(unit, member)}
+                min={0}
+                max={999}
+                noMax
+                title={`Its team cost (the game's: ${unit.cost})`}
+                onChange={(v) => set({ customCost: v, realCost: undefined })}
+              />
+              {kit.specials.length > 0 && (
+                <NumberRow
+                  label="Charge time (s)"
+                  value={member.specialCt ?? kit.specials[d.specialLevel - 1]?.cooldown ?? 0}
+                  min={1}
+                  max={999}
+                  noMax
+                  title={`Its Rumble special's charge time in seconds, at any special level (the game's at level ${d.specialLevel}: ${kit.specials[d.specialLevel - 1]?.cooldown ?? "?"}s)`}
+                  onChange={(v) => set({ specialCt: v })}
+                />
+              )}
+              {((member.customCost != null && member.customCost !== unit.cost) || (member.specialCt != null && member.specialCt !== kit.specials[d.specialLevel - 1]?.cooldown)) && (
+                <button className="link small" onClick={() => { const { customCost: _c, specialCt: _t, ...rest } = member; void _c; void _t; onChange(rest); }}>Back to the game's cost and charge time</button>
+              )}
+            </>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -880,7 +919,7 @@ export function CottonCandy(props: { value: Cc; max?: Cc; onChange: (cc: Cc) => 
 export { MAX_CC };
 
 /** Per-unit LLB unlock levels (OPTC-DB doesn't record them; defaults 2 / 4 / 5). */
-function NumberRow(props: { label: string; value: number; min: number; max: number; disabled?: boolean; title?: string; noMax?: boolean; onChange: (v: number) => void }) {
+export function NumberRow(props: { label: string; value: number; min: number; max: number; disabled?: boolean; title?: string; noMax?: boolean; onChange: (v: number) => void }) {
   const off = props.disabled || props.max <= props.min;
   return (
     <ControlRow label={props.label} title={props.title} disabled={off}>
@@ -901,7 +940,7 @@ function NumberRow(props: { label: string; value: number; min: number; max: numb
 }
 
 /** A skill level 1..count: tap buttons for a few levels, a number box with - / + / Max when there are many. */
-function LevelPick(props: { label: string; value: number; count: number; onChange: (v: number) => void }) {
+export function LevelPick(props: { label: string; value: number; count: number; onChange: (v: number) => void }) {
   return useSegments(props.count)
     ? <ControlRow label={props.label}><Segmented label={`${props.label} level`} value={props.value} options={range(1, props.count).map((v) => ({ value: v }))} onChange={props.onChange} /></ControlRow>
     : <NumberRow label={props.label} value={props.value} min={1} max={props.count} onChange={props.onChange} />;
@@ -1056,7 +1095,7 @@ export const colorClass = (u: UnitRecord) => `color-${(u.color ?? "[DUAL]").slic
  * Level shortcuts: 1, 99 and each LLB cap up to `upTo` (the current LLB's max level) for units that can Limit Break;
  * otherwise just 1 and the unit's own max.
  */
-function levelPicks(unit: UnitRecord, upTo: number): number[] {
+export function levelPicks(unit: UnitRecord, upTo: number): number[] {
   if (!canLimitBreak(unit)) return unit.maxLevel > 1 ? [1, unit.maxLevel] : [1];
   return [1, ...LLB_EXTRA_LEVELS.map((x) => unit.maxLevel + x).filter((lv) => lv <= upTo)];
 }

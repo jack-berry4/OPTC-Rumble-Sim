@@ -363,7 +363,30 @@ function bossOrUnits(idx: PortraitIndex, c: HTMLCanvasElement, oy: number): numb
   return best.s >= 0.8 ? best.d : undefined;
 }
 
-/** The frame of a video (a box recording): its bars cut off, then the centered frame (a recording is never cut by hand). */
+/**
+ * The frame of a video (a box recording): its bars cut off, then the centered frame (a recording is never cut by hand).
+ * Side bars are measured again at full size: the box's columns are at fixed places, so a frame a few px too narrow
+ * (an emulator's pillarbox, 2026-12-12) moves the right-hand tiles off their portraits.
+ */
 export function videoFrame(src: CanvasImageSource, w: number, h: number): Rect {
-  return centeredFrame(gameArea(w, h, barsOf(src, w, h)));
+  return centeredFrame(gameArea(w, h, exactSides(src, w, h, barsOf(src, w, h))));
+}
+
+/**
+ * Side bars to the px: on rows spread over the picture, the first and last columns near the measured edges with
+ * anything that isn't black. Unchanged where there's no side bar.
+ */
+function exactSides(src: CanvasImageSource, w: number, h: number, e: Edges): Edges {
+  if (!e.left && !e.right) return e;
+  const rows = 48, reach = Math.ceil(w / 300) + 4;
+  const c = canvas(w, rows);
+  const ctx = ctx2d(c);
+  const top = e.top, span = Math.max(1, h - e.top - e.bottom);
+  for (let i = 0; i < rows; i++) ctx.drawImage(src, 0, Math.floor(top + ((i + 0.5) * span) / rows), w, 1, 0, i, w, 1);
+  const d = ctx.getImageData(0, 0, w, rows).data;
+  const lit = (x: number) => { for (let r = 0; r < rows; r++) { const o = (r * w + x) * 4; if (Math.max(d[o]!, d[o + 1]!, d[o + 2]!) > 24) return true; } return false; };
+  const out = { ...e };
+  if (e.left) { for (let x = Math.max(0, e.left - reach); x <= Math.min(w - 1, e.left + reach); x++) if (lit(x)) { out.left = x; break; } }
+  if (e.right) { const r0 = w - 1 - e.right; for (let x = Math.min(w - 1, r0 + reach); x >= Math.max(0, r0 - reach); x--) if (lit(x)) { out.right = w - 1 - x; break; } }
+  return out;
 }

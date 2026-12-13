@@ -30,6 +30,8 @@ export interface GenInfo {
   boxName?: string;
   /** The opponent / boss team's title. */
   opponent?: string;
+  /** The opponent / boss team itself, as it was tested against (user 2026-12-12). */
+  vs?: TeamConfig;
   stability?: Stability;
   ended?: StopReason;
 }

@@ -22,6 +22,9 @@ export interface TeamShare {
 export interface SavedTeam extends TeamShare {
   id: string;
   savedAt: number;
+  /** The opponent it was generated / tested against, and its title (user 2026-12-12; not in team codes). */
+  vs?: TeamConfig;
+  vsTitle?: string;
 }
 
 const PREFIX = "RS1.";
@@ -32,9 +35,9 @@ export const cleanAuthor = (s: string) => s.replace(/\s+/g, " ").trim().slice(0,
 /** "A, B" → ["A", "B"] (cleaned, no blanks, at most AUTHORS_MAX). */
 export const splitAuthors = (s: string) => s.split(",").map(cleanAuthor).filter(Boolean).slice(0, AUTHORS_MAX);
 
-/** Only the fields a team needs (positions, units and their builds, the account's cotton candy max, a GP leader). */
+/** Only the fields a team needs (positions, units and their builds, the account's cotton candy max, a GP leader, the game's own team). */
 function teamOnly(t: TeamConfig): TeamConfig {
-  return { members: Array.from({ length: 8 }, (_, i) => t.members[i] ?? null), ...(t.maxCc ? { maxCc: t.maxCc } : {}), ...(t.leader ? { leader: t.leader } : {}) };
+  return { members: Array.from({ length: 8 }, (_, i) => t.members[i] ?? null), ...(t.maxCc ? { maxCc: t.maxCc } : {}), ...(t.leader ? { leader: t.leader } : {}), ...(t.game ? { game: true as const } : {}) };
 }
 
 /** Team → shareable code ("RS1." + URL-safe base64 of the JSON). */
@@ -86,12 +89,12 @@ export function decodeTeam(code: string, db: Db): TeamShare {
 }
 
 /**
- * Whether a team could be used in the game as is: no illegal (admin) units and no rule problems
+ * Whether a team could be used in the game as is: no units with special customizations and no rule problems
  * (cost, duplicates, families, empty field).
  */
 export function teamLegality(db: Db, team: TeamConfig): { legal: boolean; reasons: string[] } {
   const illegal = team.members.filter((m) => m?.illegal).length;
-  const reasons = [...(illegal ? [`${illegal} illegal unit${illegal === 1 ? "" : "s"}`] : []), ...validateTeam(db, team)];
+  const reasons = [...(illegal ? [`${illegal} unit${illegal === 1 ? "" : "s"} with special customizations`] : []), ...validateTeam(db, team)];
   return { legal: reasons.length === 0, reasons };
 }
 

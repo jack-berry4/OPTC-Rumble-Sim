@@ -264,7 +264,7 @@ function templates(db: { byId: Map<number, UnitRecord> }, team: TeamConfig, side
       base: { hp: st.hp, atk: st.atk, rcv: st.rcv, def: ds.def, spd: ds.spd },
       keyB: keyBonusFor(rec, m),
       abilities: kit.abilities[abLv - 1] ?? [],
-      special: kit.specials[spLv - 1],
+      special: specialOf(kit.specials[spLv - 1], m),
       superSp: kit.superSpecial,
       pattern: kit.pattern.length ? kit.pattern : [{ action: "attack", type: "Normal" }],
       resil: kit.resilience,
@@ -273,6 +273,11 @@ function templates(db: { byId: Map<number, UnitRecord> }, team: TeamConfig, side
   });
   TEMPLATE_CACHE.set(team, { db, side, list });
   return list;
+}
+
+/** A member's special: its own charge time with special customizations (user 2026-12-12). */
+function specialOf<S extends { cooldown: number }>(sp: S | undefined, m: MemberConfig): S | undefined {
+  return sp && m.illegal && m.specialCt != null ? { ...sp, cooldown: m.specialCt } : sp;
 }
 
 /** A Grand Party leader's template: the leader's build, its GP ability as its abilities, no special. */

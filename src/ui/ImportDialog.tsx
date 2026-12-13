@@ -16,14 +16,20 @@ import { loadPortraits } from "../import/portraits";
 import { readCanvas, readImages, readVideo, SCREEN_NAMES, type ReadShot, type ReadTile } from "../import/read";
 import { GP_KINDS, SURE, theirs, type ScreenKind } from "../import/screens";
 import { FEATURES } from "../features";
-import { accountMaxCc, type Cc, type PresetDef } from "../engine/stats";
+import {
+  accountMaxCc, canLimitBreak, hasLbExpansion, keyAllowedAt, lbMaxNodes, maxLevelFor, rumbleDefSpd, rumbleStats, statUp, withDefaults,
+  POTENTIAL_MAX_LEVEL, SOCKET_MAX_LEVEL, type Cc, type PresetDef,
+} from "../engine/stats";
+import type { UnitRecord } from "../data/schema";
 import { AccountCc } from "./AccountCc";
 import { changedGroups, FACT_GROUPS, GROUP_NAMES, STAT_GROUPS, withKnown, type StatGroup } from "../engine/buildGroups";
 import { encodeTeam } from "../engine/teamCode";
 import { isVsCombined, unitLabel, vsHalves } from "../data/vs";
 import type { MemberConfig, TeamConfig } from "../engine/types";
 import { fixSide, pickLeader, type GpSideParty } from "../engine/gpParty";
-import { colorClass, DefaultBuild, UnitSearch, UnitSettings } from "./TeamEditor";
+import { colorClass, CottonCandy, DefaultBuild, LevelPick, levelPicks, NumberRow, UnitSearch, UnitSettings } from "./TeamEditor";
+import { ControlRow, range, Segmented } from "./controls";
+import { llbOptions } from "./controls/llb";
 import { UnitThumb } from "./UnitThumb";
 
 const DEFAULTS_KEY = "rumble-sim-import-defaults-v1";
@@ -503,6 +509,7 @@ export function ImportDialog(props: {
             e={cur}
             at={review.i}
             of={review.list.length}
+            hasNext={review.list.some(([sk, k], j) => { const x = j > review.i && shots.find((y) => y.key === sk); return !!x && entry(x, k).id != null; })}
             boxName={boxName}
             maxCc={props.maxCc}
             onNav={(d) => setReview({ ...review, i: Math.max(0, Math.min(review.list.length - 1, review.i + d)) })}
@@ -513,9 +520,11 @@ export function ImportDialog(props: {
               setChecked((c) => ({ ...c, [placeKey(cur.shot.key, cur.k)]: true }));
               // everything looked over is confirmed (a bulk change for unconfirmed stats leaves it alone)
               if (cur.member) setEdits((x) => ({ ...x, [placeKey(cur.shot.key, cur.k)]: withKnown(cur.member!, STAT_GROUPS) }));
-              if (review.i < review.list.length - 1) setReview({ ...review, i: review.i + 1 });
-              // the last one: done looking them over (user 2026-12-04)
-              else if (confirm("That was the last unit. Close the check?")) setReview(undefined);
+              // on to the next place with a unit; none left (only empty places after it): done, close the check
+              // without asking (user 2026-12-12)
+              const next = review.list.findIndex(([sk, k], j) => { const x = j > review.i && shots.find((y) => y.key === sk); return !!x && entry(x, k).id != null; });
+              if (next >= 0) setReview({ ...review, i: next });
+              else setReview(undefined);
             }}
             onBox={() => { const ms = unitsOf(cur); props.onBox(ms); setDone(`Saved ${unitLabel(db, cur.id!)} to ${boxName}.`); }}
             onRecent={() => { const ms = unitsOf(cur); props.onRecent(ms); setDone(`Added ${unitLabel(db, cur.id!)} to Recent units.`); }}
@@ -938,6 +947,8 @@ const HOW_LABEL: Record<Fact["how"] | "manual", string> = { read: "read", worked
  */
 function UnitReview(props: {
   db: UnitDb; e: Entry; at: number; of: number; boxName: string; maxCc?: TeamConfig["maxCc"];
+  /** A later place has a unit (otherwise confirming closes the check). */
+  hasNext: boolean;
   onNav: (d: number) => void; onClose: () => void; onPick: (id: number | null) => void; onMember: (m: MemberConfig | undefined) => void;
   onConfirm: () => void; onBox: () => void; onRecent: () => void; onUpdate: () => void;
 }) {
@@ -1010,36 +1021,231 @@ function UnitReview(props: {
         {e.id != null && rec && member && (
           <>
             {e.build?.misfit && <p className="error small">{e.build.misfit}</p>}
-            <table className="review-facts">
-              <tbody>
-                {factRows.map((f) => (
-                  <tr key={f.what} title={f.note}>
-                    <td className="muted">{f.what}</td>
-                    <td>{f.how === "manual" ? (FACT_GROUPS[f.what] ?? []).map((g) => groupText(member, g)).join(" + ") : f.value}</td>
-                    <td><span className={`fact ${f.how}`}>{HOW_LABEL[f.how]}</span></td>
-                  </tr>
-                ))}
-                {changedOnly.map((g) => <tr key={g}><td className="muted">{GROUP_NAMES[g]}</td><td>{groupText(member, g)}</td><td><span className="fact manual">set by you</span></td></tr>)}
-              </tbody>
-            </table>
             <div className="review-actions row-btns">
-              <button className="primary" onClick={props.onConfirm} title="Mark everything here as right and go to the next unit">✓ Looks right{props.at < props.of - 1 ? ", next" : ""}</button>
+              <button className="primary" onClick={props.onConfirm} title="Mark everything here as right and go to the next unit">✓ Looks right{props.hasNext ? ", next" : ", done"}</button>
               <button onClick={props.onBox}>Save to {props.boxName}</button>
               <button onClick={props.onRecent}>Add to Recent units</button>
               <button onClick={props.onUpdate} title="Replace this unit's build wherever it is on your teams">Use on your teams</button>
               {e.changed.length > 0 && <button className="link small" onClick={() => props.onMember(undefined)}>Undo my changes</button>}
             </div>
-            <div className="review-edit">
-              {db.hasDetail(rec.id) ? (
-                <UnitSettings
-                  db={db} unit={rec} member={member} team={{ members: [], ...(props.maxCc ? { maxCc: props.maxCc } : {}) }} index={0}
-                  onChange={(m0) => { const m = e.shot.kind === "box" ? belowLbLevel(member, m0) : m0; props.onMember(withKnown(m, changedGroups(member, m))); }}
-                />
-              ) : <p className="muted small">Loading {rec.name}…</p>}
-            </div>
+            {db.hasDetail(rec.id) ? (
+              <BuildCheck
+                db={db} unit={rec} member={member} maxCc={props.maxCc} facts={factRows} changed={changedOnly} owner={e.owner}
+                onChange={(m0) => { const m = e.shot.kind === "box" ? belowLbLevel(member, m0) : m0; props.onMember(withKnown(m, changedGroups(member, m))); }}
+              />
+            ) : <p className="muted small">Loading {rec.name}…</p>}
           </>
         )}
       </div>
     </div>
   );
 }
+
+/** The parts every screenshot shows or lets us work out, at the top of the check (user 2026-12-12). */
+const MAIN_PARTS: StatGroup[] = ["level", "llb", "cc", "rumbleKey"];
+/** The parts screenshots of someone else's team never show: guessed unless this screenshot read them. */
+const HIDDEN_PARTS: StatGroup[] = ["lb", "sockets", "special", "potentials", "ability", "mainSpecial"];
+
+type FactRow = Omit<Fact, "how"> & { how: Fact["how"] | "manual" };
+
+/**
+ * The check's build editor (user 2026-12-12): the main parts first (level, LLB, cotton candy, Rumble key with a guide
+ * to where the key shows), then "Hidden stats" (what the screenshot can't show, guessed), then typed-in stats, then
+ * every setting. A part this screenshot did read (e.g. sockets on a Character Details screen) moves up to the top.
+ */
+function BuildCheck(props: {
+  db: UnitDb; unit: UnitRecord; member: MemberConfig; maxCc?: TeamConfig["maxCc"]; facts: FactRow[]; changed: StatGroup[]; owner: Owner;
+  onChange: (m: MemberConfig) => void;
+}) {
+  const { unit, member, onChange } = props;
+  const [keyHelp, setKeyHelp] = useState(false);
+  const d = withDefaults(unit, member, props.maxCc);
+  const set = (patch: Partial<MemberConfig>) => onChange({ ...member, ...patch });
+  const custom = !!member.illegal;
+  // how each part was found: read / worked out / default / set by you
+  const howOf = (g: StatGroup): { how: FactRow["how"]; note?: string } | undefined => {
+    if (props.changed.includes(g)) return { how: "manual" };
+    const f = props.facts.find((x) => (FACT_GROUPS[x.what] ?? []).includes(g));
+    return f && { how: f.how, note: f.note };
+  };
+  const known = (g: StatGroup) => { const h = howOf(g)?.how; return h === "read" || h === "worked" || h === "manual"; };
+  const has: Record<StatGroup, boolean> = {
+    level: true, llb: canLimitBreak(unit) || custom, cc: true, rumbleKey: true, lb: !!unit.lb && (canLimitBreak(unit) || custom),
+    sockets: d.socketSlots > 0, special: unit.kit.specials.length > 0, potentials: d.potentialLevels.length > 0,
+    ability: unit.kit.abilities.length > 1, mainSpecial: unit.kit.specials.length > 0 && unit.specialLevels > 1,
+  };
+  const top = [...MAIN_PARTS, ...HIDDEN_PARTS.filter(known)].filter((g) => has[g]);
+  const hidden = HIDDEN_PARTS.filter((g) => has[g] && !known(g));
+
+  const setLevel = (level: number) => set({ level, rumbleKey: keyAllowedAt(unit, level, custom) ? member.rumbleKey : false });
+  const setLlb = (llb: number) => {
+    const level = custom ? d.level : Math.min(d.level, maxLevelFor(unit, llb));
+    set({ llbLevel: llb, llb: undefined, level, rumbleKey: keyAllowedAt(unit, level, custom) ? member.rumbleKey : false });
+  };
+  const keyAllowed = keyAllowedAt(unit, d.level, custom);
+  const badge = (g: StatGroup) => {
+    const h = howOf(g);
+    return h ? <span className={`fact ${h.how}`} title={h.note}>{HOW_LABEL[h.how]}</span> : <span className="fact unknown">default</span>;
+  };
+  const row = (g: StatGroup) => {
+    let body: React.ReactNode;
+    switch (g) {
+      case "level":
+        body = (
+          <>
+            <NumberRow label="Level" value={d.level} min={1} max={d.maxLevel} onChange={setLevel} />
+            <div className="level-picks">
+              {levelPicks(unit, d.maxLevel).map((lv) => <button key={lv} className={`pick ${d.level === lv ? "on" : ""}`} onClick={() => setLevel(lv)}>{lv}</button>)}
+            </div>
+          </>
+        );
+        break;
+      case "llb":
+        body = <ControlRow label="LLB"><Segmented label="Level Limit Break" value={d.llbLevel} options={llbOptions(unit, custom)} onChange={setLlb} /></ControlRow>;
+        break;
+      case "cc":
+        body = (
+          <>
+            <div className="check-seg">
+              <span>Cotton candy</span>
+              <Segmented
+                label="Cotton candy"
+                value={d.ccMode}
+                options={[
+                  { value: "none", label: "None" },
+                  { value: "max", label: "Account max", title: `Your account's max: ${accountMaxCc(props.maxCc).hp} / ${accountMaxCc(props.maxCc).atk} / ${accountMaxCc(props.maxCc).rcv}` },
+                  { value: "custom", label: "Custom" },
+                ]}
+                onChange={(v) => set(v === "custom" ? { ccMode: "custom", cc: member.cc ?? d.cc } : { ccMode: v })}
+              />
+            </div>
+            {d.ccMode === "custom" && <CottonCandy value={d.cc} max={custom ? undefined : { hp: 200, atk: 200, rcv: 200 }} onChange={(cc) => set({ ccMode: "custom", cc })} />}
+          </>
+        );
+        break;
+      case "rumbleKey":
+        body = (
+          <>
+            <label className={`check-row ${keyAllowed ? "" : "disabled"}`} title={!d.keyTier ? "The game gives this unit no Rumble key" : keyAllowed ? "" : `A Rumble key needs level ${d.keyTier.minLevel}+`}>
+              <input type="checkbox" checked={d.rumbleKey} disabled={!keyAllowed} onChange={(ev) => set({ rumbleKey: ev.target.checked })} />
+              Rumble key {!d.keyTier ? <span className="muted small">none in the game</span> : !keyAllowed && <span className="muted small">Lv {d.keyTier.minLevel}+</span>}
+              <button type="button" className="link small" onClick={(ev) => { ev.preventDefault(); setKeyHelp(!keyHelp); }}>{keyHelp ? "Hide" : "Where do I see it?"}</button>
+            </label>
+            {keyHelp && (
+              <div className="key-help small">
+                <p>
+                  Open the unit in the game (Character Details). At the bottom, the small icon next to <b>RESISTANCE</b> is
+                  gold when it has its Rumble key and grey when it doesn't. A key also raises its DEF and SPD there.
+                </p>
+                <div className="help-examples">
+                  <Example name="key-on" alt="Rumble key on: the icon next to RESISTANCE is gold" />
+                  <Example name="key-off" alt="No Rumble key: the icon next to RESISTANCE is grey" />
+                </div>
+              </div>
+            )}
+          </>
+        );
+        break;
+      case "lb":
+        body = (
+          <>
+            <NumberRow label="Limit Break" value={d.lbNodes} min={0} max={custom ? unit.lb?.steps.length ?? 0 : lbMaxNodes(unit, d.lbKey)} onChange={(v) => set({ lbNodes: v, limitBreak: undefined })} />
+            {hasLbExpansion(unit) && (
+              <label className="check-row">
+                <input type="checkbox" checked={d.lbKey} onChange={(ev) => { const on = ev.target.checked; set({ lbKey: on, limitBreak: undefined, lbNodes: on ? d.lbNodes : Math.min(d.lbNodes, lbMaxNodes(unit, on)) }); }} />
+                Expanded (Limit Break key)
+              </label>
+            )}
+          </>
+        );
+        break;
+      case "sockets":
+        body = <NumberRow label={`Sockets (${d.socketSlots} slots)`} value={d.sockets} min={0} max={SOCKET_MAX_LEVEL * d.socketSlots} onChange={(v) => set({ sockets: v })} />;
+        break;
+      case "special":
+        body = <LevelPick label="Rumble special" value={d.specialLevel} count={unit.kit.specials.length} onChange={(v) => set({ specialLevel: v })} />;
+        break;
+      case "ability":
+        body = <LevelPick label="Rumble ability" value={d.abilityLevel} count={unit.kit.abilities.length} onChange={(v) => set({ abilityLevel: v })} />;
+        break;
+      case "potentials":
+        body = (
+          <ControlRow label="Potentials" title="Every potential at this level (set each one under All settings)">
+            <Segmented
+              compact
+              label="All potentials level"
+              value={d.potentialChosen.every((x) => x === d.potentialChosen[0]) ? d.potentialChosen[0]! : -1}
+              options={range(1, POTENTIAL_MAX_LEVEL).map((v) => ({ value: v }))}
+              onChange={(v) => set({ potentialLevels: d.potentialChosen.map(() => v), potentials: undefined })}
+            />
+          </ControlRow>
+        );
+        break;
+      case "mainSpecial":
+        body = <NumberRow label="Main special" value={Math.min(member.mainSpecialLevel ?? unit.specialLevels, unit.specialLevels)} min={1} max={unit.specialLevels} onChange={(v) => set({ mainSpecialLevel: v })} />;
+        break;
+    }
+    return <div key={g} className="check-part"><div className="check-part-body">{body}</div>{badge(g)}</div>;
+  };
+
+  const stats = { ...rumbleStats(unit, member, props.maxCc), ...rumbleDefSpd(unit, member) };
+  const exactOn = !!member.exact;
+  const others = props.facts.filter((f) => !(FACT_GROUPS[f.what] ?? []).length);
+  return (
+    <div className="build-check">
+      {top.map(row)}
+      {others.map((f) => <div key={f.what} className="check-part muted small" title={f.note}>{f.what}: {f.value}</div>)}
+      {hidden.length > 0 && (
+        <details className="mini">
+          <summary>Hidden stats <span className="muted">{hidden.map((g) => GROUP_NAMES[g]).join(", ")}</span></summary>
+          <div className="mini-body">
+            <p className="muted small">
+              {props.owner === "theirs"
+                ? "No screenshot shows these for someone else's team, so they're guessed (the import's settings for parts it can't see). Change them if you know better."
+                : "This screenshot doesn't show these, so they're guessed. Your unit's Character Details screens show more of them: import those too, or set them here."}
+            </p>
+            {hidden.map(row)}
+          </div>
+        </details>
+      )}
+      <details className="mini" open={exactOn || undefined}>
+        <summary>Type in the stats <span className="muted">{exactOn ? "on" : "off"}</span></summary>
+        <div className="mini-body">
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={exactOn}
+              onChange={(ev) => {
+                if (ev.target.checked) set({ exact: { hp: statUp(stats.hp), atk: statUp(stats.atk), rcv: statUp(stats.rcv), def: statUp(stats.def), spd: statUp(stats.spd) } });
+                else { const { exact: _x, ...rest } = member; void _x; onChange(rest); }
+              }}
+            />
+            Use these stats instead of working them out
+          </label>
+          <p className="muted small">
+            The stats on the unit's Character Details screen in the game (HP, ATK, RCV, DEF, SPD; with its Rumble key if it has
+            one). They replace whatever the level, Limit Break, cotton candy and the hidden stats would give; the level, LLB and
+            special level still set its special and ability.
+          </p>
+          {exactOn && (
+            <div className="stat-grid">
+              {(["hp", "atk", "rcv", "def", "spd"] as const).map((k) => (
+                <label key={k}>
+                  <span>{k.toUpperCase()}</span>
+                  <input type="number" className="num-input" min={0} value={member.exact?.[k] ?? 0} onChange={(ev) => set({ exact: { ...member.exact!, [k]: Math.max(0, Number(ev.target.value) || 0) } })} />
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      </details>
+      <details className="mini">
+        <summary>All settings</summary>
+        <div className="mini-body review-edit">
+          <UnitSettings db={props.db} unit={unit} member={member} team={{ members: [], ...(props.maxCc ? { maxCc: props.maxCc } : {}) }} index={0} onChange={onChange} />
+        </div>
+      </details>
+    </div>
+  );
+}
+

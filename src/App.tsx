@@ -2,8 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { loadUnitDb, type UnitDb } from "./data/unitDb";
 import type { WinRateSummary } from "./sim/simulate";
 import type { SimResult } from "./sim/types";
+import { singleSavedOf } from "./engine/singleMatches";
 import { KIZARU_ATTACKERS, NYDATO_AUTHOR, NYDATO_DATE, NYDATO_TEAMS, ROBIN_ATTACKERS, TEST_TEAMS, USOHACHI_ATTACKERS } from "./engine/defaultTeams";
-import { placementProblem, validateTeam } from "./engine/team";
+import { placementProblem, ruleBreaks, validateTeam } from "./engine/team";
 import { DEFAULT_PRESETS, MAX_CC, MIN_ACCOUNT_CC, type Cc, type PresetDef } from "./engine/stats";
 import { AccountCc } from "./ui/AccountCc";
 import type { MemberConfig, TeamConfig } from "./engine/types";
@@ -165,7 +166,12 @@ const isTestTeam = (e: SavedTeam) => TEST_TEAMS.some((t) => t.id === e.id);
 /** Nydato's teams as saved teams (title, author, made 2026-11-14). */
 const NYDATO_SAVED: SavedTeam[] = NYDATO_TEAMS.map((t, i) => ({ id: t.id, title: t.title, authors: [NYDATO_AUTHOR], team: t.team, savedAt: NYDATO_DATE - i }));
 /** The built-in team lists (own tabs in the team library). */
-const BUILT_IN_TEAMS: BuiltInList[] = [{ id: "nydato", label: "Nydato's sheet", teams: NYDATO_SAVED }];
+const BUILT_IN_TEAMS: BuiltInList[] = [
+  { id: "nydato", label: "Nydato's sheet", teams: NYDATO_SAVED },
+  // the game's single-match opponents (user 2026-12-12), its Normal and Event tabs: to load, not for the generator
+  { id: "single", label: "Single matches", teams: singleSavedOf("normal") },
+  { id: "single-event", label: "Event matches", teams: singleSavedOf("event") },
+];
 /** First visit: Nydato's Cerebral Free Spirit attacks his STR team. */
 const withMeta = (e: SavedTeam): TeamConfig => ({ ...e.team, meta: { title: e.title, authors: e.authors } });
 const nydatoSaved = (id: string) => NYDATO_SAVED.find((t) => t.id === id) ?? NYDATO_SAVED[0]!;
@@ -702,7 +708,12 @@ function Sim({ db }: { db: UnitDb }) {
   /** What a battle in this mode needs besides the teams; `many` (the win rate): with the GP special timing search. */
   const modeOpts = (many = false): RunModeOptions => (mode === "gp" ? { mode, gp: gpOptions(gp), ...(many && gpSweepAt ? { gpSweep: { at: gpSweepAt } } : {}) } : mode === "assault" ? { mode, assault: { zeroTakenPct: assault.zeroTakenPct, immortal: assaultImmortal(assault) }, scoring: assault } : {});
 
-  const valid = validateTeam(db, atk).length === 0 && validateTeam(db, def).length === 0;
+  const valid = validateTeam(db, atk, { forBattle: true }).length === 0 && validateTeam(db, def, { forBattle: true }).length === 0;
+  // team rules broken (cost, families, special customizations): battles run, with a warning by the run buttons
+  const breaks = [
+    ...ruleBreaks(db, atk).map((b) => ({ side: "atk" as const, b })),
+    ...(mode === "assault" ? [] : ruleBreaks(db, def).map((b) => ({ side: "def" as const, b }))),
+  ];
   /** The box in use, for team units with its builds (not while a box video is being read into it). */
   const boxLink: BoxLink | undefined = boxBusy || !box.length ? undefined : {
     units: box, name: boxName, sync: boxSync, onSync: setBoxSync,
@@ -1228,6 +1239,11 @@ function Sim({ db }: { db: UnitDb }) {
           )}
         </div>
       </section>
+      {breaks.length > 0 && (
+        <p className="run-warn" role="note" title="These battles run, but the game wouldn't allow this team as it is">
+          ⚠ {(["atk", "def"] as const).filter((s) => breaks.some((x) => x.side === s)).map((s) => `${SIDE_NAMES[s]}: ${breaks.filter((x) => x.side === s).map((x) => x.b).join(", ")}`).join(" · ")}
+        </p>
+      )}
       {mode === "gp" && <section className="card gp-launch-card">{gpLaunchBox("battle")}</section>}
       {win.error && win.mode === mode && <p className="error">{win.error}</p>}
       {(summary || progress) && (
@@ -1298,8 +1314,8 @@ function Sim({ db }: { db: UnitDb }) {
         extra={mode === "gp" ? gpLaunchBox("generator") : undefined}
         presets={presets} saved={savedTeams} recent={recent} box={box} boxName={boxName} onEditBox={() => { setView("boxes"); window.scrollTo(0, 0); }}
         onUse={(t, title) => loadTeam({ title, authors: ["Team generator"], team: { ...t, maxCc: atk.maxCc, leader: atk.leader } }, "atk")}
-        onSave={(t, title) => {
-          const entry: SavedTeam = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, authors: ["Team generator"], team: teamOnly({ ...t, maxCc: atk.maxCc }), savedAt: Date.now() };
+        onSave={(t, title, vs) => {
+          const entry: SavedTeam = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, authors: ["Team generator"], team: teamOnly({ ...t, maxCc: atk.maxCc }), savedAt: Date.now(), ...(vs ? { vs: teamOnly(vs), vsTitle: vs.meta?.title } : {}) };
           setSavedTeams((l) => [entry, ...l].slice(0, SAVED_TEAMS_MAX));
           setNotice(`Saved “${title}” to Saved teams.`);
         }}

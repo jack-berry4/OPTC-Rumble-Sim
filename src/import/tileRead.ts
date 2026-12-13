@@ -5,6 +5,7 @@
  */
 import type { Seen } from "./infer";
 import { keyState } from "./keyIcon";
+import { CELL_GUESS_SCORE, CELL_MIN_MARGIN, COMMON_LEVELS, readLevelCells } from "./levelCells";
 import { DIGITS, glyphs, numberIn, readBox, readText, textMask, type TextLook } from "./ocr";
 import type { Place, ScreenKind } from "./screens";
 
@@ -156,6 +157,10 @@ export interface LevelRead { level: number | "max"; color?: InkColor }
  * (~0.4), so only the last two digits are read. With the letters' color (see inkColor).
  */
 async function readLevel(c: HTMLCanvasElement, p: Place): Promise<LevelRead | undefined> {
+  // the digits' spots first (src/import/levelCells.ts), at the portrait as matched; the OCR when they aren't clear
+  const sq = (p as { match?: { x: number; y: number; size: number } }).match ?? p;
+  const cell = readLevelCells(c, sq);
+  if (cell && cell.margin >= CELL_MIN_MARGIN) return { level: cell.level, ...(cell.color ? { color: cell.color } : {}) };
   // the digits are red, gold or white
   const box = abs(p, TILE.levelDigits);
   const { d } = pixels(c, box);
@@ -166,8 +171,15 @@ async function readLevel(c: HTMLCanvasElement, p: Place): Promise<LevelRead | un
     if (r > 170 && g > 140 && b < 150 && r - b > 70) yellow++;
   }
   // the outline reading first (best on the samples); the ink color alone when it reads nothing
-  const first = await readLevelWith(c, p, box, "outline");
+  const first = await readLevelWith(c, p, box, "outlineWarm");
   if (first) return first;
+  // nothing read: the spots' best, though not clear, when it's a usual level (a dark portrait behind blurry letters:
+  // right 3 of 3 on the JP screenshots of 2026-12-12, where the plain outline read 130 as 116; a blurry red 110 came out
+  // 119 the same way: not taken, the plain outline reads it)
+  const guess = cell && cell.score >= CELL_GUESS_SCORE && (cell.level === "max" || COMMON_LEVELS.includes(cell.level)) ? cell : undefined;
+  if (guess) return { level: guess.level, ...(guess.color ? { color: guess.color } : {}) };
+  const plain = await readLevelWith(c, p, box, "outline");
+  if (plain) return plain;
   const look: TextLook | undefined = red > 1.5 * yellow ? "red" : yellow > 1.5 * red ? "yellow" : undefined;
   // only a number from it: two thin digits can merge into one wide glyph there and pass for MAX
   const again = look ? await readLevelWith(c, p, box, look) : undefined;
@@ -211,7 +223,7 @@ async function readLevelWith(c: HTMLCanvasElement, p: Place, box: number[], look
   if (gs.some((g) => ratio(g) >= 1.1) || (gs.length === 3 && ratio(gs[0]!) >= 0.8)) return { level: "max", color };
   if (gs.length === 3 && ratio(gs[0]!) > 0.55) return undefined;
   let t = await readDigits(m, gs);
-  if (!t && look === "outline" && (color === "red" || color === "gold")) {
+  if (!t && look === "outlineWarm" && (color === "red" || color === "gold")) {
     // the outline mask fills a 0's hole; the letters' own color keeps it
     const m2 = textMask(c, box, color === "red" ? "red" : "yellow", scaleFor(p));
     const gs2 = textGlyphs(m2);

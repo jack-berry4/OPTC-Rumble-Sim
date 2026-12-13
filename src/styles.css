@@ -617,6 +617,7 @@ button.armed, .small-btn.armed { background: var(--danger); border-color: var(--
 .saved-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .saved-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .saved-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0; }
 .saved-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .load-buttons { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
 .load-main { padding: 6px 14px; font-size: 13.5px; font-weight: 700; }
@@ -767,6 +768,7 @@ details.mini.sim-reading li { margin-bottom: 3px; }
 
 /* Run bar: one battle | win rate */
 .controls.run-bar { gap: 10px; padding: 0; background: none; border: 0; }
+.run-warn { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--warn); background: rgba(224, 160, 48, 0.08); font-size: 13px; color: var(--text); }
 .run-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); }
 .win-stable { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .controls .win-stable input[type="number"] { width: 56px; }
@@ -1363,6 +1365,15 @@ button.import-tile:hover { background: var(--surface-3); }
 .review-facts td:first-child { white-space: nowrap; width: 11em; }
 .review-actions { margin: 6px 0 10px; }
 .review-edit { border-top: 1px solid var(--border); padding-top: 8px; }
+/* the check's editor (user 2026-12-12): main parts first, then Hidden stats / Type in the stats / All settings */
+.build-check { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.check-part { display: flex; align-items: flex-start; gap: 8px; }
+.check-part-body { flex: 1; min-width: 0; }
+.check-part > .fact { margin-top: 4px; white-space: nowrap; }
+.build-check .check-row .link { margin-left: 8px; }
+.key-help { background: var(--panel-2, rgba(127,127,127,.08)); border-radius: 6px; padding: 6px 8px; margin-top: 4px; }
+.key-help p { margin: 0 0 6px; }
+.build-check > details.mini { border-top: 1px solid var(--border); padding-top: 4px; }
 .box-table-wrap { margin-top: 6px; }
 .box-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .box-table th { text-align: left; font-size: 11.5px; color: var(--muted); padding: 2px 6px; position: sticky; top: 0; background: var(--surface); }
@@ -1546,3 +1557,6 @@ select.charge-input { max-width: 100%; }
 /* the rules editor as a fieldset (locked while the rules come from the game) */
 .rules-locked-wrap { border: 0; margin: 0; padding: 0; min-width: 0; }
 .rules-locked-wrap:disabled { opacity: 0.75; }
+.key-help .help-thumb { width: 270px; }
+.check-seg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.check-seg .seg { flex: none; width: auto; } .check-seg .seg-btn { white-space: nowrap; padding: 2px 8px; width: auto; flex: none; overflow: visible; }

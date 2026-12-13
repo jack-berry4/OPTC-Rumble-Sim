@@ -166,7 +166,8 @@ export function GeneratorPanel(props: {
   saved: SavedTeam[];
   recent: MemberConfig[];
   onUse: (t: TeamConfig, title: string) => void;
-  onSave: (t: TeamConfig, title: string) => void;
+  /** `vs`: the opponent it was tested against (kept with the saved team). */
+  onSave: (t: TeamConfig, title: string, vs?: TeamConfig) => void;
   /** The box in use (My Boxes) and its name. */
   box: MemberConfig[];
   boxName: string;
@@ -339,6 +340,7 @@ export function GeneratorPanel(props: {
       record: {
         mode: props.mode, assault: props.assault, fromBox: st.available === "box", ...(st.available === "box" ? { boxName: props.boxName } : {}),
         opponent: def.meta?.title || def.members.find((m) => m?.boss)?.boss?.name || (props.assault ? "boss team" : "opponent"),
+        vs: plainTeam(def),
       },
       // the stability check: the team and the opponent with slightly changed builds (src/engine/genStable.ts)
       ...(st.stable !== false ? {
@@ -665,8 +667,8 @@ export function GeneratorPanel(props: {
       </details>
       {illegalNames.length > 0 && (
         <div className="warn-box small gen-illegal" role="note">
-          <b>Generator using illegal units</b>{" "}
-          <span className="muted" title="Units marked illegal (the legal box unticked) cost 0 and skip the family rule, so its teams can go over the cost limit">({illegalNames.slice(0, 3).join(", ")}{illegalNames.length > 3 ? ` +${illegalNames.length - 3} more` : ""})</span>
+          <b>Generator using units with special customizations</b>{" "}
+          <span className="muted" title="Units with special customizations (Extra customizability) cost 0 or their custom cost and skip the family rule, so its teams can go over the cost limit">({illegalNames.slice(0, 3).join(", ")}{illegalNames.length > 3 ? ` +${illegalNames.length - 3} more` : ""})</span>
           <label className="check-row" title="Count these units' real cost, so every team fits the game's 300 cost limit">
             <input type="checkbox" checked={!!st.enforceCost} onChange={(e) => setSt({ enforceCost: e.target.checked })} />
             Enforce cost limits?
@@ -718,7 +720,7 @@ export function GeneratorPanel(props: {
                 <span className="gen-origin muted small" title={m.origin}>{origin.slice(-1)[0]}{origin.length > 1 ? ` (from ${origin[0]})` : ""}</span>
                 {m.stability && <StableChip m={m} assault={props.assault} />}
                 <button className="small-btn" onClick={() => props.onUse(plainTeam(m.team), `Generated: ${origin[0]}`)}>Use</button>
-                <button className="small-btn" onClick={() => props.onSave(plainTeam(m.team), `Generated vs ${props.def.meta?.title ?? "opponent"}`)}>Save</button>
+                <button className="small-btn" title="Save to Saved teams, with the opponent it was tested against" onClick={() => props.onSave(plainTeam(m.team), `Generated vs ${props.def.meta?.title ?? "opponent"}`, props.def)}>Save</button>
                 {m.timing && <GpTimingLine s={m.timing} at={m.team.gpLaunch} />}
                 {alts && (
                   <span className="gen-alts muted small" title={`The score this team reaches at least once in ${matches(shownAim.tries)}, at each chance, and its average for one match`}>

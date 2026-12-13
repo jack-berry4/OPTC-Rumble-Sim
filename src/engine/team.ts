@@ -33,14 +33,19 @@ export function clashReason(db: Db, a: MemberConfig, b: MemberConfig): string | 
   return undefined;
 }
 
-export function validateTeam(db: Db, team: TeamConfig): string[] {
+/**
+ * What's wrong with a team. `forBattle`: only what stops a battle; the cost limit and the family rule don't (user
+ * 2026-12-12: any team may battle, with a warning by the run buttons, see `ruleBreaks`).
+ */
+export function validateTeam(db: Db, team: TeamConfig, opts: { forBattle?: boolean } = {}): string[] {
+  const rules = !opts.forBattle;
   const problems: string[] = [];
   const members = present(team);
   if (team.members.slice(0, 5).every((m) => !m)) problems.push("Put at least one unit in slots 1-5.");
   if (team.members.length > 8) problems.push("Team can have at most 8 positions (5 + 3 bench).");
   const cost = teamCost(db, team);
-  if (cost > TEAM_COST_LIMIT) problems.push(`Team cost ${cost} is over the ${TEAM_COST_LIMIT} limit.`);
-  members.forEach((m, i) => {
+  if (rules && cost > TEAM_COST_LIMIT) problems.push(`Team cost ${cost} is over the ${TEAM_COST_LIMIT} limit.`);
+  if (rules) members.forEach((m, i) => {
     for (const o of members.slice(i + 1)) {
       const why = clashReason(db, o, m);
       if (why) problems.push(`${shortName(db.byId.get(o.unitId)!.name)}: ${why}.`);
@@ -48,6 +53,27 @@ export function validateTeam(db: Db, team: TeamConfig): string[] {
   });
   for (const m of members) if (!db.byId.has(m.unitId)) problems.push(`Unknown unit ${m.unitId}.`);
   return problems;
+}
+
+/**
+ * The game's team rules a team breaks, briefly, for the warning by the run buttons: over the cost limit, two of a
+ * family, units with special customizations. None for the game's own teams (`team.game`: the game fields them so).
+ */
+export function ruleBreaks(db: Db, team: TeamConfig): string[] {
+  if (team.game) return [];
+  const out: string[] = [];
+  const cost = teamCost(db, team);
+  if (cost > TEAM_COST_LIMIT) out.push(`over cost (${cost} / ${TEAM_COST_LIMIT})`);
+  const members = present(team);
+  members.forEach((m, i) => {
+    for (const o of members.slice(i + 1)) {
+      const why = clashReason(db, o, m);
+      if (why) out.push(`${shortName(db.byId.get(o.unitId)?.name ?? String(o.unitId))}: ${why}`);
+    }
+  });
+  const custom = members.filter((m) => m.illegal).length;
+  if (custom) out.push(`${custom} unit${custom === 1 ? "" : "s"} with special customizations`);
+  return out;
 }
 
 /**

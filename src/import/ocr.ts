@@ -8,14 +8,15 @@
  * - "red": red text (a level over 99: "Lv.130");
  * - "outline": colored digits with a dark outline over a busy picture (the "Lv. 130" under a portrait): the dark
  *   outline is found, everything dark-free reachable from the edge is the outside, and what's left is the inside of
- *   the letters.
+ *   the letters;
+ * - "outlineWarm": "outline" where dark red counts as letter, not outline (a tile's red level shades to dark red).
  */
 import type { Worker } from "tesseract.js";
 import workerUrl from "tesseract.js/dist/worker.min.js?url";
 import coreUrl from "tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url";
 import { TIMED_OUT, within } from "./timeLimit";
 
-export type TextLook = "white" | "yellow" | "red" | "outline" | "dark";
+export type TextLook = "white" | "yellow" | "red" | "outline" | "outlineWarm" | "dark";
 
 /**
  * Time limits (user 2026-12-06: reading a screenshot sometimes hung): the reader's first load (the 3 MB model and the
@@ -76,7 +77,7 @@ const lumOf = (d: Uint8ClampedArray, o: number) => 0.299 * d[o]! + 0.587 * d[o +
  * A box of the game frame as black-on-white text, scaled up `scale` times (small text reads much better bigger).
  * `box` is [x0, y0, x1, y1] in game pixels.
  */
-export function textMask(c: HTMLCanvasElement, box: readonly number[], look: TextLook, scale = 4): HTMLCanvasElement {
+export function textMask(c: HTMLCanvasElement, box: readonly number[], look: TextLook, scale = 4, darkBelow = 70): HTMLCanvasElement {
   const [x0, y0, x1, y1] = box.map(Math.round) as [number, number, number, number];
   const w = Math.max(1, (x1 - x0) * scale), h = Math.max(1, (y1 - y0) * scale);
   const t = document.createElement("canvas");
@@ -88,9 +89,16 @@ export function textMask(c: HTMLCanvasElement, box: readonly number[], look: Tex
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   const ink = new Uint8Array(w * h);
-  if (look === "outline") {
+  if (look === "outline" || look === "outlineWarm") {
     const dark = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) dark[i] = lumOf(d, i * 4) < 70 ? 1 : 0;
+    // "outlineWarm": dark red isn't the outline. A tile's red level fades from white at its top to a dark red at the
+    // bottom, which the plain outline took for the outline: the lower half of every red digit was lost ("120" came out
+    // as "1?∩", user 2026-12-12). The outline itself is near black.
+    const warm = look === "outlineWarm";
+    for (let i = 0; i < w * h; i++) {
+      const o = i * 4;
+      dark[i] = lumOf(d, o) < darkBelow && !(warm && d[o]! > 60 && d[o]! - d[o + 1]! > 45 && d[o]! - d[o + 2]! > 30) ? 1 : 0;
+    }
     const outside = new Uint8Array(w * h);
     const q: number[] = [];
     const seed = (i: number) => { if (!dark[i] && !outside[i]) { outside[i] = 1; q.push(i); } };

@@ -243,8 +243,8 @@ function inferOnce(rec: UnitRecord, seen: Seen, preset: PresetDef | undefined, u
     const opts = lbNodesFor(rec, seen);
     if (opts.length === 1) { m.lbNodes = opts[0]; m.lbKey = opts[0]! > lbMaxNodes(rec, false); lbFact(opts[0]!); }
     else {
-      // only a range is known: the default build's nodes, kept inside it
-      const want = m.lbNodes ?? lbMaxNodes(rec, true);
+      // only a range is known: the default build's nodes, kept inside it (no number read: the badge's max)
+      const want = seen.lbNumber == null && (seen.lb === "partial" || seen.lb === "keyPartial") ? opts[0]! : m.lbNodes ?? lbMaxNodes(rec, true);
       const n = opts.includes(want) ? want : opts.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), opts[0]!);
       m.lbNodes = n; m.lbKey = n > lbMaxNodes(rec, false);
       fact("Limit Break", `${n}/${lbMaxNodes(rec, true)} nodes`, seen.lb || seen.lbKeyUsed ? "worked" : "unknown", seen.lb || seen.lbKeyUsed ? lbNote(seen) : undefined);
@@ -310,6 +310,9 @@ function lbNodesFor(rec: UnitRecord, seen: Seen): number[] {
   // the number itself, when it was read surely and fits the color
   if (seen.lbNumber != null && seen.lbNumber >= 1 && ok(seen.lbNumber)) return [seen.lbNumber];
   const list = distinctNodes(rec).filter(ok);
+  // no number read: most likely a MAX whose letters didn't read (a number badge is rare, user 2026-12-12: an unread
+  // gold badge used to land one node past the key lock, 31 of 40), so the color's max comes first
+  if (seen.lbNumber == null) return [lb === "keyPartial" ? all : usual, ...list];
   return list.length ? list : distinctNodes(rec);
 }
 

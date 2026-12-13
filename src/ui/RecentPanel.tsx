@@ -113,7 +113,7 @@ export function RecentPanel(props: {
                   size={52}
                   maxCc={props.maxCc}
                   onClick={() => setSel(sel === i ? undefined : i)}
-                  title={`#${rec.id} ${rec.name}${m.illegal ? " (illegal)" : ""}. Click to edit, drag onto a team to use.`}
+                  title={`#${rec.id} ${rec.name}${m.illegal ? " (special customizations)" : ""}. Click to edit, drag onto a team to use.`}
                 />
               ) : (
                 <span className="unit-icon loading" style={{ width: 52, height: 52 }} title={`#${rec.id} ${rec.name}`}>

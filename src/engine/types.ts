@@ -32,10 +32,15 @@ export interface MemberConfig {
   /** Rumble key given (needs level 120+): boosts stats, special charge, damage dealt and taken by key tier. */
   rumbleKey?: boolean;
   /**
-   * Not obtainable in the game (admin / test unit): no limits on level, Limit Break, cotton candy or the Rumble key,
-   * exact stats allowed, costs 0, and ignores the duplicate and family rules.
+   * Special customizations on ("Extra customizability", user 2026-12-12; was "not legal"): no limits on level, Limit
+   * Break, cotton candy or the Rumble key, its own cost (`customCost`, default 0) and special charge time
+   * (`specialCt`), and it ignores the duplicate and family rules. Typed-in stats (`exact`) don't need it.
    */
   illegal?: boolean;
+  /** Special customizations: its team cost (default 0). */
+  customCost?: number;
+  /** Special customizations: its Rumble special's charge time in seconds, at any special level. */
+  specialCt?: number;
   /** An illegal unit that counts its real cost anyway (team generator, "Enforce cost limits?": user 2026-12-09). */
   realCost?: boolean;
   /**
@@ -120,6 +125,11 @@ export interface TeamConfig {
    * own launch plan (pins, auto special).
    */
   gpLaunch?: GpAt;
+  /**
+   * One of the game's own teams (single matches, user 2026-12-12): it breaks the team rules players are held to (cost
+   * limit 300, one unit per family, special customizations) as the game fields it, so the run buttons don't warn.
+   */
+  game?: true;
 }
 
 /** A GP special launch time: once full and not before this many seconds (0: as soon as full), or never. */

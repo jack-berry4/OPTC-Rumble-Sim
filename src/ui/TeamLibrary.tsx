@@ -108,6 +108,10 @@ export function SavedTeamRow(props: {
   onDelete?: (id: string) => void;
 }) {
   const { entry } = props;
+  // the opponent it was tested against (generated and saved-from-the-generator teams)
+  const gen = "gen" in entry ? (entry as GeneratedTeam).gen : undefined;
+  const vs = entry.vs ?? gen?.vs;
+  const vsTitle = entry.vsTitle ?? gen?.opponent;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -130,6 +134,14 @@ export function SavedTeamRow(props: {
         </div>
       )}
       <TeamPreview team={entry.team} size={props.compact ? 22 : 28} />
+      {vs && (
+        <div className="saved-vs">
+          <span className="muted small" title="The opponent this team was generated against: its result is against this team, with these builds">Tested against{vsTitle ? ` ${vsTitle}` : ""}:</span>
+          <TeamPreview team={vs} size={props.compact ? 18 : 22} />
+          <ConfirmButton className="small-btn" label="Load that opponent" confirm={loadConfirm(props.teams.def)} title={loadTitle("def", props.teams.def)}
+            onConfirm={() => props.onLoad({ title: vsTitle ?? "", authors: [], team: vs }, "def")} />
+        </div>
+      )}
       <div className="saved-actions">
         {props.side ? (
           <LoadButtons side={props.side} teams={props.teams} onLoad={(side) => props.onLoad(entry, side)} />

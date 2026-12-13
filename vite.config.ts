@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -31,10 +32,30 @@ const preloadUnitIndex = (): Plugin => ({
   ],
 });
 
+/**
+ * Dev server only: POST /__save?path=<file under Samples/> writes the request body there (reading tools such as
+ * scripts/single/read.ts keep their results across page reloads). Samples/ is git-ignored; nothing outside it.
+ */
+const devSave = (): Plugin => ({
+  name: "dev-save",
+  apply: "serve",
+  configureServer(server) {
+    const root = resolve("Samples");
+    server.middlewares.use("/__save", (req, res) => {
+      const url = new URL(req.url ?? "", "http://x");
+      const file = resolve(root, url.searchParams.get("path") ?? "");
+      if (req.method !== "POST" || !file.startsWith(root + sep)) { res.statusCode = 400; res.end("no"); return; }
+      const parts: Buffer[] = [];
+      req.on("data", (c: Buffer) => parts.push(c));
+      req.on("end", () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, Buffer.concat(parts)); res.end("ok"); });
+    });
+  },
+});
+
 // base "./" so the build works from any folder or subpath.
 export default defineConfig({
   base: "./",
-  plugins: [react(), preloadUnitIndex()],
+  plugins: [react(), preloadUnitIndex(), devSave()],
   define: {
     __DATA_VERSION__: JSON.stringify(dataVersion), __DATA_DATES__: JSON.stringify(dataDates),
     __APP_VERSION__: JSON.stringify(appVersion), __BUILD_DATE__: JSON.stringify(buildDate),
