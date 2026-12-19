@@ -1,10 +1,10 @@
 {
-  "builtAt": "2026-12-18T09:24:10.553Z",
+  "builtAt": "2026-12-19T03:31:14.183Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
-    "sha": "7073a42722d554e75df65862ec74294bb87c6b57",
-    "date": "2026-12-18T03:29:04Z",
-    "message": "Nov Wyper Batch",
+    "sha": "45dda5148adca25ea2028e408b3cfbc037a307b4",
+    "date": "2026-12-19T03:14:22Z",
+    "message": "Nov Wyper Batch Art",
     "files": {
       "rumble.json": "eb70c59fb68a52786bc3a7c835dc47fbe99093ed1905d567d25c579569159003",
       "units.js": "42bfaf06465cdbd6f411832ad0770a9a5d46a02fba4dc2cbe510c5f788058e84",
@@ -21,7 +21,7 @@
     "sakuraDb": {
       "path": "../decomp/master_db_tool/sakura.db",
       "size": 157159424,
-      "mtime": "2026-12-18T09:23:55.203Z",
+      "mtime": "2026-12-19T03:30:56.875Z",
       "sha256": "f0e97af604290a57aa7476d48d77b487ee90547782e246986ed09301b59a501b"
     },
     "dataTimestamp": "2026-12-16T00:37:37.000Z",
