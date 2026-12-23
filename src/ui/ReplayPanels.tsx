@@ -1,12 +1,13 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { BattleEvent } from "../engine/types";
 import { usePersistedFlag } from "./persist";
 import { Typed } from "./Typed";
 
 export type LogLevel = "key" | "actions" | "detailed";
 
-/** The event log: a filter and the events so far, kept scrolled to the latest. Click an event to jump to it. */
-export function EventLog(props: {
+/** The event log: a filter and the events so far, kept scrolled to the latest. Click an event to jump to it.
+ *  (Memoized: while the battle plays it only redraws when an event is added.) */
+export const EventLog = memo(function EventLog(props: {
   events: BattleEvent[];
   filter: LogLevel;
   onFilter: (f: LogLevel) => void;
@@ -39,6 +40,21 @@ export function EventLog(props: {
       </ol>
     </div>
   );
+});
+
+/** While the battle plays, the panels beside and below the field refresh this often (ms). */
+const PANEL_REFRESH = 125;
+
+/**
+ * The info panels (HP, stats, buffs, graphs, log): rebuilding them on every drawn frame took more time than the field
+ * itself (measured 2026-12-19), so while playing they refresh 8 times a second. Paused or scrubbing, they are always
+ * up to date. Handing React the same element again makes it skip the whole panel.
+ */
+export function WhilePlaying(props: { playing: boolean; children: () => ReactNode }) {
+  const last = useRef<{ at: number; node: ReactNode }>(undefined);
+  const now = performance.now();
+  if (!props.playing || !last.current || now - last.current.at >= PANEL_REFRESH) last.current = { at: now, node: props.children() };
+  return last.current.node;
 }
 
 /**

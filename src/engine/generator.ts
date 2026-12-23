@@ -46,9 +46,10 @@
  */
 import { resolveFillers, withFiller, withFillers } from "./fillers";
 import type { UnitRecord } from "../data/schema";
-import { clashReason, teamCost, TEAM_COST_LIMIT, validateTeam } from "./team";
+import { clashReason, collapseMembers, collapseTeam, teamCost, TEAM_COST_LIMIT, validateTeam } from "./team";
 import { rumbleStats } from "./stats";
 import { links, themeGroups, themeTeam } from "./themes";
+import { groupTeams, keepForTypes, sameType } from "./genGroups";
 import type { GpAt, MemberConfig, TeamConfig } from "./types";
 import type { GpSweepStats } from "./gpSweep";
 
@@ -98,37 +99,10 @@ export interface Measured extends Candidate {
   stability?: Stability;
 }
 
-/**
- * A team played with slightly changed builds (src/engine/genStable.ts): its fitness in each changed setup (`fits`, the
- * same battles for each), against its own (`base`). Win rate: 0-1; Assault Rumble: the average score.
- */
-export interface Stability {
-  /** Battles per changed setup. */
-  n: number;
-  base: number;
-  fits: number[];
-  worst: number;
-  /** The middle result. */
-  typical: number;
-  best: number;
-  /** The result falls a lot in at least one changed setup (see `stabilityOf`). */
-  unstable: boolean;
-}
-
-/**
- * How far a team's result may fall with changed builds before it counts as unstable: 8 points of win rate, or 8% of
- * an Assault score.
- */
-export const UNSTABLE_DROP = 0.08;
-
-/** The spread of a stability check (see Stability); `score`: an Assault score, not a win rate. */
-export function stabilityOf(base: number, fits: number[], n: number, score = false): Stability {
-  const s = [...fits].sort((a, b) => a - b);
-  const worst = s[0] ?? base, best = s.at(-1) ?? base;
-  const typical = s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : base;
-  const allowed = score ? UNSTABLE_DROP * Math.abs(base) : UNSTABLE_DROP;
-  return { n, base, fits, worst, typical, best, unstable: base - worst > allowed };
-}
+// the stability check's numbers (their own small module: the Battle tab uses them without loading the generator)
+export { stabilityOf, UNSTABLE_DROP, type Stability } from "./stability";
+import type { Stability } from "./stability";
+import { stabilityOf } from "./stability";
 
 /**
  * A measurement of teams on battles [from, from + n) of the run (same seeds for all; `seed`: the base seed to use
@@ -166,6 +140,12 @@ export interface GenOptions {
    * of another.
    */
   variants?: MemberConfig[];
+  /**
+   * More builds of pool units (user 2026-12-12: e.g. every unit at Lv 99 and at Lv 120 in one search): tried like
+   * `variants`, but only for the units in the shortlist and on the team being improved (every unit's every build would
+   * make a round many times longer).
+   */
+  builds?: MemberConfig[];
   templates: Template[];
   /** Where the templates come from, for the teams' origin labels (default "Nydato"). */
   templateSource?: string;
@@ -179,6 +159,14 @@ export interface GenOptions {
   step?: number;
   /** Battles of the final measurement (default 400). */
   final?: number;
+  /** A round's battles per team are multiplied by this each step (default 3; see `race`). */
+  grow?: number;
+  /** At most this share of a round's teams goes on after each step (default 1/3; see `race`). */
+  keepShare?: number;
+  /** The most battles per team in a round (default: the final check's). */
+  roundMax?: number;
+  /** Kicks in a row without a better team before the search ends (default: no limit, only `kicks`). */
+  patience?: number;
   /** Starting points kept after the first measurement (default 4). */
   beam?: number;
   /** Units per position tried in an improvement round (the shortlist, default 30). */
@@ -264,7 +252,7 @@ export interface GenProgress {
    * The phase's candidates narrowed down: `total` measured on `steps[0].n` battles each, the best `steps[1].left` on
    * `steps[1].n`, ... (successive halving).
    */
-  funnel?: { total: number; steps: { left: number; n: number }[] };
+  funnel?: Funnel;
   /** In "singles": the kinds of change tried (unit swapped in, two places swapped, bench filler). */
   counts?: { units: number; swaps: number; fillers: number };
   /** In "starts": where the starting teams come from. */
@@ -273,8 +261,9 @@ export interface GenProgress {
   reused?: number;
   /** Teams at the max runs per battle (not played any more). */
   capped?: number;
-  /** In "kicks" (and the rounds after one): which kick, of how many (Infinity: until stopped). */
-  kick?: { k: number; of: number };
+  /** In "kicks" (and the rounds after one): which kick, of how many (Infinity: until stopped); with a patience, how
+   *  many kicks in a row found nothing better so far. */
+  kick?: { k: number; of: number; patience?: number; fruitless?: number };
   /** Distinct teams measured so far, earlier runs' included. */
   tested: number;
   /**
@@ -308,7 +297,7 @@ export interface GenProgress {
  */
 export const memberKey = (m: MemberConfig) => m.filler ? "F" : `${m.unitId}${m.level !== undefined ? `@${m.level}` : ""}${m.rumbleKey ? "k" : ""}${m.ccMode === "max" ? "c" : ""}${m.lbKey ? "x" : ""}`;
 /** A team's members (any GP launch time). */
-export const baseKeyOf = (t: TeamConfig) => t.members.map((m) => (m ? memberKey(m) : "-")).join(",");
+export const baseKeyOf = (t: TeamConfig) => collapseMembers(t.members).map((m) => (m ? memberKey(m) : "-")).join(",");
 /** A team in the search: its members and, in the special timing search, its GP launch time. */
 export const keyOf = (t: TeamConfig) => baseKeyOf(t) + (t.gpLaunch !== undefined ? `|L${t.gpLaunch}` : "");
 const memberOf = (pool: Map<number, MemberConfig>, id: number) => pool.get(id);
@@ -519,11 +508,21 @@ class Bench {
   /** Teams taken over from the shared store, and teams a measurement stopped at the cap. */
   reused = 0;
   readonly cappedKeys = new Set<string>();
+  readonly cap: number;
+  private readonly evaluate: Evaluate;
+  private readonly q?: number;
+  private readonly shared?: GenOptions["matchups"];
+  private readonly seed?: number;
   /** `q`: rank by this quantile of the per-battle samples instead of the average. */
   constructor(
-    private readonly evaluate: Evaluate, private readonly q?: number, cache?: Map<string, BenchEntry>,
-    readonly cap = MAX_RUNS, private readonly shared?: GenOptions["matchups"], private readonly seed?: number,
+    evaluate: Evaluate, q?: number, cache?: Map<string, BenchEntry>,
+    cap = MAX_RUNS, shared?: GenOptions["matchups"], seed?: number,
   ) {
+    this.evaluate = evaluate;
+    this.q = q;
+    this.cap = cap;
+    this.shared = shared;
+    this.seed = seed;
     this.sums = cache ?? new Map();
   }
   /** A usable entry for a quantile search: its per-battle samples all there. */
@@ -635,21 +634,76 @@ export function fillerMoves(db: Db, t: TeamConfig, rates: number[] | undefined, 
 
 export { fillerHp } from "./fillers";
 
-/** Successive halving: everyone on `step` battles, then the better third on 3x as many, ... down to `keep`. */
-async function halve(bench: Bench, cands: Candidate[], step: number, keep: number, signal?: { stopped: boolean }, onStep?: (funnel: { total: number; steps: { left: number; n: number }[] }, lead: Measured) => void): Promise<Measured[]> {
+/** How a round narrows its teams down (see `race`). */
+export interface RaceSettings {
+  /** Battles per team in the first step. */
+  start: number;
+  /** Battles per team are multiplied by this each step (at least 1.5). */
+  grow: number;
+  /** At most this share of the teams goes on after each step (teams clearly worse than the leader go anyway). */
+  keepShare: number;
+  /** The most battles per team in a round. */
+  max: number;
+}
+export const RACE_DEFAULTS: RaceSettings = { start: 24, grow: 3, keepShare: 1 / 3, max: 500 };
+
+/** z for the 95% ranges. */
+const Z = 1.96;
+
+/**
+ * A team's 95% range: for a win rate the Wilson interval of its wins (never 0 wide: at 0% or 100% the battles still
+ * leave ~1/n of doubt), for a score its mean (or aimed quantile) ± 1.96 standard errors.
+ */
+export function rangeOf(m: { fit: number; se: number; n: number }, winRate: boolean): { lo: number; hi: number } {
+  if (!winRate) return { lo: m.fit - Z * m.se, hi: m.fit + Z * m.se };
+  const n = Math.max(1, m.n), p = Math.min(1, Math.max(0, m.fit));
+  const z2 = Z * Z, d = 1 + z2 / n;
+  const c = (p + z2 / (2 * n)) / d;
+  const h = (Z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / d;
+  return { lo: Math.max(0, c - h), hi: Math.min(1, c + h) };
+}
+
+/**
+ * A round's teams narrowed down (user 2026-12-12, replacing plain successive halving: a few battles are too few to
+ * rank 250 teams by, so luck promoted some teams and dropped others): every team plays `start` battles; then teams
+ * whose whole range is below the leader's range (the leader: the best low end) go, and of the rest at most
+ * `keepShare` go on, the highest top ends first (so a team that may still prove itself keeps its chance), plus every
+ * team at or above the `target`, whatever its place; those play `grow` times as many battles, never more than `max`.
+ * It ends when `keep` or fewer are left, the battles reach `max`, or one team's range is above every other's (a clear
+ * winner). `early`: after each step, ends the round when it says so (a team reached the target); `ended` hears each
+ * step's battles per team (the last one: where it ended); `seen` each step's teams. Returns everyone measured in the
+ * last step, best first.
+ */
+export async function race(
+  bench: { to: (c: Candidate[], n: number) => Promise<Measured[]> }, cands: Candidate[], set: RaceSettings, keep: number, winRate: boolean,
+  o: { target?: number; signal?: { stopped: boolean }; onStep?: (funnel: Funnel, lead: Measured) => void; early?: (ms: Measured[]) => Promise<boolean>; ended?: (n: number) => void; seen?: (ms: Measured[]) => void } = {},
+): Promise<Measured[]> {
+  const grow = Math.max(1.5, set.grow), max = Math.max(1, Math.round(set.max));
   let alive = cands;
-  let n = step;
-  let measured: Measured[] = [];
-  const funnel = { total: cands.length, steps: [] as { left: number; n: number }[] };
+  let n = Math.min(max, Math.max(1, Math.round(set.start)));
+  const funnel: Funnel = { total: cands.length, steps: [], max };
   for (;;) {
-    measured = (await bench.to(alive, n)).sort((a, b) => b.fit - a.fit);
+    const measured = (await bench.to(alive, n)).sort((a, b) => b.fit - a.fit);
+    const r = new Map(measured.map((m) => [m.key, rangeOf(m, winRate)]));
+    const leader = measured.reduce((b, m) => (r.get(m.key)!.lo > r.get(b.key)!.lo ? m : b), measured[0]!);
+    const bar = r.get(leader.key)!.lo;
+    const clear = measured.every((m) => m === leader || r.get(m.key)!.hi < bar);
     funnel.steps.push({ left: measured.length, n });
-    onStep?.({ total: funnel.total, steps: [...funnel.steps] }, measured[0]!);
-    if (measured.length <= keep || signal?.stopped) return measured;
-    alive = measured.slice(0, Math.max(keep, Math.ceil(measured.length / 3)));
-    n *= 3;
+    o.seen?.(measured);
+    o.onStep?.({ ...funnel, steps: [...funnel.steps] }, measured[0]!);
+    o.ended?.(n);
+    if (measured.length <= keep || o.signal?.stopped || n >= max || clear) return measured;
+    if (o.early && await o.early(measured)) return measured;
+    const cap = Math.max(keep, Math.ceil(measured.length * Math.min(1, Math.max(0.01, set.keepShare))));
+    const next = measured.filter((m) => r.get(m.key)!.hi >= bar).sort((a, b) => r.get(b.key)!.hi - r.get(a.key)!.hi || b.fit - a.fit).slice(0, cap);
+    if (o.target != null) for (const m of measured) if (m.fit >= o.target && !next.includes(m)) next.push(m);
+    alive = next;
+    n = Math.min(max, Math.ceil(n * grow));
   }
 }
+
+/** A round's teams narrowing down: `total` teams, then after each step the teams left and their battles each. */
+export interface Funnel { total: number; steps: { left: number; n: number }[]; max?: number }
 
 /** A small seeded random generator (kicks: the same run makes the same choices). */
 function rng(seed: number): () => number {
@@ -672,6 +726,10 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   const cap = Math.max(1, Math.round(o.maxRuns ?? MAX_RUNS));
   // the final check never asks for more than the max runs per battle
   const finalN = Math.min(o.final ?? 400, cap);
+  const winR = !!o.winRate;
+  // a round's teams play up to the final check's battles at most (user 2026-12-12: more than ~500 hardly changes a
+  // win rate, ±2.2 points at 500 battles against ±1.6 at 1,000)
+  const raceSet: RaceSettings = { start: step, grow: o.grow ?? RACE_DEFAULTS.grow, keepShare: o.keepShare ?? RACE_DEFAULTS.keepShare, max: Math.min(cap, o.roundMax ?? finalN) };
   const pool = new Map(o.pool.map((m) => [m.unitId, m]));
   const bench = new Bench(o.evaluate, o.aim ? aimQuantile(o.aim) : undefined, o.cache, cap, o.matchups, o.seed);
   const best = new Map<string, Measured>();
@@ -682,7 +740,9 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   const prep: Prep = (t) => {
     let x: TeamConfig = t;
     for (const m of must) x = withMust(db, x, m);
-    return resolveFillers(db, x, fillers, o.maxCc ?? t.maxCc);
+    // the team as it plays: teams that only differ in where their empty places are are one team (collapseTeam)
+    const r = resolveFillers(db, x, fillers, o.maxCc ?? t.maxCc);
+    return r && collapseTeam(r);
   };
   let tried = 0;
   let kickInfo: GenProgress["kick"];
@@ -702,8 +762,13 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   const ranked = () => [...best.values()].map((m) => bench.get(m)).sort((a, b) => b.fit - a.fit);
   // shown while it runs (best so far, the chart): ranked by the low end of the 95% range, so a team that won its
   // few battles by luck doesn't top the list (a win rate's range never shows as 0: at least ~1/n)
-  const low = (m: Measured) => m.fit - 1.96 * (o.winRate ? Math.sqrt(Math.max(m.fit * (1 - m.fit), 1 / Math.max(1, m.n)) / Math.max(1, m.n)) : m.se);
-  const top10 = () => oneEach(ranked().sort((a, b) => low(b) - low(a))).slice(0, 10).map((m) => { const r = bench.topRates(m.key); return r ? { ...m, benchTop: r } : m; });
+  const low = (m: Measured) => rangeOf(m, winR).lo;
+  // the 10 best, and the best 2 of each of the 6 best kinds of team at every grouping (genGroups.ts), so the list shows
+  // the kinds of team that do well while it runs
+  const top10 = () => {
+    const order = oneEach(ranked().sort((a, b) => low(b) - low(a)));
+    return keepForTypes(order.slice(0, 200), 10, 6, 2).map((m) => { const r = bench.topRates(m.key); return r ? { ...m, benchTop: r } : m; });
+  };
   let lastPhase: PhaseId = "starts";
   // the best team's single changes (worked out again only when the best team changes), for `cover`
   let around: { key: string; keys: string[] } | undefined;
@@ -725,6 +790,11 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
     });
   };
   const keepBest = (ms: Measured[]) => { for (const m of ms) best.set(m.key, m); };
+  /**
+   * A round's teams that made it past its first step are kept too (user 2026-12-12: the other kinds of team that did
+   * well are shown, grouped, not only the round's winners); the first step's are too many and too unsure.
+   */
+  const keepTried = (ms: Measured[]) => { for (const m of ms) if (m.n > step) best.set(m.key, m); };
 
   // the target: a team at or above it is measured on the final check's battles; still there, the search ends
   const confirmed = new Set<string>();
@@ -757,6 +827,15 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
       .slice(0, o.shortlist ?? 30),
     ...(o.variants ?? []),
   ];
+  // more builds: the shortlisted units' always, the team's own in its rounds (`shortFor`)
+  const extraBuilds = o.builds ?? [];
+  const shortIds = new Set(shortlist.map((m) => m.unitId));
+  shortlist.push(...extraBuilds.filter((m) => shortIds.has(m.unitId) && !shortlist.some((x) => memberKey(x) === memberKey(m))));
+  const shortFor = (t: TeamConfig): MemberConfig[] => {
+    const on = new Set(t.members.filter((m) => m && !m.filler).map((m) => m!.unitId));
+    const more = extraBuilds.filter((m) => on.has(m.unitId) && !shortIds.has(m.unitId));
+    return more.length ? [...shortlist, ...more] : shortlist;
+  };
   const groups = o.themes === false ? [] : themeGroups([...pool.keys()].map((id) => db.byId.get(id)).filter((r): r is UnitRecord => !!r), o.themeMinUnits ?? 4);
 
   // 1. starting points: your teams, the templates, and (unless turned off) a team around each kit group of the pool
@@ -765,7 +844,8 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   const from = { base: 0, yours: 0, themes: 0, earlier: 0, generated: 0 };
   const push = (start: TeamConfig, origin: string, kind: keyof typeof from) => {
     // special timing search: every team starts launching as soon as its special is full
-    const team = o.gpSweep ? { ...start, gpLaunch: start.gpLaunch ?? 0 } : start;
+    const played = collapseTeam(start);
+    const team = o.gpSweep ? { ...played, gpLaunch: played.gpLaunch ?? 0 } : played;
     const k = keyOf(team);
     if (seen.has(k) || !legalTeam(db, team)) return;
     seen.add(k);
@@ -784,13 +864,21 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   if (!starts.length) throw new Error("No legal team can be made from these units.");
   tried += starts.length;
   report("starts", 0, `Measuring ${starts.length} starting teams…`, { starts: from, funnel: { total: starts.length, steps: [] } });
-  const first = await halve(bench, starts, step, o.beam ?? 4, o.signal, (funnel) => report("starts", 0, `Starting teams: ${funnel.steps.at(-1)!.left} of ${starts.length} on ${funnel.steps.at(-1)!.n} battles each`, { starts: from, funnel }));
+  let round = 0;
+  /**
+   * Ends a round early when a team is above the target (on enough battles, or its whole range): it's checked on the
+   * final check's battles at once, so an easy target is found fast (user 2026-12-12).
+   */
+  const early = o.target == null ? undefined : (ms: Measured[]) => {
+    const above = ms.filter((m) => m.fit >= o.target! && (m.n >= 3 * step || low(m) >= o.target!));
+    return above.length ? reached(above, round) : Promise.resolve(false);
+  };
+  const first = await race(bench, starts, raceSet, o.beam ?? 4, winR, { target: o.target, signal: o.signal, early, seen: keepBest, onStep: (funnel) => report("starts", 0, `Starting teams: ${funnel.steps.at(-1)!.left} of ${starts.length} on ${funnel.steps.at(-1)!.n} battles each`, { starts: from, funnel }) });
   keepBest(first);
   report("starts", 0, `Best start: ${first[0]!.origin}`, { starts: from });
   let done = await reached(first, 0);
 
   // 2. climbing: rounds of single and two-unit changes from a team, while something better turns up
-  let round = 0;
   /** Rounds in a row whose best team won every battle. */
   let perfectRounds = 0;
   const perfect = (m: Measured) => !!o.winRate && m.n >= 3 * step && m.sq === m.n;
@@ -866,7 +954,7 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
         const t = await timingCheck(cur, Math.min(Math.max(cur.n, step), 9 * step), round, "singles");
         if (t.key !== cur.key) { cur = t; keepBest([cur]); }
       }
-      const ns = neighbours(db, cur.team, shortlist, o.maxCc ?? cur.team.maxCc, prep).map((c) => ({ ...c, origin: `${cur.origin}; ${c.origin}` }));
+      const ns = neighbours(db, cur.team, shortFor(cur.team), o.maxCc ?? cur.team.maxCc, prep).map((c) => ({ ...c, origin: `${cur.origin}; ${c.origin}` }));
       const singles = ns;
       if (!singles.length) break;
       const counts = { units: ns.filter((c) => c.moves).length, swaps: ns.filter((c) => !c.moves).length, fillers: fill.length };
@@ -876,11 +964,13 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
       // climb into a worse dead end: both measured, 2026-11-25)
       tried += singles.length;
       const tryAll = async (cands: Candidate[], phase: "singles" | "pairs", label: string) => {
-        const top = await halve(bench, cands, step, 3, o.signal, (funnel, lead) => report(phase, round, `Round ${round}: ${funnel.steps.at(-1)!.left} of ${cands.length} ${label} on ${funnel.steps.at(-1)!.n} battles each`, { funnel, ...(phase === "singles" ? { counts } : {}) }, { challenger: lead, current: cur }));
+        let atN = step;
+        const top = await race(bench, cands, raceSet, 3, winR, { target: o.target, signal: o.signal, early, ended: (n) => { atN = n; }, seen: keepTried, onStep: (funnel, lead) => report(phase, round, `Round ${round}: ${funnel.steps.at(-1)!.left} of ${cands.length} ${label} on ${funnel.steps.at(-1)!.n} battles each`, { funnel, ...(phase === "singles" ? { counts } : {}) }, { challenger: lead, current: cur }) });
         keepBest(top);
         const challenger = top[0]!;
-        // the same battles for both: measure the current team as far as the challenger went
-        const [c] = await bench.to([cur], challenger.n);
+        // the current team on as many battles as the round's last step (a challenger measured further before, e.g. in a
+        // final check, doesn't make it play more: a resumed search replays the same way)
+        const [c] = await bench.to([cur], atN);
         cur = c!;
         keepBest([cur]);
         return { challenger, better: challenger.fit > cur.fit + Math.max(1e-9, 0.5 * Math.hypot(challenger.se, cur.se)) };
@@ -896,7 +986,7 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
         }
       }
       if (better) cur = challenger;
-      if (await reached([challenger], round)) { done = true; break; }
+      if (stopReason === "target" || await reached([challenger], round)) { done = true; break; }
       // a team that wins every battle, round after round: nothing left to improve
       perfectRounds = perfect(better ? challenger : cur) ? perfectRounds + 1 : 0;
       if (perfectRounds >= 2) {
@@ -908,18 +998,17 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
       if (!better) break;
       report("singles", round, `Better: ${challenger.origin.split("; ").slice(-1)[0]}`, { better: true });
     }
+    climbEnd = cur;
     return lastCompounds;
   };
+  /** Where the last climb ended. */
+  let climbEnd: Measured | undefined;
   let lastCompounds: Measured[] = [];
-  for (const startTeam of first.slice(0, o.beam ?? 4)) {
-    if (stopped() || done) break;
-    lastCompounds = await climb(startTeam);
-  }
 
   // 3. the final check of the best few (more battles), after the first climbs and after every kick
   const finalCheck = async (label: string) => {
     if (stopped() || stopReason === "target") return;
-    const finalists = oneEach(ranked()).slice(0, 5);
+    const finalists = finalistsOf(oneEach(ranked()));
     report("final", round, `Final check of the top ${finalists.length} on ${finalN} battles${label}…`, { funnel: { total: finalists.length, steps: [{ left: finalists.length, n: finalN }] } });
     const checked = await bench.to(finalists, finalN);
     keepBest(checked);
@@ -953,16 +1042,42 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
       stab.set(m.key, stabilityOf(m.mean ?? m.fit, fits, n, !o.winRate));
     }
   };
-  await finalCheck("");
-  if (stopReason === "target") done = true;
+  // the climbs: from the best start first, checked at once (a first result soon), then from the other starts, the
+  // other kinds of team first (a start like a team already climbed to goes last), checked together
+  const beam = o.beam ?? 4;
+  const climbed: Measured[] = [];
+  const order = [...first.slice(0, beam)];
+  for (let i = 0; i < beam && order.length; i++) {
+    if (stopped() || done) break;
+    const k = order.findIndex((m) => !climbed.some((c) => sameType(c.team, m.team)));
+    const [start] = order.splice(Math.max(0, k), 1);
+    lastCompounds = await climb(start!);
+    climbed.push(climbEnd ?? start!);
+    if (i === 0) {
+      await finalCheck("");
+      if (stopReason === "target") done = true;
+    }
+  }
+  if (beam > 1 && !done && !stopped()) {
+    await finalCheck(" (other kinds of team)");
+    if (stopReason === "target") done = true;
+  }
 
   // 4. kicks: from the best team so far, a bigger change (a theme pivot, a two-unit change, three places rebuilt),
   // even if it measures worse at first, and a new climb from it; the best team ever found stays in the list
   const kicks = o.kicks ?? 0;
-  const r = rng(7919);
-  for (let k = 0; k < kicks && !stopped() && !done; k++) {
-    kickInfo = { k: k + 1, of: kicks };
-    const top = ranked().filter((m) => m.n >= finalN)[0] ?? ranked()[0]!;
+  const patience = o.patience ?? Infinity;
+  /** Kicks in a row that didn't find a better team (the search ends after `patience` of them). */
+  let fruitless = 0;
+  const r = rng(o.seed != null ? (o.seed ^ 7919) >>> 0 : 7919);
+  for (let k = 0; k < kicks && fruitless < patience && !stopped() && !done; k++) {
+    kickInfo = { k: k + 1, of: kicks, ...(Number.isFinite(patience) ? { patience, fruitless } : {}) };
+    const lead = finalOrder()[0];
+    // every third kick goes from the best team of another kind (user 2026-12-12: the other kinds of team that do
+    // well get improved too, not only the best one)
+    const types = groupTeams(finalOrder().filter((m) => m.n >= finalN));
+    const other = k % 3 === 2 && types.length > 1 ? types[1 + (Math.floor(k / 3) % (types.length - 1))]!.lead : undefined;
+    const top = other ?? ranked().filter((m) => m.n >= finalN)[0] ?? ranked()[0]!;
     const cands: Candidate[] = [];
     const kseen = new Set<string>([top.key]);
     const add = (members: (MemberConfig | null)[], origin: string) => {
@@ -999,21 +1114,42 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
     if (!cands.length) break;
     tried += cands.length;
     report("kicks", round, `Kick ${k + 1} of ${kicks === Infinity ? "∞" : kicks}: trying ${cands.length} bigger changes from the best team`, { funnel: { total: cands.length, steps: [] } });
-    const kicked = await halve(bench, cands, step, 1, o.signal, (funnel) => report("kicks", round, `Kick ${k + 1}: ${funnel.steps.at(-1)!.left} of ${cands.length} bigger changes on ${funnel.steps.at(-1)!.n} battles each`, { funnel }));
+    const kicked = await race(bench, cands, raceSet, 1, winR, { target: o.target, signal: o.signal, early, seen: keepTried, onStep: (funnel) => report("kicks", round, `Kick ${k + 1}: ${funnel.steps.at(-1)!.left} of ${cands.length} bigger changes on ${funnel.steps.at(-1)!.n} battles each`, { funnel }) });
     keepBest(kicked);
     if (stopped()) break;
     if (await reached(kicked, round)) break;
     lastCompounds = await climb(kicked[0]!);
     await finalCheck(` (after kick ${k + 1})`);
     if (stopReason === "target") break;
+    const now = finalOrder()[0];
+    fruitless = lead && now && (now.key === lead.key || now.fit <= lead.fit + Math.max(1e-9, 0.5 * Math.hypot(now.se, lead.se))) ? fruitless + 1 : 0;
   }
 
   // a target reached during a climb skips the final check: its team is checked here
   if (!stopped()) await checkStability();
   stopReason ??= stopped() ? "stopped" : "done";
   report("done", round, stopReason === "target" ? "Reached your target" : stopReason === "stopped" ? "Stopped" : "Done", { stopReason, ...(stopReason === "stopped" ? { pausedIn: lastPhase } : {}) });
-  return finalOrder().slice(0, 10).map((m) => { const rt = bench.topRates(m.key); return rt ? { ...m, benchTop: rt } : m; });
+  return resultsOf(finalOrder()).map((m) => { const rt = bench.topRates(m.key); return rt ? { ...m, benchTop: rt } : m; });
 }
+
+/**
+ * The final check's teams: the 3 best, then the best team of each other kind (genGroups.ts), up to 6 (user
+ * 2026-12-12: the other kinds of team that do well get measured as well as the best one, so they can be shown).
+ */
+function finalistsOf(ranked: Measured[], n = 6, top = 3): Measured[] {
+  const out = ranked.slice(0, top);
+  for (const g of groupTeams(ranked)) {
+    if (out.length >= n) break;
+    if (!out.includes(g.lead)) out.push(g.lead);
+  }
+  return out;
+}
+
+/**
+ * The results: the 20 best, and the best 3 of each of the 8 best kinds of team at every grouping the results offer
+ * (user 2026-12-18), in the list's order.
+ */
+const resultsOf = (order: Measured[]): Measured[] => keepForTypes(order, 20, 8, 3);
 
 /**
  * What makes a unit and its build the same as another id's (twins: alternate versions with the same kit, stats and

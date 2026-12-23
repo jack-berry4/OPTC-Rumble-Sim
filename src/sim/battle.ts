@@ -8,7 +8,7 @@ import type { BuffSource, MemberConfig, TeamConfig } from "../engine/types";
 import { GAME_RULES, ruleActive, ruleBuffs, ruleMatches, type GlobalRule } from "../engine/rules";
 import { keyBonusFor, kitFor, rumbleDefSpd, rumbleStats, type KeyBonus } from "../engine/stats";
 import { cellPos, cellsNear, inField, nearestCell, RADIAL_TILES, TILE, type Cell, type Vec } from "../engine/grid";
-import { shortName } from "../engine/team";
+import { collapseMembers, shortName } from "../engine/team";
 import { Dice, streamSeeds, unitKey } from "./rand";
 import { FULL_EXTRA, timingFor, type Timing, type TimingInfo } from "./timing";
 import { sideOf } from "./spec";
@@ -20,9 +20,21 @@ import { burstNeed, burstProgressKey, burstUses, gpAbility, gpBurst, gpCondition
 // Constants (tags: [C] confirmed, [M] measured, [L] likely, [A] assumed)
 // ---------------------------------------------------------------------------------------------------------------
 export const BATTLE_LENGTH = 100; // [C]
-export const TICK = 1 / 30; // [M]
-const BEAT = 1.526; // [M]
+/** One logic tick: the game's fixed 40 fps step (0.025 s) [C game code 2026-12-20; was 1/30, M]. Durations, waits and
+ *  animations land on this grid (the battle jumps from tick to tick where anything can change). */
+export const TICK = 1 / 40;
+/** The beat: 61 ticks = 1.525 s [C game code; M 1.526 s]. */
+const BEAT = 61 * TICK;
+/** A duration in seconds as whole ticks (the nearest), so everything happens on the game's 40-a-second steps. */
+/** Rounds away float specks, so growing over many steps or in one jump gives the same value (ties stay ties). */
+const snap = (v: number) => Math.round(v * 1e6) / 1e6;
+export const ticks = (sec: number) => (Number.isFinite(sec) ? Math.round(sec / TICK) * TICK : sec);
+/** The first beat, at the start [M]. (The game code reads it 2 ticks in, but that breaks run 9's recorded opening picks,
+ *  2026-12-20: our 0 s may not be the game's tick 0.) */
+const FIRST_BEAT = 0;
 const AURA_REFRESH = 0.5;
+/** "Half SPD" etc. without building the string on every stat read. */
+const HALF_NAME: Record<string, string> = { ATK: "Half ATK", DEF: "Half DEF", RCV: "Half RCV", SPD: "Half SPD", HP: "Half HP" };
 const RETURN_ROWS = 2; // return tile two rows back, 1-3 tiles behind [M]
 const TILE_TAKEN = 30; // px
 const START_TILES: Record<Side, readonly Cell[]> = {
@@ -32,10 +44,12 @@ const START_TILES: Record<Side, readonly Cell[]> = {
 const PER_LEVEL = { HP: 250, ATK: 75, RCV: 50, DEF: 25, SPD: 5 } as const;
 /**
  * Queue rules (2026-11-11). rateCap: the SPD above which the gauge stops growing faster (Infinity = no cap). pick:
- * "projList" [L user, runs 1 videos 4/5, 9: run 9's five skips, run 1 at 21.4 s] = the NEXT order drawn right after a
- * beat is locked, each gauge projected `horizon` ahead from its current state (a gauge stopped now, under attack or still
- * busy, doesn't move forward); at the next beat its top acts, or if that unit can't (under attack, knocked back) the
- * next one in that list, and so on. "gauge" (scripts/sensitivity.ts) = the free unit with the highest gauge at the beat.
+ * "projList" [C captures 2026-12-20: 581 of 587 picks in 14 battles; first L user, runs 1 videos 4/5, 9] = the list
+ * sorted right after a beat, each gauge projected `horizon` ahead from its current state (a gauge stopped now, under
+ * attack or still busy, doesn't move forward); at the next beat its top acts, or if that unit can't (under attack,
+ * knocked back) the next one in that list, and so on. The game fills the gauges on a step before it checks the beat
+ * and sorts, so the list is one step ahead (`horizon` 1/40 s); the 1 s fitted on videos until 2026-12-20 is only how
+ * the NEXT column is drawn (`nextHorizon`). "gauge" (scripts/sensitivity.ts) = the free unit with the highest gauge at the beat.
  * (The other rules tried on 2026-11-11 are in docs/HISTORY.md.)
  */
 export const QUEUE = {
@@ -43,8 +57,10 @@ export const QUEUE = {
   pick: "projList" as "gauge" | "projList", // [L] user, 2026-11-11
   /** A guarded hit can still blow its target away (user, run 1 video 1 at 19.4 s: Cabaji, likely guarded). */
   guardedBlowAway: true, // [L] user, run 1 video 1 at 19.4 s
-  /** Seconds of the NEXT forecast's look-ahead [M 1.0]. */
-  horizon: 1.0,
+  /** Seconds the list for the next beat looks ahead: one step [C captures + game code 2026-12-20; was 1.0, M]. */
+  horizon: 1 / 40,
+  /** Seconds the NEXT column on screen looks ahead [M 1.0, videos; display only]. */
+  nextHorizon: 1.0,
   /** Distance a special fires from (px; 0 = the unit's attack reach). */
   specialReach: 0,
 };
@@ -60,8 +76,17 @@ const HINDERANCES = new Set([
   "Paralysis", "Special Bind", "Action Bind", "Ability Bind", "RCV Bind", "Confusion", "Forced Out",
   "Half Stats", "Half ATK", "Half DEF", "Half SPD", "Half RCV", "Damage Over Time", "Special CT",
 ]);
+/**
+ * An on-arrival effect whose condition can turn true later in the battle ("50 s or less remaining", "HP 43% or
+ * below"): the game gives it when the condition turns true AND on an appearance while it holds (game text of 4490,
+ * 4571, 4629, 4614: "when remaining time becomes 50 s or less, or when appearing on the field when ..."; audit
+ * 2026-12-14, docs/AUDIT_ABILITIES.md). Team make-up / named-unit / mode conditions can't change, so arrival only.
+ */
+const lateArrival = (e: Effect) => !!e.condition && ((e.condition.type === "time" && (e.condition.comparator === "remaining" || e.condition.comparator === "after")) || (e.condition.type === "stat" && e.condition.comparator === "below"));
 const LEVEL_ATTRS = new Set(["HP", "ATK", "RCV", "DEF", "SPD", "Critical Hit", "Guard", "Accuracy", "Blow Away", "Special CT"]);
 
+/** A stat rounded down, then halved and rounded down again when `half` [C game code: trunc((base + buffs) / 2)]. */
+const wholeStat = (v: number, half: boolean) => { const w = Math.floor(v); return half ? Math.trunc(w / 2) : w; };
 const dist = (a: Vec, b: Vec) => { const dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); };
 const lc = (s: string | undefined) => (s ?? "").toLowerCase();
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -73,16 +98,22 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 export const TUNE = {
   walkOut: 950, // px/s [M] 900-1,000
   walkBack: 1100, // [M]
-  homeSettle: 0.2, // free 0.2 s after arriving home [M]
+  /** Free this long after arriving home [C game code + captures 2026-12-20: a unit's gauge restarts on the 3rd step
+   *  after its last moving step (still busy 1 step, free the next); was 0.2 s from the videos]. */
+  homeSettle: 2 / 40,
   healAnim: 0.8, // [A]
   healBehind: 70, // px behind the healed teammate [A]
   /** Pattern heal areas, px, around the healed teammate. Small = 1.0 tile [C data 2026-11-13: heal Lv.1 is range_type 1,
    *  range 1.0, team ALLY]; Medium 1.6 and Large 2.78 tiles are the old 150 / 260 px in tiles [A]. */
   healRadius: { Small: 1.0 * TILE, Medium: 1.6 * TILE, Large: 2.78 * TILE } as Record<string, number>,
-  knockStun: 0.5, // a knocked-back unit can't act or fill its gauge while it flies back [L, user 2026-11-11]
-  knockOneTile: 5 / 13, // [M] one tile back : return-type tile = 5 : 8
+  /** A knocked-back unit can't act, fill its gauge or be targeted for this long from the hit [C captures 2026-12-20:
+   *  20 knock-backs, busy, locked and gauge frozen 38-46 steps from the hit, mostly 39-40; was 0.5 s, L]. */
+  knockStun: 1.0,
   benchDelay: 1.8, // [M]
-  base: { guard: 0.05, miss: 0.09, crit: 0.05, blow: 0.05 }, // [M]/[C]
+  // [M]/[C]. A miss is rolled first and cancels the guard, crit and blow away [C game code 2026-12-20; was guard first,
+  // then a miss only if not guarded]. Guard 5.5% of the hits that land keeps guarded hits at 5% of all attacks, as
+  // before; miss 9% is now 9% of all attacks (was 8.55%; measured 10.4%, 50 in 481).
+  base: { guard: 0.055, miss: 0.09, crit: 0.05, blow: 0.05 },
   missPerLevel: 0.025, // [C]
   chancePerLevel: 0.05, // [C]
   ctPerLevel: 0.03, // charge speed per Special CT level [C value, A shape]
@@ -94,7 +125,7 @@ export const TUNE = {
   /** A unit with Damage over Time waits this long before a regular action (attack, heal, Confused attack), taking the
    *  tick in the middle of the wait; the action then plays as usual, all of it this much later [M user 2026-11-13: 49
    *  frames at 59.94 fps]. */
-  dotWait: 49 / 59.94,
+  dotWait: 33 * TICK, // 0.825 s: the measured 49 frames at 59.94 fps (0.818 s) on the 40 fps tick grid
   shieldPerLevel: 600, // [C data 2026-11-13: a level-5 Shield is 3,000]
   /** Radial special ranges, px = tiles x TILE (src/engine/grid.ts): small 1.2, medium 2.3 [C data], large 3.6 [L]. */
   radial: { small: RADIAL_TILES.small * TILE, medium: RADIAL_TILES.medium * TILE, large: RADIAL_TILES.large * TILE } as Record<string, number>,
@@ -126,7 +157,11 @@ interface Mod { attr: string; level: number; end: number; owner?: U; by?: U; via
 /** One part of an aura level (abilities and rules), kept only while frames are recorded (snapshot buffSources). */
 interface AuraSrc { attr: string; level: number; kind: "ability" | "rule"; from?: U; label: string }
 interface Status { name: string; end: number; chance?: number; amount?: number; level?: number; pct?: number; attrs?: string[]; owner?: U }
-interface AbilityEffect { e: Effect; idx: number; fired: number; on: boolean; holds: boolean; aura: boolean }
+interface AbilityEffect {
+  e: Effect; idx: number; fired: number; on: boolean; holds: boolean; aura: boolean;
+  /** Not checked by refreshAuras (a trigger, or an on-arrival effect that isn't also given later): fixed per effect. */
+  noCheck?: boolean;
+}
 interface Action {
   kind: "attack" | "special" | "heal" | "confused";
   target: U;
@@ -188,6 +223,12 @@ export interface U {
   attackedBy: number;
   gauge: number;
   charge: number;
+  /** Progress to the next special charge point (0-1): the game adds whole points, one every second at the usual speed
+   *  [C game code: an integer gauge; capture: 1 point per 40 ticks], so a faster or slower charge moves the point times
+   *  by ticks instead of adding part of a point every second. Carries over (bench, buff changes, a special). */
+  chargeProg: number;
+  /** The charge speed the bar last read (it reads it again at each point) [C game code 2026-12-20]. */
+  chargeRateNow?: number;
   patIdx: number;
   mods: Mod[];
   aura: Record<string, number>;
@@ -250,10 +291,10 @@ function templates(db: { byId: Map<number, UnitRecord> }, team: TeamConfig, side
   const hit = TEMPLATE_CACHE.get(team);
   if (hit && hit.db === db && hit.side === side) return hit.list;
   const list: Template[] = [];
-  team.members.forEach((m, slot) => {
+  // empty places are filled by the units after them when the match starts (team.ts collapseMembers)
+  collapseMembers(team.members.filter((m) => !!m && db.byId.has(m.unitId))).forEach((m, slot) => {
     if (!m) return;
-    const rec = db.byId.get(m.unitId);
-    if (!rec) return;
+    const rec = db.byId.get(m.unitId)!;
     const kit = kitFor(rec, m);
     const st = rumbleStats(rec, m, team.maxCc);
     const ds = rumbleDefSpd(rec, m);
@@ -323,7 +364,7 @@ export class Battle {
   private readonly unsupported: Record<string, number> = {};
   private readonly logOn: boolean;
   private wall = 0;
-  private nextBeat = 0;
+  private nextBeat = FIRST_BEAT;
   private nextAura = 0;
   private nextFrame = 0;
   private lastSecond = 0;
@@ -339,7 +380,10 @@ export class Battle {
   /** A super special's effects are being applied (labels its timed levels in buffSources). */
   private firingSuper = false;
 
-  constructor(db: { byId: Map<number, UnitRecord> }, atk: TeamConfig, def: TeamConfig, private readonly o: SimOptions) {
+  private readonly o: SimOptions;
+
+  constructor(db: { byId: Map<number, UnitRecord> }, atk: TeamConfig, def: TeamConfig, o: SimOptions) {
+    this.o = o;
     this.dice = new Dice(streamSeeds(o.seed, o.seeds), o.recordDraws ?? o.recordEvents ?? true, o.force);
     this.mode = o.mode ?? "rumble";
     this.zeroMult = 1 + (o.assault?.zeroTakenPct ?? 0) / 100;
@@ -423,7 +467,11 @@ export class Battle {
     return {
       uid: tp.uid, member: tp.member, side, slot, key, rec: tp.rec, name: tp.name, keyB: tp.keyB, special: tp.special, superSp: tp.superSp,
       pattern: tp.pattern, resil: tp.resil, targetRule: tp.targetRule,
-      base: { ...tp.base },
+      // whole numbers from the start, as in the game [C game code 2026-12-20], to the NEAREST whole number [M run 9: Shanks'
+      // first hit 476 needs Blackbeard & Kuzan's DEF 237 x 1.15 = 272.55 as 273; Loki's special 39,690 needs his ATK
+      // 5,090.7 as 5,091 (rounding down gives 477 and 39,686); rounding up would make Shanks' ATK 4,944.004 4,945, where
+      // the .004 is our formula's float noise]
+      base: { hp: Math.round(tp.base.hp), atk: Math.round(tp.base.atk), rcv: Math.round(tp.base.rcv), def: Math.round(tp.base.def), spd: Math.round(tp.base.spd) },
       // "applies Lv. 5 ATK and Shield up buff to self" (Luffy 4012, Ace 4556): the Shield is given once, the ATK level
       // holds while the condition holds, so the two are split (before 2026-12-04 the ATK was given once, for good,
       // and again each time the condition came back)
@@ -437,7 +485,7 @@ export class Battle {
         const lvOnly = (e.attributes ?? []).every((x) => LEVEL_ATTRS.has(x));
         const aura = !trig && !e.attributes?.includes("Shield") && (e.effect === "buff" || e.effect === "debuff" || (e.effect === "penalty" && lvOnly));
         if (aura && (e.targeting?.priority || e.targeting?.count || (e.targeting as Record<string, unknown> | undefined)?.status)) this.dynamicAuras = true;
-        return { e, idx, fired: 0, on: false, holds: false, aura };
+        return { e, idx, fired: 0, on: false, holds: false, aura, noCheck: e.condition?.type === "trigger" || (!!(e as Ef).onArrival && !lateArrival(e)) };
       }),
       timing: (() => { const t = timingFor(tp.rec.id, this.dice, key, tp.rec.game?.attack?.firstHit, tp.rec.game?.attack?.frames); if (t.stayFrom === "borrowed") t.stay += TUNE.unmeasuredStayAdd; return t; })(),
       where: slot < 5 ? "field" : "bench",
@@ -445,7 +493,7 @@ export class Battle {
       tile: slot < 5 ? slot : -1,
       hp: 0, pos, home: { ...pos }, homeCell: slot < 5 ? START_TILES[side][slot] : undefined,
       from: pos, to: pos, t0: 0, t1: 0,
-      phase: "idle", freeAt: 0, attackedBy: 0, gauge: 0, charge: 0, patIdx: 0,
+      phase: "idle", freeAt: 0, attackedBy: 0, gauge: 0, charge: 0, chargeProg: 0, patIdx: 0,
       mods: [], aura: {}, statuses: [], shield: 0, haste: false, outUntil: 0, knockUntil: 0, lastStand: false,
       revives: 0, onDeath: 0, revivesAb: 0, onDeathAb: 0, superUsed: false, actions: 0, specials: 0,
       cnt: { specialReceived: 0, specialReceivedCrew: 0, dmgReceived: 0, dmgTaken: 0, healed: 0, dbfReceived: {} },
@@ -471,24 +519,32 @@ export class Battle {
   // -------------------------------------------------------------------------------------------------------------
   lv(u: U, attr: string): number {
     let l = u.aura[attr] ?? 0;
-    for (const m of u.mods) if (m.attr === attr && m.end > this.t) l += m.level;
+    for (const m of u.mods) if (m.attr === attr && m.end > this.t + 1e-9) l += m.level;
     return l;
   }
   has(u: U, name: string): boolean {
-    for (const s of u.statuses) if (s.name === name && s.end > this.t) return true;
+    // a Shield is a pool of HP, not a status; "Interval Healing" is the heal-over-time status (audit 2026-12-14:
+    // "crew members with Shield" (4522, 4570, 4611) and "with Interval Healing" (4608) never matched before)
+    if (name === "Shield") return u.shield > 0;
+    if (name === "Interval Healing") name = "HoT";
+    for (const s of u.statuses) if (s.name === name && s.end > this.t + 1e-9) return true;
     // "crew members with Stats Down Evasion" / "enemies with Confusion Evasion": an Evade that covers it
     if (name.endsWith(" Evasion")) {
       const what = name.slice(0, -" Evasion".length);
-      for (const s of u.statuses) if (s.name === "Evade" && s.end > this.t && evadeCovers(s.attrs, what)) return true;
+      for (const s of u.statuses) if (s.name === "Evade" && s.end > this.t + 1e-9 && evadeCovers(s.attrs, what)) return true;
     }
     return false;
   }
   status(u: U, name: string): Status | undefined {
-    for (const s of u.statuses) if (s.name === name && s.end > this.t) return s;
+    for (const s of u.statuses) if (s.name === name && s.end > this.t + 1e-9) return s;
     return undefined;
   }
-  private half(u: U, which: string) {
-    return this.has(u, "Half Stats") || this.has(u, `Half ${which}`) ? 0.5 : 1;
+  /** Half Stats or Half <which> on the unit: has(u, "Half Stats") || has(u, `Half ${which}`), in one pass with no new
+   *  string (it runs for every stat read; perf 2026-12-22, same result). */
+  private halved(u: U, which: string) {
+    const half = HALF_NAME[which] ?? `Half ${which}`, t = this.t + 1e-9;
+    for (const st of u.statuses) if ((st.name === "Half Stats" || st.name === half) && st.end > t) return true;
+    return false;
   }
   /**
    * HP never goes over max HP [user 2026-11-18]. A higher HP level raises the max but not the HP (no free heal; heals
@@ -503,13 +559,20 @@ export class Battle {
       if (u.hp > m) u.hp = m;
     }
   }
-  maxHp(u: U) { return Math.max(1, (u.base.hp + PER_LEVEL.HP * this.lv(u, "HP")) * (TUNE.halfStatsHp && this.has(u, "Half Stats") ? 0.5 : 1)); }
-  atk(u: U) { return Math.max(0, (u.base.atk + PER_LEVEL.ATK * this.lv(u, "ATK")) * this.half(u, "ATK")); }
-  def(u: U) { return Math.max(0, (u.base.def + PER_LEVEL.DEF * this.lv(u, "DEF")) * this.half(u, "DEF")); }
-  rcv(u: U) { return Math.max(0, (u.base.rcv + PER_LEVEL.RCV * this.lv(u, "RCV")) * this.half(u, "RCV")); }
+  // A stat in battle, as the game works it out [C game code 2026-12-20]: whole numbers (the base is rounded down when the
+  // unit is made, see makeUnit), base + buffs, halved and rounded down by Half Stats / Half X, at least 1 for ATK and
+  // SPD and 0 for DEF and RCV.
+  maxHp(u: U) { return Math.max(1, wholeStat(u.base.hp + PER_LEVEL.HP * this.lv(u, "HP"), TUNE.halfStatsHp && this.has(u, "Half Stats"))); }
+  atk(u: U) { return Math.max(1, wholeStat(u.base.atk + PER_LEVEL.ATK * this.lv(u, "ATK"), this.halved(u, "ATK"))); }
+  def(u: U) { return Math.max(0, wholeStat(u.base.def + PER_LEVEL.DEF * this.lv(u, "DEF"), this.halved(u, "DEF"))); }
+  rcv(u: U) { return Math.max(0, wholeStat(u.base.rcv + PER_LEVEL.RCV * this.lv(u, "RCV"), this.halved(u, "RCV"))); }
   /** SPD with buffs; no cap (the game shows 258, 280: user 2026-12-02). */
-  spd(u: U) { return Math.max(0, (u.base.spd + PER_LEVEL.SPD * this.lv(u, "SPD")) * this.half(u, "SPD")); }
+  spd(u: U) { return Math.max(1, wholeStat(u.base.spd + PER_LEVEL.SPD * this.lv(u, "SPD"), this.halved(u, "SPD"))); }
   private chargeNeed(u: U) { return (u.special?.cooldown ?? Infinity) * (1 - (u.keyB?.ct ?? 0)); }
+  /** A share of the unit's full bar in whole points, rounded down, as the game adds and takes charge (+100% fills it)
+   *  [C game code + captures 2026-12-20: a boost / delay is int(full bar x share); every Lilith delay (level 10, 20%) in
+   *  three captures fits, e.g. bars 34/32/35 -> -6/-6/-7, and a 90% arrival charge on a 25 bar gave 22]. */
+  private barShare(u: U, pct: number) { return pct >= 100 ? this.chargeNeed(u) : Math.floor(this.chargeNeed(u) * pct / 100 + 1e-9); }
   private ready(u: U) { return !!u.special && u.charge >= this.chargeNeed(u) - 1e-9; }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -534,7 +597,8 @@ export class Battle {
     this.init();
     let winner: Side = "def";
     let reason: "wipe" | "timeout" = "timeout";
-    // Event-driven on the 1/30 s grid: jump to the next tick where anything can change; gauges grow linearly between.
+    // On the game's 1/40 s steps: every duration is whole steps (ticks()), and the loop jumps to the next step where
+    // anything can change; gauges and special charge grow by the steps skipped, as they would step by step.
     let step = 0;
     const last = Math.round(BATTLE_LENGTH / TICK);
     for (;;) {
@@ -544,10 +608,16 @@ export class Battle {
       this.capHp();
       const sec = Math.floor(this.t + 1e-9);
       if (sec > this.lastSecond) { this.lastSecond = sec; this.onSecond(); }
+      this.chargePoints();
       this.benchArrivals();
       this.returnsFromOut();
       this.advanceActions();
-      if (this.t >= this.nextBeat - 1e-9) { this.beat(); this.nextBeat += BEAT; }
+      if (this.t >= this.nextBeat - 1e-9) {
+        this.beat();
+        this.nextBeat += BEAT;
+        // a special picked on this beat goes off on this step (its walk up takes no battle time)
+        for (const u of this.units) if (u.where === "field" && u.act?.kind === "special" && this.t >= u.act.arrive - 1e-9) this.stepSpecial(u, u.act);
+      }
       if (this.mode === "gp") this.gpStep();
       if (this.koSinceCheck) this.rumbleOuts(); // before the frame, so no frame shows a team with nobody on the field
       if (this.o.frameInterval && this.t >= this.nextFrame - 1e-9) { this.capHp(); this.snapshot(); this.nextFrame += this.o.frameInterval; }
@@ -555,8 +625,10 @@ export class Battle {
       this.koSinceCheck = false;
       if (w) { winner = w === "def" ? "atk" : "def"; reason = "wipe"; break; }
       if (step >= last) break;
+      if (this.auraDirty) this.refreshAuras(); // stats as they stand now, for the growth up to the next stop
       const next = Math.min(last, Math.max(step + 1, Math.ceil(this.nextEvent() / TICK - 1e-6)));
       this.growGauges((next - step) * TICK);
+      this.growCharge((next - step) * TICK);
       step = next;
     }
     if (reason === "timeout" && this.mode === "gp") winner = this.gpTimeoutWinner();
@@ -708,25 +780,20 @@ export class Battle {
   /** Whole seconds of battle time: special charge steps, regeneration, heal over time (section 10). */
   private onSecond() {
     for (const u of this.units) {
-      if (u.where !== "field" || !u.special) continue;
-      const rate = Math.max(0.1, 1 + TUNE.ctPerLevel * this.lv(u, "Special CT"));
-      u.charge = Math.min(this.chargeNeed(u), u.charge + rate);
-    }
-    for (const u of this.units) {
       if (u.where !== "field" || u.hp <= 0) continue;
-      for (const r of u.resil) if (r.type === "healing" && this.t >= u.regenNext && (!r.condition || this.cond(u, r.condition))) {
+      for (const r of u.resil) if (r.type === "healing" && this.t >= u.regenNext - 1e-9 && (!r.condition || this.cond(u, r.condition))) {
         this.heal(u, u, r.amount, "regeneration");
         u.regenNext = this.t + Math.max(1, r.interval || 1) - 1e-9;
       }
-      for (const s of u.statuses) if (s.name === "HoT" && s.end > this.t && (s.level ?? 0) <= this.t) {
+      for (const s of u.statuses) if (s.name === "HoT" && s.end > this.t + 1e-9 && (s.level ?? 0) <= this.t) {
         this.heal(s.owner ?? u, u, s.amount ?? 0, "heal over time");
         s.level = this.t + (s.pct ?? 1) - 1e-9;
       }
     }
     // tidy expired entries now and then
     if (this.lastSecond % 5 === 0) for (const u of this.units) {
-      u.mods = u.mods.filter((m) => m.end > this.t);
-      u.statuses = u.statuses.filter((s) => s.end > this.t);
+      u.mods = u.mods.filter((m) => m.end > this.t + 1e-9);
+      u.statuses = u.statuses.filter((s) => s.end > this.t + 1e-9);
     }
   }
 
@@ -737,17 +804,48 @@ export class Battle {
     return u.where === "field" && u.hp > 0 && u.phase === "idle" && this.t >= u.freeAt - 1e-9 && u.attackedBy === 0
       && !this.has(u, "Action Bind") && this.t >= u.knockUntil - 1e-9 && !u.lastStand;
   }
+  /** Gauge points a second: the unit's SPD as it stands, buffs included [C game code + captures 2026-12-20: the game adds
+   *  SPD x 0.2 every 1/40 s step, i.e. 8 x SPD a second; only the ratio between units matters, so the simulator counts
+   *  SPD a second. Was the video fit 100 + 0.86 x (SPD - 100): within ~1 point of win rate on the test matchups]. */
   private rate(u: U) {
-    const s = this.spd(u);
-    return Math.max(0, 100 + 0.86 * (Math.min(QUEUE.rateCap, s) - 100));
+    return Math.max(0, Math.min(QUEUE.rateCap, this.spd(u)));
   }
+
+  /** Special charge speed: points a second (Special CT levels) [C value, A shape]. */
+  /** Special charge speed [C game code 2026-12-20]: with v = the unit's net Special CT effect in percent, 1 + v/100
+   *  when faster, 1 / (1 + |v|/100) when slower (v capped at +-1000). */
+  private chargeRate(u: U) {
+    const v = Math.max(-1000, Math.min(1000, TUNE.ctPerLevel * 100 * this.lv(u, "Special CT")));
+    return v >= 0 ? 1 + v / 100 : 1 / (1 + -v / 100);
+  }
+  /** Units whose special bar runs: on the field or Forced Out, full or not (a full bar just stays full)
+   *  [C game code 2026-12-20; Jack: Forced Out and bound units keep charging]. */
+  private charging(u: U) { return (u.where === "field" || u.where === "out") && !!u.special && u.hp > 0; }
+  /** The bar's step counter [C game code 2026-12-20]: each step adds the rate it last read; at 40 the counter goes back to
+   *  0 (the overflow is lost), the bar gains a point and the rate is read again. `chargeProg` counts toward 40. */
+  private growCharge(dt: number) {
+    const n = dt / TICK; // whole steps between events (a replay frame can split one; the pieces add up)
+    if (n <= 0) return;
+    for (const u of this.units) if (this.charging(u)) u.chargeProg = snap(u.chargeProg + n * (u.chargeRateNow ??= this.chargeRate(u)));
+  }
+  /** Whole charge points reached by now. */
+  private chargePoints() {
+    for (const u of this.units) {
+      if (u.chargeProg < 40 - 1e-6) continue;
+      u.chargeProg = 0;
+      u.chargeRateNow = this.chargeRate(u);
+      if (u.special) u.charge = Math.min(this.chargeNeed(u), u.charge + 1);
+    }
+  }
+  /** Steps until the unit's next charge point. */
+  private chargeSteps(u: U) { return Math.max(1, Math.ceil((40 - u.chargeProg) / (u.chargeRateNow ??= this.chargeRate(u)) - 1e-9)); }
 
   private growGauges(dt: number) {
     for (const u of this.units) {
       if (u.extra ? !this.placesGrow(u) : !this.free(u)) continue;
       const g = this.rate(u) * dt;
-      u.gauge += g;
-      if (u.extra) for (let k = 0; k < u.extra.length; k++) u.extra[k]! += g;
+      u.gauge = snap(u.gauge + g);
+      if (u.extra) for (let k = 0; k < u.extra.length; k++) u.extra[k] = snap(u.extra[k]! + g);
     }
   }
   /**
@@ -774,10 +872,12 @@ export class Battle {
       if (u.where === "out") { at(u.outUntil); continue; }
       if (u.where !== "field") continue;
       at(u.t1); at(u.freeAt); at(u.knockUntil);
+      if (this.charging(u)) at(this.t + this.chargeSteps(u) * TICK);
       const a = u.act;
       if (a) { if (a.dotAt !== undefined) at(a.dotAt); at(a.arrive); if (!a.hit) at(a.hitAt); at(a.leaveAt); }
-      for (const m of u.mods) at(m.end);
-      for (const st of u.statuses) at(st.end);
+      // (at() inlined for the two longest lists: perf 2026-12-22, the same comparisons)
+      for (const m of u.mods) { const x = m.end; if (x > t && x < n) n = x; }
+      for (const st of u.statuses) { const x = st.end; if (x > t && x < n) n = x; }
     }
     return n;
   }
@@ -838,23 +938,26 @@ export class Battle {
   private inColumn(u: U) {
     return u.where === "field" && u.hp > 0 && !u.lastStand && (!!u.mainBoss || (!u.act && u.phase === "idle")) && !this.queueHidden(u);
   }
-  /** The places in order of gauge + `horizon` s of growth (only for gauges that `grow`). */
-  private columnOrder(grow: (u: U) => boolean): QE[] {
-    const proj = (e: QE) => this.gaugeOf(e) + (grow(e.u) ? this.rate(e.u) * QUEUE.horizon : 0);
-    return this.places(this.units.filter((u) => this.inColumn(u)))
-      .sort((a, b) => (a.u.haste !== b.u.haste ? (a.u.haste ? -1 : 1) : proj(b) - proj(a) || (a.u === b.u ? a.k - b.k : this.order(a.u, b.u))));
+  /** The places in order of gauge + `ahead` s of growth (only for gauges that `grow`). */
+  private columnOrder(grow: (u: U) => boolean, ahead: number): QE[] {
+    // each place's projected gauge worked out once, not on every comparison (perf 2026-12-22: the same numbers, so the
+    // same order)
+    const list = this.places(this.units.filter((u) => this.inColumn(u)));
+    const projOf = new Map<QE, number>();
+    for (const e of list) projOf.set(e, this.gaugeOf(e) + (grow(e.u) ? this.rate(e.u) * ahead : 0));
+    return list.sort((a, b) => (a.u.haste !== b.u.haste ? (a.u.haste ? -1 : 1) : projOf.get(b)! - projOf.get(a)! || (a.u === b.u ? a.k - b.k : this.order(a.u, b.u))));
   }
   private projectedOrder(): QE[] {
     // (an Action Bound unit keeps its gauge: it stops growing while bound, free() is false; it is off the list until a
     // beat finds it unbound, then back in its place [user 2026-11-18])
-    return this.columnOrder((u) => (u.extra ? this.placesGrow(u) : this.free(u)));
+    return this.columnOrder((u) => (u.extra ? this.placesGrow(u) : this.free(u)), QUEUE.horizon);
   }
   /** Off the NEXT queue: Action Bound now, or bound at the last beat (it shows again from the first beat it's free). */
   private queueHidden(u: U): boolean { return !!u.boundAtBeat || this.has(u, "Action Bind"); }
   /** The NEXT column: units waiting on their death special first (until they set off), in the queue's tie order [user
    *  2026-11-17]; then units on the field not acting (being attacked included), by gauge + 1 s of own growth [M]. */
   nextColumn(): U[] {
-    return [...this.waiting(), ...this.columnOrder(() => true).map((e) => e.u)];
+    return [...this.waiting(), ...this.columnOrder(() => true, QUEUE.nextHorizon).map((e) => e.u)];
   }
 
   /** `death`: a death special's target (deathTurn): the unit goes up to it and fires, as for any special. */
@@ -937,14 +1040,16 @@ export class Battle {
     // stunned there for TUNE.dotWait, then attacks / heals; a special charged during the stun waits for its next turn
     // [user 2026-11-18].
     const wait = kind !== "special" && range === undefined && this.dotLevel(u) > 0 ? TUNE.dotWait : 0;
-    const full = type === "Full" && kind !== "special" && kind !== "heal" ? TUNE.fullExtra : 0;
+    const full = type === "Full" && kind !== "special" && kind !== "heal" ? ticks(TUNE.fullExtra) : 0;
     const start = this.t + full;
-    const arrive = start + (d > 1 ? d / TUNE.walkOut : 0);
+    // A special stops the battle clock from its pick: the walk up and the special itself take no battle time; the
+    // clock runs again as the caster heads back [C game code + captures 2026-12-20, Jack 2026-12-20]
+    const arrive = kind === "special" ? start : start + (d > 1 ? ticks(d / TUNE.walkOut) : 0);
     const go = arrive + wait; // the action proper starts after the stun
     const act: Action = {
       kind, target, type, heal, tile, cell, cellSide, n, hit: false, arrive,
-      hitAt: kind === "special" ? arrive : kind === "heal" ? go + TUNE.healAnim / 2 : go + u.timing.windup,
-      leaveAt: kind === "special" ? arrive : kind === "heal" ? go + TUNE.healAnim : go + u.timing.stay,
+      hitAt: kind === "special" ? arrive : kind === "heal" ? go + ticks(TUNE.healAnim / 2) : go + ticks(u.timing.windup),
+      leaveAt: kind === "special" ? arrive : kind === "heal" ? go + ticks(TUNE.healAnim) : go + ticks(u.timing.stay),
       ...(wait > 0 ? { dotAt: arrive, dotEnd: go } : {}),
       ...(death ? { death: true } : {}),
       ...(range !== undefined ? { range } : {}),
@@ -972,11 +1077,26 @@ export class Battle {
     u.t1 = Math.max(t0, t1);
   }
   private updatePos(u: U) {
-    if (u.t1 <= u.t0 || this.t >= u.t1) { u.pos.x = u.to.x; u.pos.y = u.to.y; return; }
+    if (u.t1 <= u.t0 || this.t >= u.t1 - 1e-9) { u.pos.x = u.to.x; u.pos.y = u.to.y; return; }
     if (this.t <= u.t0) return;
     const f = (this.t - u.t0) / (u.t1 - u.t0);
     u.pos.x = u.from.x + (u.to.x - u.from.x) * f;
     u.pos.y = u.from.y + (u.to.y - u.from.y) * f;
+  }
+
+  /** A special turn: it fires on "arriving", which is the moment it was picked (the clock is stopped through the walk up
+   *  and the special), then walks back. */
+  private stepSpecial(u: U, a: Action) {
+    if (this.t >= a.arrive - 1e-9) {
+      this.updatePos(u); // at the tile it fires from (the walk up took no battle time)
+      this.release(u);
+      if (a.death) { this.deathFires(u, a.target); return; }
+      const isSuper = this.superReady(u);
+      this.fireSpecial(u, a.target, isSuper);
+      // walks back like after an attack: two rows back, 1-3 tiles behind where it fired [C captures 2026-12-20:
+      // every special's walk home is that offset; was straight back to where it set out from]
+      if (u.where === "field") this.goHome(u, this.returnTile(u, a));
+    }
   }
 
   private advanceActions() {
@@ -985,25 +1105,16 @@ export class Battle {
       this.updatePos(u);
       const a = u.act;
       if (!a) {
-        if (u.phase === "back" && this.t >= u.t1) { u.phase = "idle"; u.freeAt = this.t + TUNE.homeSettle; }
+        if (u.phase === "back" && this.t >= u.t1 - 1e-9) { u.phase = "idle"; u.freeAt = this.t + ticks(TUNE.homeSettle); }
         continue;
       }
-      if (a.kind === "special") {
-        if (this.t >= a.arrive) {
-          this.release(u);
-          if (a.death) { this.deathFires(u, a.target); continue; }
-          const isSuper = this.superReady(u);
-          this.fireSpecial(u, a.target, isSuper);
-          this.goHome(u, u.from); // heads straight back to where it set out from [M]
-        }
-        continue;
-      }
+      if (a.kind === "special") { this.stepSpecial(u, a); continue; }
       if (a.dotAt !== undefined && this.t >= a.dotAt - 1e-9) {
         a.dotAt = undefined;
         this.tickDot(u);
         if (u.where !== "field" || u.act !== a) continue; // KO'd (or a last stand): the action never happens
       }
-      if (!a.hit && this.t >= a.hitAt) {
+      if (!a.hit && this.t >= a.hitAt - 1e-9) {
         a.hit = true;
         if (a.kind === "heal") this.doHeal(u, a);
         else if (a.range !== undefined) {
@@ -1016,9 +1127,9 @@ export class Battle {
         else this.doHit(u, a);
         if (u.where !== "field") continue;
       }
-      if (this.t >= a.leaveAt) {
+      if (this.t >= a.leaveAt - 1e-9) {
         this.release(u);
-        if (a.kind === "heal") { u.home = { ...u.pos }; u.phase = "idle"; u.freeAt = this.t + TUNE.homeSettle; }
+        if (a.kind === "heal") { u.home = { ...u.pos }; u.phase = "idle"; u.freeAt = this.t + ticks(TUNE.homeSettle); }
         else this.goHome(u, this.returnTile(u, a));
       }
     }
@@ -1035,7 +1146,7 @@ export class Battle {
     const d = dist(u.pos, to);
     if (d < 1) { u.phase = "idle"; u.freeAt = this.t; return; } // never moved (special on the spot)
     u.phase = "back";
-    this.moveTo(u, to, this.t, this.t + d / TUNE.walkBack);
+    this.moveTo(u, to, this.t, this.t + ticks(d / TUNE.walkBack));
     u.home = { ...to };
     u.homeCell = nearestCell(u.side, to);
   }
@@ -1107,7 +1218,8 @@ export class Battle {
     const enemies = this.sides[other(u.side)];
     const provokers = enemies.filter((e) => this.onField(e) && this.has(e, "Provoke"));
     // (an Assault Rumble main boss can be attacked by several at once [M 2026-11-24], still only while it is idle)
-    const pool = (provokers.length ? provokers : enemies).filter((e) => this.onField(e) && e.phase === "idle" && this.t >= e.freeAt - 1e-9 ? e.attackedBy === 0 || !!e.mainBoss : false);
+    // (a unit still stopped by a knock-back can't be targeted [C captures 2026-12-20: it stays locked until it can act])
+    const pool = (provokers.length ? provokers : enemies).filter((e) => this.onField(e) && e.phase === "idle" && this.t >= e.freeAt - 1e-9 && this.t >= e.knockUntil - 1e-9 ? e.attackedBy === 0 || !!e.mainBoss : false);
     if (!pool.length) return undefined;
     const crit = u.targetRule.criteria;
     let order: U[];
@@ -1153,9 +1265,10 @@ export class Battle {
   private doHit(u: U, a: Action, tag = "") {
     const tgt = a.target;
     const n = u.actions;
-    const guard = this.dice.chance("dice", u.key, u.uid, "guard" + tag, clamp01(TUNE.base.guard + TUNE.chancePerLevel * this.lv(tgt, "Guard")), n);
-    const miss = !guard && this.dice.chance("dice", u.key, u.uid, "miss" + tag, clamp01(TUNE.base.miss - TUNE.missPerLevel * this.lv(u, "Accuracy")), n);
+    // a miss cancels everything else (no guard, crit or blow away) [C game code 2026-12-20]
+    const miss = this.dice.chance("dice", u.key, u.uid, "miss" + tag, clamp01(TUNE.base.miss - TUNE.missPerLevel * this.lv(u, "Accuracy")), n);
     if (miss) { this.logOn && this.log("miss", `${u.uid} misses ${tgt.uid}`, u, tgt); return; }
+    const guard = this.dice.chance("dice", u.key, u.uid, "guard" + tag, clamp01(TUNE.base.guard + TUNE.chancePerLevel * this.lv(tgt, "Guard")), n);
     if (this.mode === "gp") {
       this.count(u.side, "attacks");
       this.count(u.side, a.type === "Full" ? "attacksFull" : a.type === "Power" ? "attacksPower" : "attacksNormal");
@@ -1173,7 +1286,7 @@ export class Battle {
     // Blow Away (not on a guarded hit [A])
     if ((!guard || QUEUE.guardedBlowAway) && tgt.where === "field" && tgt.hp > 0 && !tgt.lastStand &&
         this.dice.chance("dice", u.key, u.uid, "blow" + tag, clamp01(TUNE.base.blow + TUNE.chancePerLevel * this.lv(u, "Blow Away")), n)) {
-      this.knockBack(u, tgt, n);
+      this.knockBack(u, tgt);
       this.trigger(u, "Blow Away");
       if (this.mode === "gp") this.count(u.side, "blowAways");
     }
@@ -1181,7 +1294,9 @@ export class Battle {
 
   /** A regular hit's damage before Shield / Reflect (section 7). Public for the formula checks. */
   regularDamage(u: U, tgt: U, type: keyof typeof TYPE_MULT, crit: boolean, guard: boolean) {
-    const raw = Math.floor(this.atk(u) * TYPE_MULT[type] * (crit ? 1.5 : 1));
+    // rounded down twice, as the game does: the attack type, then the crit [C game code 2026-12-20]
+    const hit = Math.floor(this.atk(u) * TYPE_MULT[type]);
+    const raw = crit ? Math.floor(hit * 1.5) : hit;
     const dmg = this.factors(u, tgt, Math.floor(raw / (1 + (this.def(tgt) * (guard ? 2 : 1)) ** 2 / DEF_K)));
     return { raw, dmg };
   }
@@ -1192,8 +1307,8 @@ export class Battle {
   }
   unit(uid: string) { return this.units.find((u) => u.uid === uid)!; }
   /** Test hook: add buff levels / statuses as if an effect had landed. */
-  addMod(u: U, attr: string, level: number, dur = Infinity) { u.mods.push({ attr, level, end: this.t + dur }); }
-  addStatusFor(u: U, name: string, dur = Infinity) { u.statuses.push({ name, end: this.t + dur }); if (name === "Ability Bind") { this.dropOwned(u); this.refreshAuras(); } }
+  addMod(u: U, attr: string, level: number, dur = Infinity) { u.mods.push({ attr, level, end: this.t + ticks(dur) }); }
+  addStatusFor(u: U, name: string, dur = Infinity) { u.statuses.push({ name, end: this.t + ticks(dur) }); if (name === "Ability Bind") { this.dropOwned(u); this.refreshAuras(); } }
 
   /** Percentage factors after the DEF step, flooring after each (section 7). */
   private factors(src: U, tgt: U, d: number): number {
@@ -1228,7 +1343,7 @@ export class Battle {
     u.haste = false;
     u.actions++;
     u.patIdx++;
-    u.paralyzedUntil = this.t + TUNE.dotWait;
+    u.paralyzedUntil = this.t + ticks(TUNE.dotWait);
     u.freeAt = Math.max(u.freeAt, u.paralyzedUntil);
     this.logOn && this.log("paralyzed", `${u.uid} ${u.name} is paralyzed: stays in place`, u);
     this.tickDot(u);
@@ -1238,7 +1353,7 @@ export class Battle {
   /** Summed Damage over Time level, capped at TUNE.dotMaxLevel. */
   dotLevel(u: U): number {
     let level = 0;
-    for (const s of u.statuses) if (s.name === "Damage Over Time" && s.end > this.t) level += s.level ?? 1;
+    for (const s of u.statuses) if (s.name === "Damage Over Time" && s.end > this.t + 1e-9) level += s.level ?? 1;
     return Math.min(TUNE.dotMaxLevel, level);
   }
   /** The Damage over Time tick, taken in the wait before a regular action (startAction / advanceActions). */
@@ -1250,23 +1365,23 @@ export class Battle {
     this.damage(undefined, u, dmg, { regular: false, raw: dmg, ignoresDef: true, kind: "Damage Over Time" });
   }
 
-  private knockBack(src: U, tgt: U, n: number) {
+  private knockBack(src: U, tgt: U) {
+    // always one tile straight back [C captures 2026-12-20: 20 of 20 knock-backs; was one tile : two rows back = 5 : 8,
+    // M]. No tile there (the field's edge): it stays put [not seen in the captures].
     const c = nearestCell(tgt.side, tgt.home);
-    const one = this.dice.chance("dice", src.key, src.uid, "knockOne", TUNE.knockOneTile, n);
-    const cands = one ? [{ i: c.i - 1, j: c.j }] : [{ i: c.i - 2, j: c.j + RETURN_ROWS }, { i: c.i - 1, j: c.j + RETURN_ROWS }, { i: c.i - 3, j: c.j + RETURN_ROWS }];
-    let dest = tgt.pos;
-    for (const cc of cands) { const p = cellPos(tgt.side, cc); if (inField(p)) { dest = p; break; } }
-    this.knockTo(tgt, dest);
+    const p = cellPos(tgt.side, { i: c.i - 1, j: c.j });
+    this.knockTo(tgt, inField(p) ? p : { ...tgt.pos });
     // a knock-back frees the target from the attack: it no longer counts as under attack (run 3: Buggy goes while the
     // Pacifista that blew him away is still in its stay) [L]
     if (src.act && src.act.target === tgt && !src.act.released) { src.act.released = true; tgt.attackedBy = Math.max(0, tgt.attackedBy - 1); }
     this.logOn && this.log("effect", `${tgt.uid} is blown away`, src, tgt);
   }
-  /** The knock-back move: 0.2 s slide, new home, then the usual stop (TUNE.knockStun). */
+  /** The knock-back move: it slides from 12 to 38 steps after the hit [C captures 2026-12-20], takes the new tile as its
+   *  home at once, and is stopped for TUNE.knockStun from the hit. */
   private knockTo(tgt: U, dest: Vec) {
-    this.moveTo(tgt, dest, this.t, this.t + 0.2);
+    this.moveTo(tgt, dest, this.t + 12 * TICK, this.t + 38 * TICK);
     tgt.home = { ...dest };
-    tgt.knockUntil = this.t + TUNE.knockStun;
+    tgt.knockUntil = this.t + ticks(TUNE.knockStun);
   }
   /** A Confused unit with a full bar, or with no teammate on the field, does not attack: it is knocked back one tile
    *  toward its own side (no dice) and its special charge is emptied; its turn is used up [user 2026-11-13]. No tile
@@ -1501,7 +1616,7 @@ export class Battle {
     if (!rumbledOut) for (const x of this.abilityUnits()) if (x !== u && x.side === u.side) this.trigger(x, "defeated", "crew");
     this.dropOwned(u);
     this.logOn && this.log("ko", `${u.uid} ${u.name} is defeated`, by, u);
-    if (u.tile >= 0) this.pendingBench.push({ t: this.t + TUNE.benchDelay, side: u.side, tile: u.tile, charge: u.charge, gauge: u.gauge });
+    if (u.tile >= 0) this.pendingBench.push({ t: this.t + ticks(TUNE.benchDelay), side: u.side, tile: u.tile, charge: u.charge, gauge: u.gauge });
     u.tile = -1;
     this.auraDirty = true;
     this.koSinceCheck = true;
@@ -1572,7 +1687,9 @@ export class Battle {
     src.healing += got;
     tgt.cnt.healed++;
     if (this.logOn && got > 0) this.log("heal", `${tgt.uid} +${fmt(got)} HP (${what})`, src, tgt, got);
-    this.trigger(tgt, "receives healing");
+    // "after receiving healing": a heal action from an attack pattern or a special's heal only; heal over time,
+    // regeneration and ability heals don't count (user, 2026-12-14)
+    if (what === "special" || what.startsWith("heal lv")) this.trigger(tgt, "receives healing");
   }
 
   private doHeal(u: U, a: Action) {
@@ -1637,7 +1754,7 @@ export class Battle {
 
   private returnsFromOut() {
     for (const u of this.units) {
-      if (u.where !== "out" || this.t < u.outUntil) continue;
+      if (u.where !== "out" || this.t < u.outUntil - 1e-9) continue;
       u.where = "field";
       u.pos = { ...u.home }; u.to = { ...u.home }; u.t1 = this.t;
       u.phase = "idle"; u.freeAt = this.t;
@@ -1653,7 +1770,7 @@ export class Battle {
     for (const o of this.units) if (o.act?.target === u && !this.keepsGoing(o)) { this.release(o); o.phase = "back"; this.goHome(o, o.home); }
     u.act = undefined;
     u.where = "out";
-    u.outUntil = this.t + dur;
+    u.outUntil = this.t + ticks(dur);
     this.dropOwned(u);
     this.auraDirty = true;
     this.koSinceCheck = true; // a team with only Forced Out units left loses
@@ -1724,7 +1841,7 @@ export class Battle {
       if (!on) continue;
       for (const a of u.abilities) {
         const e = a.e;
-        if (e.condition?.type === "trigger" || (e as Ef).onArrival) continue;
+        if (a.noCheck ?? (e.condition?.type === "trigger" || ((e as Ef).onArrival && !lateArrival(e)))) continue;
         a.holds = !e.condition || this.cond(u, e.condition);
         sig += a.holds ? "1" : "0";
       }
@@ -1763,7 +1880,13 @@ export class Battle {
       if (!this.abilityOn(u)) continue;
       for (const a of u.abilities) {
         const e = a.e;
-        if (a.aura || e.condition?.type === "trigger" || (e as Ef).onArrival) continue;
+        if (a.aura || e.condition?.type === "trigger") continue;
+        if ((e as Ef).onArrival) {
+          // "when remaining time becomes 50 s or less, or when appearing on the field while it is" (game text): also
+          // given when the condition turns true, once per appearance (onArrival sets `on` for the arrival itself)
+          if (lateArrival(e) && a.holds && !a.on) { a.on = true; this.applyEffect(u, e, a.idx, -1, undefined, "ability"); }
+          continue;
+        }
         // a Shield ability with a condition is held by it: taken off when it stops (user 2026-12-04)
         const held = !!e.condition && e.effect === "buff" && !!e.attributes?.includes("Shield");
         if (a.holds && !a.on) {
@@ -1784,7 +1907,12 @@ export class Battle {
 
   private onArrival(u: U) {
     if (!this.abilityOn(u)) return;
-    for (const a of u.abilities) if ((a.e as Ef).onArrival && (!a.e.condition || this.cond(u, a.e.condition))) this.applyEffect(u, a.e, a.idx, -1, undefined, "ability");
+    for (const a of u.abilities) {
+      if (!(a.e as Ef).onArrival) continue;
+      const holds = !a.e.condition || this.cond(u, a.e.condition);
+      if (lateArrival(a.e)) a.on = holds; // a later turn of the condition fires it once more only after a new appearance
+      if (holds) this.applyEffect(u, a.e, a.idx, -1, undefined, "ability");
+    }
   }
 
   /** A unit coming onto the field gets the time-conditioned boons already given to its team [C]. */
@@ -1838,7 +1966,11 @@ export class Battle {
         // ("N or more crew members remaining"): every unit not KO'd, bench included; the data's counts of 6-8
         // ("7 or more crew members remaining", 876) can't be met by the 5 field places alone [C from the data]
         const mine = c.type === "crew" ? u.side : other(u.side);
-        const count = (s: Side) => this.sides[s].filter((x) => (c.composition || x.where !== "dead") && (!c.targets?.length || c.targets.some((g: string) => matchesToken(x, g)))).length;
+        const count = (s: Side) => {
+          let k = 0;
+          for (const x of this.sides[s]) if ((c.composition || x.where !== "dead") && (!c.targets?.length || c.targets.some((g: string) => matchesToken(x, g)))) k++;
+          return k;
+        };
         let v = count(mine);
         if (c.relative) v -= count(other(mine));
         if (cmp === "remaining") return this.sides[mine].filter((x) => x.where !== "dead").length <= n;
@@ -1896,6 +2028,9 @@ export class Battle {
     if (isSuper) { u.superUsed = true; this.supersUsed[u.side]++; }
     const use = u.specials;
     const ev = this.logOn ? this.log("special", `${u.uid} ${u.name} uses its ${isSuper ? "SUPER special" : "special"} (#${use})`, u, target) : undefined;
+    // for the replay only (no effect on the battle): the walk up, which takes no battle time, from where it set off to
+    // where it fires from
+    if (ev) ev.walkUp = { from: { ...u.from }, to: { ...u.pos } };
     if (this.o.gameTime) {
       const s = CUT[this.speed];
       this.cutIn(isSuper ? "superSpecial" : "special", u.uid, `${u.name}: ${isSuper ? "super special" : "special"}`, s.intro + Math.max(1, sp.effects.length) * s.part + s.outro);
@@ -1989,10 +2124,13 @@ export class Battle {
   /** Range, stat priority and count (targetsOf). */
   private targetsRest(u: U, e: Effect & Record<string, any>, pool: U[], aim: U | undefined, address: [number, number] | undefined): U[] {
     const tg = (e.targeting ?? { targets: [] }) as Effect["targeting"] & Record<string, any>;
-    // range around the special's target
-    if (e.range && aim) {
+    // range: enemy parts around the special's target; own-side parts ("teammates within medium range") around the
+    // caster (user, 2026-12-14), still pointed the way the special faces
+    if (e.range && (aim || sideOf(e) === "allies")) {
       const f = e.effect === "damage" ? 1 : TUNE.nonDamageRange;
-      pool = pool.filter((x) => inRange(u.pos, aim.pos, x.pos, e.range!.direction, e.range!.size, f));
+      const own = sideOf(e) === "allies";
+      if (!own || aim || e.range.direction === "radial")
+        pool = pool.filter((x) => inRange(u.pos, (aim ?? u).pos, x.pos, e.range!.direction, e.range!.size, f, own ? u.pos : undefined));
     }
     const pr = tg.priority as string | undefined;
     const stat = tg.stat as string | undefined;
@@ -2028,7 +2166,7 @@ export class Battle {
     this.lastTargetCount = targets.length;
     const attrs = (e.attributes ?? []) as string[];
     const dur = e.duration ? e.duration : via === "special" ? Infinity : Infinity;
-    const end = this.t + dur;
+    const end = this.t + ticks(dur);
     const landed: U[] = [];
     const chance = (t: U, what: string, p: number) => p >= 100 || this.dice.chance("special", u.key, u.uid, `${via}:${what}`, p / 100, addr[0], addr[1], t.key);
     switch (e.effect) {
@@ -2086,7 +2224,7 @@ export class Battle {
           const ev0 = evaded(0);
           this.logOn && this.log("hit", `${u.uid} special -> ${t.uid}: ${ev0 ? `0 (evades ${kind})` : fmt(d)}${!ev0 && t.shield > 0 && !fixed && !e.defbypass ? " (into Shield)" : ""}`, u, t, ev0 ? 0 : d);
           // special damage during an attack animation cancels it; the unit stays where it is [WIKI]
-          if (t.act && !t.act.hit && t.act.kind !== "special" && t.phase === "toAttack" && this.t >= t.act.arrive) {
+          if (t.act && !t.act.hit && t.act.kind !== "special" && t.phase === "toAttack" && this.t >= t.act.arrive - 1e-9) {
             this.release(t); t.home = { ...t.pos }; t.phase = "idle"; t.freeAt = this.t;
           }
           // "... N times" (repeat): the same hit N times; a percentage cut is worked out again on the HP left
@@ -2104,7 +2242,7 @@ export class Battle {
         for (const t of targets) {
           if (e.chance !== undefined && !chance(t, "recharge", e.chance)) continue;
           const a = e.amount ?? 0;
-          if (e.type === "Special CT") { if (t.special) t.charge = Math.min(this.chargeNeed(t), t.charge + this.chargeNeed(t) * a / 100); }
+          if (e.type === "Special CT") { if (t.special) t.charge = Math.min(this.chargeNeed(t), t.charge + this.barShare(t, a)); }
           else {
             const amt = e.type === "RCV" ? a * this.rcv(u) : e.type === "percentage" ? (this.maxHp(t) * a) / 100 : a;
             const iv = e.interval ?? e["interva"];
@@ -2126,8 +2264,10 @@ export class Battle {
             if (at === "Special CT") { // delay: a percentage of the bar
               // the one Evade that also works against abilities (e.g. Imu's passive rewind) (user, 2026-11-13)
               if (e.effect === "hinderance" && this.evades(t, "Special CT Delay", u, addr)) continue;
+              // a resistance to it ("Completely evades Special CT delay", Saintess Gunko 4663; audit 2026-12-14)
+              if (e.effect === "hinderance" && t.resil.some((r) => r.type === "debuff" && (r.attribute as string) === "Special CT Delay" && this.dice.chance("special", u.key, u.uid, "resist:Special CT Delay", ((r as { chance?: number }).chance ?? 100) / 100, addr[0], addr[1], t.key))) continue;
               if (e.effect === "hinderance" && e.chance !== undefined && !chance(t, at, e.chance)) continue;
-              if (t.special) t.charge = Math.max(0, t.charge - this.chargeNeed(t) * (e.amount ?? 0) / 100);
+              if (t.special) t.charge = Math.max(0, t.charge - this.barShare(t, e.amount ?? 0));
               // "After this character receives Special CT Delay 3 times" (super special, Yamato & Momonosuke 4476):
               // a delay that lands counts (a special's own-side penalty doesn't) (2026-12-04)
               if (e.effect === "hinderance") t.cnt.dbfReceived["Special CT Delay"] = (t.cnt.dbfReceived["Special CT Delay"] ?? 0) + 1;
@@ -2160,10 +2300,11 @@ export class Battle {
       case "cleanse": {
         for (const t of targets) {
           if (e.chance !== undefined && !chance(t, "cleanse", e.chance)) continue;
+          // "all" is the game's "remove stat-reducing effects" (the only text it stands for): every stat down, but no
+          // binds, Paralysis, Confusion, Half Stats or DoT (user, 2026-12-14)
           const all = attrs.includes("all");
           t.mods = t.mods.filter((m) => !(m.level < 0 && (all || attrs.includes(m.attr))));
-          if (all) t.statuses = t.statuses.filter((s) => !HINDERANCES.has(s.name));
-          else t.statuses = t.statuses.filter((s) => !attrs.includes(s.name));
+          t.statuses = t.statuses.filter((s) => !attrs.includes(s.name));
           landed.push(t);
         }
         break;
@@ -2185,7 +2326,7 @@ export class Battle {
       case "Ability Bind": this.dropOwned(t); t.statuses.push({ name: at, end }); this.auraDirty = true; return;
       case "Action Bind": case "Special Bind": {
         // a second bind adds its duration to the one still running: 5 s left + a 10 s bind = 15 s (user 2026-11-25)
-        const on = t.statuses.find((s) => s.name === at && s.end > this.t);
+        const on = t.statuses.find((s) => s.name === at && s.end > this.t + 1e-9);
         if (on) { on.end += end - this.t; return; }
         t.statuses.push({ name: at, end, owner: u });
         return;
@@ -2211,7 +2352,18 @@ export class Battle {
         return;
       }
       default:
-        if (HINDERANCES.has(at) || at === "Silence") { t.statuses.push({ name: `Immune: ${at}`, end }); return; } // [C]
+        // "Reduce Special Bind ... for 20 seconds" cuts 20 s off the bind running now: 28 s left → 8 s, 15 s → gone.
+        // Not an immunity: a bind landing afterwards runs its full time (user 2026-12-14).
+        if (HINDERANCES.has(at) || at === "Silence") {
+          const cut = e.duration ?? 0;
+          let gone = false;
+          for (const s of t.statuses) if (s.name === at && s.end > this.t + 1e-9) { s.end -= cut; if (s.end <= this.t + 1e-9) gone = true; }
+          if (gone) {
+            t.statuses = t.statuses.filter((s) => !(s.name === at && s.end <= this.t));
+            if (at === "Ability Bind") this.auraDirty = true;
+          }
+          return;
+        }
         this.skip(`boon ${at}`);
     }
   }
@@ -2292,7 +2444,7 @@ export class Battle {
         buffs[at] = l;
         // seconds until the soonest timed part of it ends (abilities and rules have none)
         let soon = Infinity;
-        for (const m of u.mods) if (m.attr === at && m.end > this.t && Number.isFinite(m.end)) soon = Math.min(soon, m.end - this.t);
+        for (const m of u.mods) if (m.attr === at && m.end > this.t + 1e-9 && Number.isFinite(m.end)) soon = Math.min(soon, m.end - this.t);
         if (Number.isFinite(soon)) buffEnds[at] = soon;
         buffSources[at] = this.sourcesOf(u, at, l);
       }
@@ -2316,7 +2468,7 @@ export class Battle {
         outFor: u.where === "out" ? Math.max(0, u.outUntil - this.t) : undefined,
         stats: { atk: this.atk(u), def: this.def(u), spd: this.spd(u), rcv: this.rcv(u) },
         // an Evade lists what it covers by the site's names ("Stats Down", "Half Stats", "Damage Ignoring DEF" ...)
-        statuses: u.statuses.filter((s) => s.end > this.t).map((s) => ({ attr: s.name, remaining: Number.isFinite(s.end) ? s.end - this.t : 999, level: s.level, chance: s.chance !== undefined ? s.chance / 100 : undefined, ...(s.name === "Evade" ? { evades: [...(s.attrs ?? [])] } : {}) })),
+        statuses: u.statuses.filter((s) => s.end > this.t + 1e-9).map((s) => ({ attr: s.name, remaining: Number.isFinite(s.end) ? s.end - this.t : 999, level: s.level, chance: s.chance !== undefined ? s.chance / 100 : undefined, ...(s.name === "Evade" ? { evades: [...(s.attrs ?? [])] } : {}) })),
       };
     });
     const queue = this.nextColumn().slice(0, 5).map((u) => u.uid);
@@ -2444,13 +2596,25 @@ function matchesName(u: U, raw: string): boolean {
  */
 const normName = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, "").replace(/\s+/g, " ").trim().toLowerCase();
 const FAMILY_CACHE = new WeakMap<UnitRecord, Set<string>>();
+/** The names a condition asks for, each "X (Y)" as both parts, normalized: cached per list (the lists are the kits' own,
+ *  so the same array every time; perf 2026-12-22, same result as normalizing on every call). */
+const QUERY_CACHE = new WeakMap<readonly string[], string[]>();
+function queryNames(names: readonly string[]): string[] {
+  let q = QUERY_CACHE.get(names);
+  if (!q) {
+    q = [];
+    for (const n of names) {
+      const m = /^(.*?)\s*\((.*)\)\s*$/.exec(n);
+      for (const x of m ? [m[1]!, m[2]!] : [n]) if (x) q.push(normName(x));
+    }
+    QUERY_CACHE.set(names, q);
+  }
+  return q;
+}
 export function hasFamily(rec: UnitRecord, names: readonly string[]): boolean {
   let own = FAMILY_CACHE.get(rec);
   if (!own) { own = new Set([...(rec.ownFamilies ?? rec.families), shortName(rec.name)].map(normName)); FAMILY_CACHE.set(rec, own); }
-  for (const n of names) {
-    const m = /^(.*?)\s*\((.*)\)\s*$/.exec(n);
-    for (const x of m ? [m[1]!, m[2]!] : [n]) if (x && own.has(normName(x))) return true;
-  }
+  for (const x of queryNames(names)) if (own.has(x)) return true;
   return false;
 }
 
@@ -2470,8 +2634,9 @@ export function hasTag(rec: UnitRecord, name: string): boolean {
   return false;
 }
 
-export function inRange(caster: Vec, aim: Vec, p: Vec, dir: string, size: "small" | "medium" | "large", f: number): boolean {
-  if (dir === "radial") return dist(aim, p) <= TUNE.radial[size]! * f;
+/** `center`: where a radial or sideways range sits (default the aim; the caster for own-side parts). */
+export function inRange(caster: Vec, aim: Vec, p: Vec, dir: string, size: "small" | "medium" | "large", f: number, center: Vec = aim): boolean {
+  if (dir === "radial") return dist(center, p) <= TUNE.radial[size]! * f;
   const dx = aim.x - caster.x, dy = aim.y - caster.y;
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
@@ -2479,8 +2644,8 @@ export function inRange(caster: Vec, aim: Vec, p: Vec, dir: string, size: "small
   const along = rx * ux + ry * uy;
   const across = Math.abs(-rx * uy + ry * ux);
   if (dir === "forward") return along >= 0 && along <= Math.max(len, TUNE.lineLen[size]! * f) && across <= TUNE.lineW / 2;
-  // sideways: a band across the caster -> target line, centred on the target
-  const ax = p.x - aim.x, ay = p.y - aim.y;
+  // sideways: a band across the caster -> target line, centred on the target (own-side parts: on the caster)
+  const ax = p.x - center.x, ay = p.y - center.y;
   const along2 = Math.abs(ax * ux + ay * uy);
   const across2 = Math.abs(-ax * uy + ay * ux);
   return along2 <= TUNE.lineW / 2 && across2 <= (TUNE.lineLen[size]! * f) / 2;

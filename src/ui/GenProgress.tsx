@@ -4,7 +4,7 @@
  * a "How does this work?" that opens on demand. Phase names and texts: src/ui/genPhases.ts.
  */
 import type { UnitDb } from "../data/unitDb";
-import { memberKey, type GenProgress, type Measured, type StopReason } from "../engine/generator";
+import { memberKey, rangeOf, type GenProgress, type Measured, type StopReason } from "../engine/generator";
 import { fillerAlternatives } from "../engine/fillers";
 import type { MemberConfig, TeamConfig } from "../engine/types";
 import { HOW_INTRO, MODE_HOW, PHASES, phaseName, type StepId } from "./genPhases";
@@ -24,6 +24,8 @@ const KEEP: Partial<Record<StepId, number>> = { starts: 4, singles: 3, pairs: 3,
 export function GenTeam(props: {
   db: UnitDb; m: Measured; size?: number; variantKeys: Set<string>; fillerKeys: Set<string>; assault: boolean;
   fillerPool?: MemberConfig[]; fillerMaxRate?: number; maxCc?: TeamConfig["maxCc"];
+  /** Units to mark (a team type's variant: the units its best team doesn't have). */
+  mark?: Set<number>;
 }) {
   const { db, m } = props;
   const size = props.size ?? 30;
@@ -72,7 +74,7 @@ export function GenTeam(props: {
           rate != null ? `Came in from the bench in ${Math.round(rate * 100)}% of ${where}` : "",
         ].filter(Boolean).join("\n") : "empty";
         return (
-          <span key={i} className={`gen-unit ${i === 5 ? "bench-start" : ""}`} title={tip}>
+          <span key={i} className={`gen-unit ${i === 5 ? "bench-start" : ""} ${x && props.mark?.has(x.unitId) ? "gen-unit-diff" : ""}`} title={props.mark?.has(x?.unitId ?? -1) ? `${tip}\nNot in this type's best team` : tip}>
             {r ? <UnitThumb id={r.id} size={size} colorClass={colorClass(r)} /> : <span className="thumb-missing" style={{ width: size, height: size, display: "inline-block" }} />}
             {low && <span className="gen-badge lv">Lv {x!.level}</span>}
             {rate != null && <span className="gen-badge in">{Math.round(rate * 100)}%</span>}
@@ -110,16 +112,20 @@ function GenSteps(props: { phase: StepId | "done"; kick?: { k: number; of: numbe
 function GenFunnel(props: { funnel: NonNullable<GenProgress["funnel"]>; phase: StepId; running: boolean }) {
   const { funnel } = props;
   const keep = KEEP[props.phase] ?? 1;
-  const expected = props.phase === "final" ? 1 : Math.max(1, Math.ceil(Math.log(Math.max(1, funnel.total / keep)) / Math.log(3)) + 1);
-  const pct = Math.min(1, funnel.steps.length / expected);
+  // how far along: the battles per team so far against the round's most (or the teams left, without one)
+  const last = funnel.steps.at(-1);
+  const first = funnel.steps[0];
+  const pct = props.phase === "final" ? 1
+    : funnel.max && last && first && funnel.max > first.n ? Math.min(1, Math.log(last.n / first.n + 1e-9) / Math.log(funnel.max / first.n))
+    : Math.min(1, funnel.steps.length / Math.max(1, Math.ceil(Math.log(Math.max(1, funnel.total / keep)) / Math.log(3)) + 1));
   return (
     <div className="gen-funnel">
-      <div className="gen-funnel-steps" title="Each step: the teams still in, and the battles each has played. The weaker two thirds drop out after each step.">
+      <div className="gen-funnel-steps" title={`Each step: the teams still in, and the battles each has played${funnel.max ? ` (up to ${funnel.max.toLocaleString()})` : ""}. Teams clearly behind the leader drop out, and only the best share goes on.`}>
         <b>{funnel.total.toLocaleString()}</b>
         {funnel.steps.map((s, i) => (
           <span key={i}>{i > 0 && <><span className="gen-arrow">›</span><b>{s.left.toLocaleString()}</b></>}<small className="muted"> × {s.n.toLocaleString()}</small></span>
         ))}
-        {props.running && funnel.steps.length < expected && <span className="muted"> ›…</span>}
+        {props.running && pct < 1 && <span className="muted"> ›…</span>}
       </div>
       <div className="gen-bar" aria-hidden><span style={{ width: `${Math.round(pct * 100)}%` }} /></div>
     </div>
@@ -203,7 +209,7 @@ export function GenHow(props: { mode?: string }) {
       <summary>How does this work?</summary>
       <p className="small">{HOW_INTRO}</p>
       <div className="gen-how-funnel small" aria-label="Example: teams narrowed down step by step">
-        {[[240, 24], [80, 72], [27, 216], [9, 648], [3, 1944]].map(([t, b], i) => (
+        {[[240, 24], [80, 72], [27, 216], [9, 500]].map(([t, b], i) => (
           <span key={i} style={{ width: `${100 - i * 14}%`, minWidth: "fit-content" }}>{t} teams × {b!.toLocaleString()} battles</span>
         ))}
       </div>
@@ -273,3 +279,28 @@ function GenChart(props: { points: GenPoint[]; assault: boolean }) {
   );
 }
 
+
+/**
+ * How sure a result is (user 2026-12-12: an indicator of certainty while it runs): from its 95% range's half-width,
+ * "rough" over 10 points of win rate (10% of a score), "fair" over 4, else "solid".
+ */
+export function certaintyOf(m: Measured, winRate: boolean): { level: "rough" | "fair" | "solid"; lo: number; hi: number } {
+  const r = rangeOf(m, winRate);
+  const half = (r.hi - r.lo) / 2;
+  const rel = winRate ? half : half / Math.max(1e-9, Math.abs(m.fit));
+  return { level: rel > 0.1 ? "rough" : rel > 0.04 ? "fair" : "solid", ...r };
+}
+
+/** A result's 95% range on the list's shared scale (`lo`-`hi` of every row), with its value as a dot. */
+export function RangeBar(props: { m: Measured; winRate: boolean; scale: { lo: number; hi: number }; fmt: (v: number) => string }) {
+  const c = certaintyOf(props.m, props.winRate);
+  const span = Math.max(1e-9, props.scale.hi - props.scale.lo);
+  const x = (v: number) => `${(100 * Math.min(1, Math.max(0, (v - props.scale.lo) / span))).toFixed(1)}%`;
+  const name = { rough: "Rough: few battles yet", fair: "Fair", solid: "Solid" }[c.level];
+  return (
+    <span className={`gen-range ${c.level}`} title={`${name}. 95% range ${props.fmt(c.lo)} – ${props.fmt(c.hi)} after ${props.m.n.toLocaleString()} battles: the true result is most likely in it. Rows whose bars overlap may be as good as each other.`}>
+      <span className="gen-range-track"><span className="gen-range-bar" style={{ left: x(c.lo), width: `calc(${x(c.hi)} - ${x(c.lo)})` }} /><span className="gen-range-dot" style={{ left: x(props.m.fit) }} /></span>
+      <span className="gen-range-word">{c.level}</span>
+    </span>
+  );
+}

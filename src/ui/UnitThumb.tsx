@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { portraitOf } from "../engine/boss";
+import { PREVIEW_PORTRAITS } from "../data/previewUnits";
 
 const IMAGE_HOST = "https://2shankz.github.io/optc-db.github.io/api/images/thumbnail/";
 
@@ -13,8 +14,18 @@ export function thumbUrls(unitId: number): string[] {
   const form = Number.isInteger(id) ? undefined : String(id).split(".")[1];
   const folder = `${Math.trunc(base / 1000)}/${Math.trunc((base % 1000) / 100)}00`;
   const file = form ? `${base}-${form}` : String(base).padStart(4, "0");
-  return ["glo", "jap"].map((r) => `${IMAGE_HOST}${r}/${folder}/${file}.png`);
+  const urls = ["glo", "jap"].map((r) => `${IMAGE_HOST}${r}/${folder}/${file}.png`);
+  // an announced unit OPTC-DB has no art for yet: a portrait cut from the announcement's art (public/preview/)
+  return PREVIEW_PORTRAITS.has(id) ? [...urls, `preview/${id}.png`] : urls;
 }
+
+/**
+ * Which of a unit's URLs failed already in this visit: a Japan-only unit's global art is a 404, so once one portrait
+ * found that out, the unit's other portraits (the page shows the same unit in many places) go straight to the next.
+ */
+const FAILED = new Map<number, number>();
+const firstTry = (id: number) => FAILED.get(id) ?? 0;
+const failed = (id: number, i: number) => { if (i + 1 > firstTry(id)) FAILED.set(id, i + 1); };
 
 /** Square unit portrait with automatic fallback (global → Japanese → color placeholder). */
 export function UnitThumb(props: { id: number; size: number; colorClass?: string; title?: string; badge?: string | null }) {
@@ -28,12 +39,12 @@ export function UnitThumb(props: { id: number; size: number; colorClass?: string
       </span>
     );
   }
-  return <PlainThumb {...props} />;
+  return <PlainThumb key={props.id} {...props} />; // a new unit in the same spot starts its own fallback
 }
 
 function PlainThumb(props: { id: number; size: number; colorClass?: string; title?: string }) {
   const urls = thumbUrls(props.id);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => firstTry(props.id));
   const style = { width: props.size, height: props.size };
   if (i >= urls.length) return <span className={`thumb thumb-missing ${props.colorClass ?? ""}`} style={style} title={props.title} />;
   return (
@@ -46,15 +57,19 @@ function PlainThumb(props: { id: number; size: number; colorClass?: string; titl
       alt=""
       title={props.title}
       loading="lazy"
-      onError={() => setI(i + 1)}
+      decoding="async"
+      onError={() => { failed(props.id, i); setI(i + 1); }}
     />
   );
 }
 
 /** SVG version for the battle field. */
 export function SvgThumb(props: { id: number; size: number; x: number; y: number }) {
+  return <SvgThumbOf key={props.id} {...props} />;
+}
+function SvgThumbOf(props: { id: number; size: number; x: number; y: number }) {
   const urls = thumbUrls(props.id);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => firstTry(props.id));
   if (i >= urls.length) return null;
   return (
     <image
@@ -63,7 +78,7 @@ export function SvgThumb(props: { id: number; size: number; x: number; y: number
       y={props.y}
       width={props.size}
       height={props.size}
-      onError={() => setI(i + 1)}
+      onError={() => { failed(props.id, i); setI(i + 1); }}
       preserveAspectRatio="xMidYMid slice"
     />
   );

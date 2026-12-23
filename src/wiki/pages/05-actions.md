@@ -29,19 +29,19 @@ A special doesn't use up a step: the step it skipped comes next time.
 
 ## A regular attack, step by step
 
-1. **Picked.** The unit picks its target (see [Targeting](#targeting)). A Full attack first waits {{m:0.75 s}} while
+1. **Picked.** The unit picks its target (see [Targeting](#targeting)). A Full attack first waits {{m:30 ticks}} while
    the game shows its "Full Attack" label.
-2. **Walk up** at about {{m:950 px/s}} (every unit walks at the same speed, whatever its SPD) to the free tile nearest
+2. **Walk up** at about {{m:24 px a tick}} (950 px/s; every unit walks at the same speed, whatever its SPD) to the free tile nearest
    a point in front of the target, at the target's height. How far in front is set per unit: most units stand about
    {{m:212 px}} away, close fighters about {{m:110 px}}.
-3. **Damage over Time**, if it has any: the tick lands on arriving and the unit stands stunned for {{m:0.82 s}} before
+3. **Damage over Time**, if it has any: its damage lands on arriving and the unit stands stunned for {{m:33 ticks}} before
    attacking (see [Statuses](#statuses)).
-4. **Wind-up and hit.** The attack animation plays at {{m:40 frames per second}} from arriving. The damage lands on the
-   animation's first hit frame (frame 32 lands at 0.80 s), and the unit leaves when the animation ends (a 92-frame
-   attack: 2.30 s). The frames come {{g:from the game's own animation files}}. Units with no animation file use a
+4. **Wind-up and hit.** The attack animation plays {{m:one frame a tick}} from arriving. The damage lands on the
+   animation's first hit frame (frame 32 lands {{t:32}} after arriving), and the unit leaves when the animation ends
+   (a 92-frame attack: {{t:92}}). The frames come {{g:from the game's own animation files}}. Units with no animation file use a
    measured unit's timings, drawn once per battle.
-5. **Walk back** at about {{m:1,100 px/s}} to a free tile **two rows back and 1, 2 or 3 tiles behind** the attack tile,
-   picked at random among the free ones. The unit is free again {{m:0.2 s}} after arriving.
+5. **Walk back** at about {{m:27.5 px a tick}} (1,100 px/s) to a free tile **two rows back and 1, 2 or 3 tiles behind** the attack tile,
+   picked at random among the free ones. The unit is free again {{g:2 ticks}} after arriving.
 
 An attack that is already on its way still lands after its target is KO'd: it does no damage, but it counts for
 abilities ("each time this unit hits ...").

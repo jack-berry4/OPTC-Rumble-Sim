@@ -418,7 +418,8 @@ export function ImportDialog(props: {
           role="button"
           tabIndex={0}
         >
-          <b>{props.inline ? "Drop your box video here" : "Drop screenshots or a box video here"}</b>, paste {props.inline ? "it" : "them"} (Ctrl+V), or click to pick {props.inline ? "it" : "files"}.
+          <span className="no-touch"><b>{props.inline ? "Drop your box video here" : "Drop screenshots or a box video here"}</b>, paste {props.inline ? "it" : "them"} (Ctrl+V), or click to pick {props.inline ? "it" : "files"}.</span>
+          <span className="touch-only"><b>Tap to pick {props.inline ? "your box video" : "screenshots or a box video"}</b> from your phone.</span>
           <div className="muted small">Any phone shape, several at once. Nothing is uploaded: it all runs in this browser.</div>
           <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void takeFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
         </div>

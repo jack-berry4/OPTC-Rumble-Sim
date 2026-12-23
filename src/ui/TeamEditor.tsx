@@ -215,6 +215,12 @@ export function TeamEditor(props: {
           {boxSynced > 0 && <span className="muted small" title={`Turn this off with the checkbox on a unit's card ("From ${box!.name}")`}>(also changes {boxSynced} unit{boxSynced === 1 ? "" : "s"} in {box!.name})</span>}
         </div>
       )}
+      {/* a phone scrolls a long way through eight open cards: close them from the bottom too, back at the team's top */}
+      {open && (
+        <div className="team-close-foot">
+          <button className="customize on" onClick={() => { setOpen(false); sectionRef.current?.scrollIntoView({ block: "start" }); }}>Close settings ▴</button>
+        </div>
+      )}
       {problems.length > 0 && (
         <ul className="problems">
           {problems.map((p) => <li key={p}>{p}</li>)}
@@ -967,12 +973,17 @@ export function FloatingPop(props: { anchor: RefObject<HTMLElement | null>; offs
     const place = () => {
       const r = anchor.current?.getBoundingClientRect();
       if (!r) return;
-      const width = 340, height = 430; // input + the results list's max height
+      const width = Math.min(340, window.innerWidth - 16), height = 430; // input + the results list's max height
       setPos({
         top: Math.max(8, Math.min(r.top + offset, window.innerHeight - height)),
         left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
       });
     };
+    // phones: the anchor goes near the top first, so the search and its results fit above the on-screen keyboard
+    if (typeof matchMedia === "function" && matchMedia("(pointer: coarse) and (max-width: 760px)").matches) {
+      const el = anchor.current;
+      if (el) window.scrollBy({ top: el.getBoundingClientRect().top - 10 });
+    }
     place();
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
@@ -1051,6 +1062,11 @@ export function UnitSearch(props: {
         placeholder="Search a unit by name, nickname or ID…"
         value={q}
         autoFocus={props.autoFocus}
+        // phones: the field goes to the top of the screen, so the results fit between it and the keyboard
+        onFocus={(e) => {
+          const el = e.currentTarget;
+          if (typeof matchMedia === "function" && matchMedia("(pointer: coarse) and (max-width: 760px)").matches) setTimeout(() => el.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
+        }}
         onChange={(e) => { setQ(e.target.value); setSel(0); setLimit(SEARCH_PAGE); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(results.length - 1, s + 1)); }
@@ -1075,7 +1091,7 @@ export function UnitSearch(props: {
                 <UnitThumb id={u.id} size={36} colorClass={colorClass(u)} />
                 <span className="res-text">
                   <span className="unit-main">{shortName(u.name)}</span>
-                  <span className="unit-sub">{why ? `Can't add: ${why}` : u.name.includes(" - ") ? u.name.split(" - ").slice(1).join(" - ") : ""}</span>
+                  <span className="unit-sub">{u.preview && <span className="preview-tag" title="Announced but not in the game yet: stats and style from the announcement's screenshots, the kit read from its text, lower special and ability levels estimated">preview</span>}{why ? `Can't add: ${why}` : u.name.includes(" - ") ? u.name.split(" - ").slice(1).join(" - ") : ""}</span>
                 </span>
                 <span className={`style-badge style-${u.style}`}>{u.style}</span>
                 <span className="meta">{u.cost}c · #{u.id}</span>

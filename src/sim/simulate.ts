@@ -2,7 +2,7 @@ import type { UnitRecord } from "../data/schema";
 import type { GlobalRule } from "../engine/rules";
 import type { GpAt, TeamConfig } from "../engine/types";
 import { assaultScore, type AssaultSettings } from "../engine/assault";
-import { simulateBattle } from "./battle";
+import { runBattle as simulateBattle } from "./engine"; // the engine picked in the settings (engine.ts)
 import { mix, type Purpose, type StreamSeeds } from "./rand";
 import type { SimOptions, SimResult } from "./types";
 import { emptySweep, mergeSweeps, type GpSweepStats } from "../engine/gpSweep";

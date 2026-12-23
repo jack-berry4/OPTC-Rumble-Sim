@@ -114,7 +114,7 @@ body { overflow-wrap: break-word; }
   }
 }
 @media (pointer: coarse) {
-  .tabs button, .mode-bar button, .settings-btn, .team-btn, .customize, .run-group button, .run-tabs button,
+  .tabs button, .mode-bar button, .settings-btn, .top-link, .team-btn, .customize, .run-group button, .run-tabs button,
   .recent-toggle, .bg-task button, .pick-bar button { min-height: 40px; }
   .small-btn, .preset, button.link.small { min-height: 32px; }
   .seed-chip { min-height: 32px; min-width: 40px; }
@@ -176,6 +176,9 @@ body { overflow-wrap: break-word; }
   .top > div:first-child p { font-size: 12.5px; }
   .mode-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 100%; }
   .site-menu-btn { flex: 1 1 100%; }
+  .top-links { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); margin-top: 0; }
+  .top-links .site-menu-btn { grid-column: 1 / -1; margin-left: 0; }
+  .top-link { justify-content: center; white-space: normal; text-align: center; padding: 6px 8px; }
   .mode-bar button { white-space: normal; padding: 6px 8px; }
   .mode-bar .boxes-tab { margin-left: 0; }
   /* a 2 x 2 grid on phones: the tabs touch, so the bar's own border again (no gap before My Boxes) */
@@ -292,3 +295,63 @@ body { overflow-wrap: break-word; }
 /* a long potential name in a narrow card: cut with "…" (the full name is the row's tooltip) */
 .pot-row .pot-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .pot-row .seg, .pot-all .seg { box-sizing: border-box; max-width: 100%; }
+
+/* ---------- help text on touch screens (TouchTips.tsx): press and hold, or tap plain text ---------- */
+.touch-tip {
+  position: fixed; z-index: 3000; max-width: min(320px, calc(100vw - 16px)); box-sizing: border-box; padding: 8px 10px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  font-size: 13px; line-height: 1.4; white-space: pre-line; pointer-events: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  /* a hold shows the help, not the browser's text selection or link menu */
+  [title], [title] * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  [title] input, [title] textarea { -webkit-user-select: auto; user-select: auto; }
+}
+
+/* ---------- the side panel (Recent units / Saved teams / Box units): for putting units on teams ---------- */
+.layout.no-panel { grid-template-columns: minmax(0, 1fr); }
+.recent-bar-label { display: none; }
+.box-pick-note { padding: 6px 8px; border-left: 3px solid var(--accent); background: var(--surface-2); }
+.box-pick-note p { margin: 0 0 3px; line-height: 1.35; }
+.box-pick-note p:last-child { margin: 0; }
+@media (max-width: 900px) {
+  .recent.collapsed { flex-wrap: wrap; row-gap: 4px; }
+  .recent.collapsed .recent-bar-label { display: block; flex: 1 1 100%; font-size: 12px; color: var(--muted); }
+}
+
+/* ---------- dropdowns and folds that grew past the screen on phones ---------- */
+/* the unit search: between the field (scrolled to the top) and the on-screen keyboard */
+.search input { scroll-margin-top: 10px; }
+@media (max-width: 760px) {
+  .results { min-width: 0; max-height: min(380px, 42vh); }
+  @supports (height: 100svh) { .results { max-height: min(380px, 42svh); } }
+}
+/* the replay's View menu: never taller than the window; a sheet over the bottom on phones */
+.view-panel { max-height: calc(100vh - 160px); overflow: auto; overscroll-behavior: contain; }
+.view-done { align-self: flex-end; min-width: 80px; }
+@media (max-width: 560px) {
+  .view-panel {
+    position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 1000;
+    width: auto; max-height: 70vh; box-shadow: 0 -4px 24px rgb(0 0 0 / 0.4); border-top: 3px solid var(--accent);
+  }
+  @supports (height: 100svh) { .view-panel { max-height: 70svh; } }
+}
+/* Global Site Settings: presets folded on phones, and a close button at the bottom */
+.preset-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; cursor: pointer; }
+.preset-fold > summary h4 { display: inline; margin: 0; }
+.settings-close-foot, .team-close-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+.rules-locked-fold > summary { cursor: pointer; padding: 4px 0; }
+/* the side panel's hide button: ◂ beside the page, ✕ as a drawer */
+.panel-hide-drawer { display: none; }
+@media (max-width: 900px) { .panel-hide-side { display: none; } .panel-hide-drawer { display: inline; } }
+/* touch: help text on plain text (a tap shows it) gets a dotted underline, so it's seen to be there */
+@media (hover: none) and (pointer: coarse) {
+  span[title]:not(:has(*)):not(button span):not(a span):not(label span), abbr[title] {
+    text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 3px;
+  }
+}
+.pick-pop.floating { max-width: calc(100vw - 16px); }
+
+/* units written from an announcement before OPTC-DB has them (src/data/custom, docs/PREVIEW_UNITS.md) */
+.preview-tag { margin-right: 5px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 600; vertical-align: 1px;
+  color: var(--accent, #7aa2ff); border: 1px solid currentColor; text-transform: uppercase; letter-spacing: 0.04em; }

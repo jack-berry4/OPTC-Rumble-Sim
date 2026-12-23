@@ -5,7 +5,7 @@
 - **Every unit on the field has its ability on.** A bench unit's ability does nothing until it comes in.
 - **Ability Bind** switches it off for the duration: its buffs to others vanish at once and its triggers don't count.
   A Forced Out unit's ability is off while it is away.
-- A stat buff or debuff from an ability **holds while its condition holds** (checked every 0.5 s and on every KO and
+- A stat buff or debuff from an ability **holds while its condition holds** (checked every {{t:20}} and on every KO and
   entry). Any other kind of ability effect (special charge, heal, Shield, Haste ...) without a trigger fires **once each
   time its condition turns true**.
 - **"On arrival"** effects happen once when the unit comes onto the field (battle start or from the bench), if their

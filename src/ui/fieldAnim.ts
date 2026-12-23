@@ -2,7 +2,7 @@
  * The replay field's background animation, as data and pure functions (the page part is FieldBackdrop.tsx; the files
  * are built by scripts/build_field_art.py and scripts/build_assault_art.py from the game's .ssd layout files).
  *
- * The game's files are baked: each of their 45 frames per second lists every cell already placed, so there is
+ * The game's files are baked: each of their frames (45 or 60 a second, each file says) lists every cell already placed, so there is
  * nothing to interpolate between; what the scripts write is the same thing in a small form, played back here by a
  * clock instead of a frame counter.
  */

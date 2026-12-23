@@ -52,7 +52,8 @@ export function ReplaySettings(props: { groups: { title: string; options: ViewOp
               )}
             </fieldset>
           ))}
-          <p className="view-keys">Space play / pause · ← → 1 s (Shift 0.25 s) · drag to move · scroll to zoom</p>
+          <p className="view-keys no-touch">Space play / pause · ← → 1 s (Shift 0.25 s) · drag to move · scroll to zoom</p>
+          <button className="small-btn view-done touch-only" onClick={() => setOpen(false)}>Done</button>
         </div>
       )}
     </div>

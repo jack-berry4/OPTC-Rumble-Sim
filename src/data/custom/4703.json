@@ -1,0 +1,2819 @@
+{
+ "id": 4703,
+ "name": "St. Killingham & St. Sommers - Holy Knights in Control of Lives",
+ "color": "",
+ "classes": [
+  "Striker",
+  "Driven"
+ ],
+ "stars": "6",
+ "families": [
+  "Saint Killingham",
+  "St. Killingham",
+  "Saint Rimoshifu Killingham",
+  "St. Rimoshifu Killingham",
+  "Saint Sommers",
+  "St. Sommers",
+  "Saint Shepherd Sommers",
+  "St. Shepherd Sommers"
+ ],
+ "tags": [
+  "Holy Knights",
+  "World Government",
+  "Celestial Dragon",
+  "Mythical Zoan-type / Devil Fruit User",
+  "Paramythia-type / Devil Fruit User",
+  "Elbaph Arc"
+ ],
+ "preview": "Super Sugo-Fest news 2026-12-23 (optc-ww.channel.or.jp/news/2897)",
+ "hp": 6154,
+ "atk": 2401,
+ "rcv": 374,
+ "minStats": {
+  "hp": 3077,
+  "atk": 1201,
+  "rcv": 187
+ },
+ "maxLevel": 99,
+ "growth": null,
+ "lb": {
+  "steps": [
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    10,
+    10
+   ],
+   [
+    20,
+    10,
+    10
+   ],
+   [
+    20,
+    10,
+    10
+   ],
+   [
+    20,
+    20,
+    10
+   ],
+   [
+    20,
+    30,
+    10
+   ],
+   [
+    40,
+    30,
+    10
+   ],
+   [
+    40,
+    40,
+    10
+   ],
+   [
+    60,
+    40,
+    10
+   ],
+   [
+    90,
+    40,
+    10
+   ],
+   [
+    90,
+    40,
+    30
+   ],
+   [
+    120,
+    40,
+    30
+   ],
+   [
+    120,
+    50,
+    30
+   ],
+   [
+    120,
+    70,
+    30
+   ],
+   [
+    120,
+    70,
+    30
+   ],
+   [
+    120,
+    70,
+    30
+   ],
+   [
+    170,
+    70,
+    30
+   ],
+   [
+    170,
+    100,
+    30
+   ],
+   [
+    170,
+    100,
+    60
+   ],
+   [
+    220,
+    100,
+    60
+   ],
+   [
+    280,
+    100,
+    60
+   ],
+   [
+    280,
+    130,
+    60
+   ],
+   [
+    340,
+    130,
+    60
+   ],
+   [
+    340,
+    160,
+    60
+   ],
+   [
+    340,
+    160,
+    60
+   ],
+   [
+    340,
+    160,
+    100
+   ],
+   [
+    420,
+    160,
+    100
+   ],
+   [
+    420,
+    200,
+    100
+   ],
+   [
+    500,
+    200,
+    100
+   ],
+   [
+    500,
+    200,
+    100
+   ],
+   [
+    500,
+    200,
+    100
+   ],
+   [
+    600,
+    200,
+    100
+   ],
+   [
+    600,
+    250,
+    100
+   ],
+   [
+    600,
+    250,
+    150
+   ],
+   [
+    700,
+    250,
+    150
+   ],
+   [
+    700,
+    300,
+    150
+   ],
+   [
+    850,
+    300,
+    150
+   ],
+   [
+    1000,
+    300,
+    150
+   ],
+   [
+    1000,
+    400,
+    150
+   ],
+   [
+    1000,
+    400,
+    150
+   ]
+  ],
+  "keyAt": 30,
+  "potentials": [
+   {
+    "name": "Critical Hit",
+    "at": 3
+   },
+   {
+    "name": "Damage Limit Break: Class",
+    "at": 14
+   },
+   {
+    "name": "Rush",
+    "at": 29
+   }
+  ],
+  "socketNodes": []
+ },
+ "sockets": 5,
+ "specialLevels": 6,
+ "keyGroup": "legend",
+ "llbTiers": {
+  "superSpecial": 5
+ },
+ "rumble": {
+  "id": 4703,
+  "special": [
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 6,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 1,
+      "duration": 11,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 11,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 1,
+      "duration": 11,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 11,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.8,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 17,
+      "chance": 40,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 8.3,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 6,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 12,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 12,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 12,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 12,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 18,
+      "chance": 42,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 9,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 7,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 13,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 13,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 13,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 13,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 20,
+      "chance": 44,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 1,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 9.8,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 7,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 14,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 14,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 21,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 14,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 14,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 21,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 21,
+      "chance": 46,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 21,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 10.5,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 8,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 15,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 23,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 15,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 23,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.8,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 23,
+      "chance": 49,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 23,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 11.3,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 8,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 16,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 24,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 16,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 24,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 4,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 24,
+      "chance": 51,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 24,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 12,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 9,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 17,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 26,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 17,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 26,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 4.3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 26,
+      "chance": 53,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 2,
+      "duration": 26,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 12.8,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 9,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 18,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 27,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 18,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 27,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 4.5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 27,
+      "chance": 55,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 27,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 13.5,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 10,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 19,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 19,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 29,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 19,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 19,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 29,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 4.8,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 29,
+      "chance": 58,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 29,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 14.3,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 29,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 10,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 30,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 30,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 30,
+      "chance": 60,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 3,
+      "duration": 30,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 15,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "superspecial": [
+   {
+    "condition": {
+     "type": "time",
+     "count": 50
+    },
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 15,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 6,
+      "duration": 25,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 25,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 4,
+      "duration": 35,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 6,
+      "duration": 25,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 25,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 4,
+      "duration": 35,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 5.5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      },
+      "repeat": 2
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 35,
+      "chance": 70,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 4,
+      "duration": 35,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 18,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "llbsuperspecial": [
+   {
+    "condition": {
+     "type": "time",
+     "count": 60
+    },
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 7,
+      "duration": 30,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 5,
+      "duration": 40,
+      "targeting": {
+       "targets": [
+        "RCV-Style"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 7,
+      "duration": 30,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 5,
+      "duration": 40,
+      "targeting": {
+       "targets": [
+        "DBF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 6,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1
+      },
+      "repeat": 3
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Paralysis"
+      ],
+      "duration": 40,
+      "chance": 80,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "time",
+      "level": 5,
+      "duration": 40,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "amount": 20,
+      "effect": "damage",
+      "type": "atk",
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "size": "large",
+       "direction": "radial"
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "ability": [
+   {
+    "effects": [
+     {
+      "attributes": [
+       "HP"
+      ],
+      "effect": "buff",
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "debuff",
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "RCV-Style",
+        "DBF-Style"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 10
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "self"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "HP"
+      ],
+      "effect": "buff",
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "debuff",
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "RCV-Style",
+        "DBF-Style"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 10
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "self"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "HP"
+      ],
+      "effect": "buff",
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "debuff",
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "RCV-Style",
+        "DBF-Style"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 10
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "self"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "HP"
+      ],
+      "effect": "buff",
+      "level": 5,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "debuff",
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "RCV-Style",
+        "DBF-Style"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 10
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 5,
+      "targeting": {
+       "targets": [
+        "self"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "HP"
+      ],
+      "effect": "buff",
+      "level": 6,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "Driven/Striker",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "debuff",
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "RCV-Style",
+        "DBF-Style"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 10
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 6,
+      "targeting": {
+       "targets": [
+        "self"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "resilience": [
+   {
+    "attribute": "Special Bind",
+    "chance": 100,
+    "type": "debuff"
+   },
+   {
+    "attribute": "Slasher",
+    "percentage": 30,
+    "type": "damage"
+   },
+   {
+    "attribute": "Powerhouse",
+    "percentage": 30,
+    "type": "damage"
+   }
+  ],
+  "pattern": [
+   {
+    "type": "Normal",
+    "action": "attack"
+   },
+   {
+    "level": 2,
+    "area": "Self",
+    "action": "heal"
+   },
+   {
+    "type": "Power",
+    "action": "attack"
+   },
+   {
+    "type": "Power",
+    "action": "attack"
+   }
+  ],
+  "target": {
+   "criteria": "near"
+  },
+  "stats": {
+   "rumbleType": "DBF",
+   "def": 207,
+   "spd": 164
+  },
+  "cost": 55
+ }
+}

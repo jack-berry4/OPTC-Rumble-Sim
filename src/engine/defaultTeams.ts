@@ -228,11 +228,15 @@ export function nydatoTeam(c: NydatoComp): TeamConfig {
 }
 
 /**
- * Nydato's teams (from Nydato's Rumble Sheet): every comp of tier SS and up, in the sheet's order. STR is the default
- * opponent and Cerebral Free Spirit your default team; all are in Saved teams.
+ * Nydato's teams (from Nydato's Rumble Sheet): every comp of tier SS and up, in the sheet's order. The highest rated
+ * one (the first of the best tier) is your default team; all are in Saved teams.
  */
 export const NYDATO_TEAMS: { id: string; title: string; team: TeamConfig; tier: string }[] = NYDATO_COMPS
   .filter((c) => NYDATO_DEFAULT_TIERS.includes(c.tier) && c.units.some((u) => u != null))
   .map((c) => ({ id: `nydato-${slug(c.title)}`, title: `${c.title} (from Nydato's Rumble Sheet)`, team: nydatoTeam(c), tier: c.tier }));
 export const NYDATO_AUTHOR = "Nydato";
 export const NYDATO_SHEET_URL = "https://docs.google.com/spreadsheets/d/1IvYZjjs9SAMF9L_Wj9ql-5hqg5tgcOVNYvfFZSKWroI";
+
+/** Nydato's highest rated team: the first comp of the best tier, in the sheet's order (your team on a first visit). */
+export const topNydatoTeam = <T extends { tier: string }>(teams: readonly T[]): T | undefined =>
+  [...teams].sort((a, b) => NYDATO_DEFAULT_TIERS.indexOf(a.tier) - NYDATO_DEFAULT_TIERS.indexOf(b.tier))[0];

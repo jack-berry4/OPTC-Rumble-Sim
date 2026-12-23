@@ -38,7 +38,8 @@ export function keyEvents(events: BattleEvent[], posAt: (uid: string, t: number)
     else if (e.kind === "ko") { kind = "ko"; uid = e.target; at = e.t - 0.05; } // where it stood just before falling
     else if (rumbleInUid(e)) { kind = "enter"; uid = rumbleInUid(e); at = e.t + 0.05; }
     if (!kind || !uid) continue;
-    const p = posAt(uid, at);
+    // a special shows where its caster fired from (it walks up there with the clock stopped, so no frame has it)
+    const p = e.kind === "special" && e.walkUp ? e.walkUp.to : posAt(uid, at);
     if (p) out.push({ kind, t: e.t, uid, x: p.x, y: p.y });
   }
   return out;

@@ -8,12 +8,12 @@
 | Action Bind | The unit can't act; its turn gauge holds. Its special still charges and its ability still works. A second bind adds its time to the one running (5 s left + a 10 s bind = 15 s). |
 | Special Bind | The unit attacks even with a full bar and keeps the bar. Adds up like Action Bind. |
 | RCV Bind | The unit recovers no HP at all. |
-| Paralysis | Picked for a regular attack, the unit doesn't move or hit: it stands still for {{m:0.82 s}} and its gauge starts over; the pattern step is used up. A full special, a heal or a Confused attack still happen. |
+| Paralysis | Picked for a regular attack, the unit doesn't move or hit: it stands still for {{m:33 ticks}} and its gauge starts over; the pattern step is used up. A full special, a heal or a Confused attack still happen. |
 | Confusion | The unit attacks its nearest teammate (below). |
 | Damage over Time | 5% of max HP per level at the start of each regular action, up to {{m:Lv 10}} (see [Hits and damage](#damage)). |
 | Half Stats | ATK, DEF, SPD and RCV halved, buffs included (not HP). Half ATK / DEF / SPD / RCV halve one stat. |
-| Forced Out | The unit leaves the field for the duration: it can't act or be targeted, its charge is frozen and its ability is off. Then it comes back to its tile. |
-| Special CT delay | Takes a share of the unit's full bar away. |
+| Forced Out | The unit leaves the field for the duration: it can't act or be targeted and its ability is off; its special keeps charging. Then it comes back to its tile. |
+| Special CT delay | Takes a share of the unit's full bar away, in whole points rounded down. |
 | Stat debuffs | Buff levels down (see [Buffs](#buffs)). |
 
 Other statuses (Paralysis, Confusion ...) landing again simply run side by side: the unit has the status until the
@@ -26,7 +26,7 @@ enemy would attack from, hits with the usual damage and dice, and steps back its
 be attacked (idle, not already under attack, with a free tile in front of it).
 
 If the unit's special bar is full (and it isn't Special Bound), or no teammate is free, it doesn't attack: it is
-**knocked one tile back toward its own side**, stops for 0.5 s, and **loses its whole special charge**. Under Special
+**knocked one tile back toward its own side**, stops for {{t:40}}, and **loses its whole special charge**. Under Special
 Bind it attacks a teammate and keeps its full bar.
 
 ### Everyone Forced Out
@@ -50,7 +50,7 @@ If a team has no unit left on the field and at least one Forced Out, all its For
 | Evade | A chance to shrug off what it names while it lasts (below). |
 | Cleanse | Removes the named debuffs; "all" removes every debuff and hindrance. |
 | Heal over time | Heals an amount every few seconds for a while. |
-| Special CT boost | Adds a share of the unit's full bar. |
+| Special CT boost | Adds a share of the unit's full bar, in whole points rounded down. |
 
 ### Evade
 

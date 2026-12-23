@@ -6,8 +6,8 @@ Every regular hit rolls these dice, in this order. Specials roll none of them.
 
 | Step | Whose roll | Chance | Effect |
 |---|---|---|---|
-| 1. Guard | the target | {{g:5%}} + 5% per Guard level | The target's DEF **counts double** for this hit |
-| 2. Miss (only if not guarded) | the attacker | {{m:9%}} + 2.5% per Accuracy down level | No damage |
+| 1. Miss | the attacker | {{m:9%}} + 2.5% per Accuracy down level | No damage, and none of the dice below count |
+| 2. Guard | the target | {{g:5.5%}} + 5% per Guard level | The target's DEF **counts double** for this hit |
 | 3. Critical hit (also on a guarded hit) | the attacker | {{g:5%}} + 5% per Critical Hit level | Damage x1.5 |
 | 4. Blow Away (after the damage) | the attacker | {{g:5%}} + 5% per Blow Away level | Knock-back (see [Knock-back](#knockback)) |
 
@@ -20,7 +20,7 @@ Work through these steps in order. Each step rounds down.
 
 | Step | What happens | Calculation |
 |---|---|---|
-| 1. Raw damage | Start from the attacker's ATK. | ATK x attack type (Normal 0.6, Power 0.9, Full 1.5), x1.5 if it is a critical hit |
+| 1. Raw damage | Start from the attacker's ATK. | ATK x attack type (Normal 0.6, Power 0.9, Full 1.5), then x1.5 if it is a critical hit (rounded down after each) |
 | 2. DEF cut | The target's DEF cuts the damage (see the curve below). A guard counts DEF double. | raw / (1 + DEF² / 50,000) |
 | 3. Battle rules | The season's rules: damage dealt (by the attacker's tag), damage taken (by the target's tag). | x each percentage |
 | 4. Resistance | The target's resistance to the attacker's color or class, and its Rumble key's cut. | x (1 - cut) |
@@ -75,5 +75,5 @@ A guard doubles the target's DEF for that hit: a unit with 300 DEF takes 36% nor
 ## Damage over Time
 
 5% of max HP per level, taken each time the unit starts a regular action (attack, heal or a Confused attack), **not**
-when it fires its special. The tick lands as it arrives at its spot, and it then stands stunned for {{m:0.82 s}}
+when it fires its special. Its damage lands as it arrives at its spot, and it then stands stunned for {{m:33 ticks}}
 before acting. Levels from several sources add up to at most {{m:Lv 10}}. It ignores DEF.

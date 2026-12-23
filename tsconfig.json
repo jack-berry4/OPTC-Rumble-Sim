@@ -9,6 +9,8 @@
     "noUncheckedIndexedAccess": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    // the update server runs the scripts with plain Node, which only strips types (server/ts.mjs)
+    "erasableSyntaxOnly": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["node", "vite/client"]

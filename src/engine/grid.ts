@@ -20,8 +20,8 @@ export const GRID_W: Vec = { x: -12, y: 51 };
  * [A: the unit]. Change it here to rescale every range in tiles at once.
  */
 export const TILE = Math.hypot(GRID_U.x, GRID_U.y);
-/** Radial special ranges in tiles, from the game's battle data (2026-11-13): small 1.2, medium 2.3 [C data]; large
- *  3.6 [L: inferred, the file's "large" is not tied to a database size]. */
+/** Radial special ranges in tiles, from the game's battle data (2026-11-13): small 1.2, medium 2.3, large 3.6 [C data]
+ *  (large confirmed 2026-12-14: skill 10789 "Targets enemies within large range ..." has range 3.6 in the capture). */
 export const RADIAL_TILES = { small: 1.2, medium: 2.3, large: 3.6 } as const;
 export const FIELD_CENTER: Vec = { x: 540, y: 668 };
 /**

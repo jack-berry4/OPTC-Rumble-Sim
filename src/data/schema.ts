@@ -163,6 +163,8 @@ export interface UnitRecord {
   aliases?: string[];
   /** 5★ units: the 6★ unit this one evolves into (OPTC-DB evolutions.js); the unit search can hide this form. */
   sixStarForm?: number;
+  /** 6★ units: the 6+ unit this one evolves into (OPTC-DB evolutions.js). */
+  plusForm?: number;
   style: RumbleType;
   /** Max-level base stats (before LB / cotton candy / Rumble level bonuses). */
   stats: { hp: number; atk: number; rcv: number; def: number; spd: number };
@@ -186,6 +188,8 @@ export interface UnitRecord {
   keyGroup: KeyGroup;
   /** Free to play: farmed (Co-op, Pirate King Adventures, raids, story...), not recruited or bought (OPTC-DB flags.js). */
   farmable?: boolean;
+  /** The same unit under another id (motion artwork etc.; src/engine/twins.ts): the group's lowest id. Index only. */
+  sameAs?: number;
   kit: ResolvedRumbleKit;
   /** Kit after Level Limit Break, if the unit has LLB Rumble data. */
   llbKit?: ResolvedRumbleKit;
@@ -193,6 +197,8 @@ export interface UnitRecord {
   llbTiers?: { ability?: number; special?: number; resilience?: number; superSpecial?: number };
   /** "optc-db" for imported data, "custom" for hand-written units. */
   source: "optc-db" | "custom";
+  /** Written from an announcement until OPTC-DB lists the unit (src/data/custom/, docs/PREVIEW_UNITS.md): its source. */
+  preview?: string;
   /** Show this unit's portrait instead (Assault Rumble bosses use their base unit's). */
   portraitId?: number;
   /** Rumble team cost; 0 if unknown. */

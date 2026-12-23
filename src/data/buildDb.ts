@@ -22,6 +22,8 @@ export interface CustomUnitFile {
   aliases?: string[];
   /** 5★ units: the 6★ unit this one evolves into (UnitRecord.sixStarForm). */
   sixStarForm?: number;
+  /** 6★ units: the 6+ unit this one evolves into (UnitRecord.plusForm). */
+  plusForm?: number;
   hp: number;
   atk: number;
   rcv: number;
@@ -41,6 +43,9 @@ export interface CustomUnitFile {
   keyGroup?: KeyGroup;
   /** Free to play (farmed: Co-op, PKA, raids, story...). */
   farmable?: boolean;
+  /** A unit announced but not in OPTC-DB yet, written from the announcement (docs/PREVIEW_UNITS.md): used only while
+   *  OPTC-DB lacks its id, then the real unit replaces it by itself. Value: where it came from. */
+  preview?: string;
   rumble: RawRumbleUnit;
   /** The game's own data and captured values (data/units.json; docs/DATABASE.md). */
   game?: GameUnitData;
@@ -67,7 +72,7 @@ export interface UnitDb {
 export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: CustomUnitFile[], opts: { gameCooldowns?: boolean } = {}): UnitDb {
   const entries = new Map<number, { meta: ImportedFile["units"][number]; source: UnitRecord["source"] }>();
   for (const u of importedUnits) entries.set(u.id, { meta: u, source: "optc-db" });
-  for (const u of customUnits) entries.set(u.id, { meta: u, source: "custom" });
+  for (const u of customUnits) if (!(u.preview && entries.get(u.id)?.meta.rumble?.stats)) entries.set(u.id, { meta: u, source: "custom" });
 
   const raws = expandReferences([...entries.values()].map((e) => ({ ...e.meta.rumble, id: e.meta.id })));
   const all: UnitRecord[] = [];
@@ -91,6 +96,7 @@ export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: C
       tags: meta.tags ?? [],
       ...(meta.aliases?.length ? { aliases: meta.aliases } : {}),
       ...(meta.sixStarForm ? { sixStarForm: meta.sixStarForm } : {}),
+      ...(meta.plusForm ? { plusForm: meta.plusForm } : {}),
       minStats: meta.minStats ?? { hp: meta.hp, atk: meta.atk, rcv: meta.rcv },
       maxLevel: meta.maxLevel && meta.maxLevel > 0 ? meta.maxLevel : 1,
       growth: meta.growth ?? 1,
@@ -99,6 +105,7 @@ export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: C
       specialLevels: Math.max(1, meta.specialLevels ?? 1),
       keyGroup: meta.keyGroup ?? (parseFloat(String(meta.stars)) >= 6 ? "legend" : "rr"),
       ...(meta.farmable ? { farmable: true } : {}),
+      ...((meta as CustomUnitFile).preview ? { preview: (meta as CustomUnitFile).preview } : {}),
       style: raw.stats.rumbleType,
       stats: { hp: meta.hp, atk: meta.atk, rcv: meta.rcv, def: raw.stats.def, spd: raw.stats.spd },
       kit,

@@ -191,7 +191,7 @@ export function GpSettings(props: { file?: GpSeasonsFile; error?: string; season
           {season.notes.length > 0 && <p className="muted small">Not used: {season.notes.join("; ")}.</p>}
         </>
       )}
-      <p className="muted small">GP specials go off where you pin them (run a battle, then click its GP special chart or use “Launch here” in the replay), or as soon as they're full with auto special (under the Battle panel's buttons).</p>
+      <p className="muted small">GP specials go off where you pin them (run a battle, then tap or click its GP special chart or use “Launch here” in the replay), or as soon as they're full with auto special (under the Battle panel's buttons).</p>
     </div>
   );
 }
@@ -314,7 +314,7 @@ export function GpSpecialChart(props: {
   return (
     <div className="burst-graph">
       <div className="burst-main">
-      <div className="muted small">GP specials: charge over the battle. Click a lane to launch there, drag a pin to move it, click a pin to remove it. A pin launches at its time even before 100% and empties the gauge. Drag the start of a line up or down for the charge before the battle.</div>
+      <div className="muted small">GP specials: charge over the battle. Tap or click a lane to launch there, drag a pin to move it, tap or click a pin to remove it. A pin launches at its time even before 100% and empties the gauge. Drag the start of a line up or down for the charge before the battle.</div>
       <label className="check-row small" title="Dashed lines: the charge past 100% (it keeps counting until launched) and where it would be without the launches">
         <input type="checkbox" checked={ghost} onChange={(e) => setGhost(e.target.checked)} /> Ghost lines (past 100%, and without the launches)
       </label>

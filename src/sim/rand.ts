@@ -62,7 +62,11 @@ const code = (s: string) => {
 
 export class Dice {
   readonly log: Draw[] | undefined;
-  constructor(readonly seeds: StreamSeeds, record: boolean, private readonly force?: ForceDraw) {
+  readonly seeds: StreamSeeds;
+  private readonly force?: ForceDraw;
+  constructor(seeds: StreamSeeds, record: boolean, force?: ForceDraw) {
+    this.seeds = seeds;
+    this.force = force;
     this.log = record ? [] : undefined;
   }
 

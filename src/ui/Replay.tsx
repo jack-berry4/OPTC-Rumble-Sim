@@ -1,5 +1,5 @@
 import { statUp } from "../engine/stats";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { UnitDb } from "../data/unitDb";
 import { BATTLE_LENGTH } from "../sim/battle";
 import { shortName } from "../engine/team";
@@ -13,14 +13,16 @@ import { DamageNumbers, NUM_DUR, type FloatNum } from "./DamageNumbers";
 import { EventFeed, FieldEventMarks, keyEvents } from "./FieldEvents";
 import { BattleEndOverlay, END_DUR } from "./BattleEnd";
 import { DEFAULT_ASSAULT, type AssaultSettings } from "../engine/assault";
-import { type Hold, buildHolds, CUT, RUN_OFF, runOffX, CutInOverlay, holdLabel, partsLanded, pauseClock, RumbleOutBanner, runInX, teamsLeft } from "./CutIns";
+import { type Hold, buildHolds, CUT, RUN_OFF, runOffX, CutInOverlay, holdLabel, partsLanded, pauseClock, plateEl, RumbleOutBanner, runInX, teamsLeft, walkUpAt } from "./CutIns";
 import { SvgThumb } from "./UnitThumb";
 import { UnitCard } from "./UnitCard";
 import { FieldBackdrop, GROUND_DY } from "./FieldBackdrop";
+import { hitShake, serverIdOf, type Receiving } from "./fieldShared";
+import { animIndex, FieldBattleCanvas, loadUnitAnim } from "./spriteField";
 import { useFieldCamera, type Rect } from "./fieldCamera";
 import { ReplaySettings } from "./ReplaySettings";
 import { Minimap } from "./Minimap";
-import { EventLog, Section, SIDE_KEYS, SidePanel, toggleSide, type LogLevel, type SideKey } from "./ReplayPanels";
+import { EventLog, Section, SIDE_KEYS, SidePanel, toggleSide, WhilePlaying, type LogLevel, type SideKey } from "./ReplayPanels";
 import { BuffPopup, InspectContext, useInspectState } from "./BuffPopup";
 import { GRAPH_H, StatGraph } from "./StatGraph";
 import { hpTracks, metricsIn, type BarMetric, type Metric } from "./replaySeries";
@@ -87,10 +89,7 @@ const PAUSE_RUMBLE_KEY = "rumble-sim-pause-rumble-ins";
 const PAUSE_END_KEY = "rumble-sim-pause-ending";
 const TILE_OPACITY_KEY = "rumble-sim-tile-opacity";
 const BLANK_KEY = "rumble-sim-blank-field";
-/** What a unit is receiving now (the flash / ring), 0-1 through it. */
-type Receiving = Map<string, { kind: "up" | "down" | "hit"; p: number }>;
-/** The shake a hit gives a unit's card. */
-const hitShake = (p: number) => Math.sin(p * Math.PI * 6) * 5 * (1 - p);
+const SPRITE_KEY = "rumble-sim-sprite-field-3"; // off by default; "-3": saved picks start over (user, 2026-11-22)
 const SIDE_KEY = "rumble-sim-side-panels-2"; // "-2": HP became the default (2026-11-18); older saved picks start over
 
 /** Which panels the sidebar shows, remembered in this browser (default: HP). */
@@ -113,6 +112,8 @@ const PAUSE_COLOR: Record<Hold["kind"], string> = { special: "var(--pause-specia
 const FIELD_ART: Rect = { x: 0, y: 300, w: 1080, h: 780 };
 /** Closest zoom: this many game px across. */
 const MIN_VIEW_W = 420;
+/** How wide (game px) the auto camera shows the field while it's closed in on a special's caster. */
+const SPECIAL_ZOOM_W = 720;
 
 const LOG_LEVEL_KEY = "rumble-sim-log-level";
 /** Key events: specials, KOs, entries, statuses and other turning points. */
@@ -193,7 +194,7 @@ function applySpecialParts(units: UnitSnapshot[], h: Hold, el: number, post: Fra
     for (const uid of h.partKos?.[k] ?? []) dead.add(uid);
   }
   (h.partOut ?? []).forEach((list, k) => {
-    const p = (el - (CUT.intro + k * CUT.part + CUT.hit)) / RUN_OFF;
+    const p = (plateEl(h, el) - (CUT.intro + k * CUT.part + CUT.hit)) / RUN_OFF;
     if (p > 0) for (const uid of list) runOff.set(uid, p);
   });
   return units.map((u) => ({
@@ -246,6 +247,12 @@ export function Replay(props: {
   const [stillCrowd, setStillCrowd] = usePersistedFlag(STILL_KEY, false);
   const [tileOpacity, setTileOpacity] = usePersistedNumber(TILE_OPACITY_KEY, 1);
   const [blankField, setBlankField] = usePersistedFlag(BLANK_KEY, false);
+  // Animated sprite field: a canvas between the map and the HUD draws the units' real animations (off by default).
+  const [spriteMode, setSpriteMode] = usePersistedFlag(SPRITE_KEY, false);
+  const [animUnits, setAnimUnits] = useState<Set<number>>(() => new Set());
+  useEffect(() => { void animIndex().then(setAnimUnits); }, []);
+  /** The units whose animation has loaded: until then (or if it fails) a unit keeps its portrait card. */
+  const [animReady, setAnimReady] = useState<Set<number>>(() => new Set());
   const [side, setSide] = useState<SideKey[]>(loadSide);
   useEffect(() => {
     try {
@@ -376,6 +383,8 @@ export function Replay(props: {
   // Event graphics run on the timeline with the pauses in it: a KO by a special shows when its part lands.
   const clock = useMemo(() => pauseClock(holds), [holds]);
   const now = pauseOn ? clock.now(t, hold ? hold.i : nextHold.current, hold?.el ?? 0) : t;
+  // Idle animations stand still during special and rumble-in pauses (battle time does too) but go on through the ending.
+  const idleNow = t + (activeHold?.kind === "end" ? hold!.el : 0);
   // The ending: seconds into the battle-over sequence (pauses on), undefined for the short one (pauses off), null before
   const endEl: number | null | undefined = activeHold?.kind === "end" ? hold!.el : t >= end - 1e-9 && end > 0 && !activeHold ? (pauseEnd ? END_DUR : undefined) : null;
 
@@ -393,12 +402,20 @@ export function Replay(props: {
   const bosses = useMemo(() => new Set(result.units.filter((u) => u.mainBoss).map((u) => u.uid)), [result]);
   const frame = useMemo(() => {
     if (activeHold?.kind === "special") {
-      // a special: start from just before it (with any special at the same moment before it played out in full), and
-      // apply each part's HP changes, KOs and Forced Outs as that part lands
-      const pre = frameAt(frames, activeHold.t - 0.05);
+      // a special: start from the moment of its pick (with any special at the same moment before it played out in full),
+      // and apply each part's HP changes, KOs and Forced Outs as that part lands
+      const pre = frameAt(frames, activeHold.t - 1e-6);
       if (!pre) return pre;
       const post = frameFrom(frames, activeHold.t);
-      let units = pre.units;
+      // the caster walks up to the spot it fires from (no battle time passes, so the frames don't show it): casters of
+      // specials at this same moment stand where they fired from once theirs has played, where they set off before
+      const place = new Map<string, { x: number; y: number }>();
+      holds.forEach((h, j) => {
+        if (h.kind !== "special" || Math.abs(h.t - activeHold.t) >= 1e-6) return;
+        const p = j < hold!.i ? h.walkTo : j > hold!.i ? h.walkFrom : walkUpAt(h, hold!.el);
+        if (p) place.set(h.uids[0]!, p);
+      });
+      let units = pre.units.map((u) => (place.has(u.uid) && u.state !== "dead" ? { ...u, ...place.get(u.uid)! } : u));
       const same = holds.filter((h, j) => j < hold!.i && h.kind === "special" && Math.abs(h.t - activeHold.t) < 1e-6);
       for (const h of same) units = applySpecialParts(units, h, Infinity, post, info);
       units = applySpecialParts(units, activeHold, hold!.el, post, info);
@@ -408,8 +425,8 @@ export function Replay(props: {
     const upTo = hold ? hold.i : nextHold.current;
     // frames are taken every so often: between a played special and the next frame, the last frame is from before it
     const lastFrameT = frameTakenAt(frames, t);
-    const afterSpecial = pauseOn && holds.some((h, j) => j < upTo && h.kind === "special" && h.t <= t + 1e-6 && h.t > lastFrameT - 1e-9);
-    const f = afterSpecial ? frameFrom(frames, t) : frameAt(frames, t);
+    const played = pauseOn ? holds.filter((h, j) => j < upTo && h.kind === "special" && h.t <= t + 1e-6 && h.t > lastFrameT - 1e-9) : [];
+    const f = played.length ? afterSpecialFrame(frames, t, played) : frameAt(frames, t);
     if (!f || activeHold?.kind !== "enter") return f;
     // a rumble-in: the newcomers (placed at this instant) run in from their side of the screen to their tile
     const after = frameAt(frames, activeHold.t + 0.15);
@@ -424,6 +441,26 @@ export function Replay(props: {
     };
   }, [frames, t, activeHold, hold, info, pauseOn, holds]);
   const shown = useMemo(() => spreadStacked(frame), [frame]);
+  /** Units drawn as animated sprites: sprite mode on and a baked animation for the unit (the rest keep their card). */
+  const spriteUids = useMemo(() => {
+    const out = new Set<string>();
+    if (!spriteMode) return out;
+    for (const [uid, i] of info) {
+      const sid = serverIdOf(props.db, i.unitId);
+      if (sid != null && animReady.has(sid)) out.add(uid);
+    }
+    return out;
+  }, [spriteMode, info, animReady, props.db]);
+  useEffect(() => {
+    if (!spriteMode) return;
+    let live = true;
+    for (const [, i] of info) {
+      const sid = serverIdOf(props.db, i.unitId);
+      if (sid == null || !animUnits.has(sid)) continue;
+      void loadUnitAnim(sid).then(() => live && setAnimReady((s) => (s.has(sid) ? s : new Set(s).add(sid))), () => {});
+    }
+    return () => { live = false; };
+  }, [spriteMode, info, animUnits, props.db]);
   // bench slots: waiting units, and KO'd units greyed out in the first empty slot
   const benchStart = useMemo(() => (frames[0]?.units ?? []).map((u) => ({ uid: u.uid, side: info.get(u.uid)?.side ?? "atk", bench: u.state === "bench" })), [frames, info]);
   const benchSlots = useMemo(() => benchSlotsAt(result.events, benchStart, frame?.clock ?? 0), [result.events, benchStart, frame?.clock]);
@@ -444,7 +481,7 @@ export function Replay(props: {
       const pre = frameAt(frames, activeHold.t - 0.05);
       const hp = new Map(pre?.units.map((u) => [u.uid, u.hp]) ?? []);
       (activeHold.partHp ?? []).forEach((changed, k) => {
-        const age = (hold.el - (CUT.intro + k * CUT.part + CUT.hit)) / NUM_DUR;
+        const age = (plateEl(activeHold, hold.el) - (CUT.intro + k * CUT.part + CUT.hit)) / NUM_DUR;
         for (const [uid, after] of Object.entries(changed)) {
           const before = hp.get(uid) ?? after;
           hp.set(uid, after);
@@ -468,9 +505,17 @@ export function Replay(props: {
   }, [showNums, shown, activeHold, hold, frames, result.events]);
   const fx = useMemo(() => {
     const list = keyEvents(result.events, (uid, at) => frameAt(frames, Math.max(0, at))?.units.find((u) => u.uid === uid));
-    // with pauses on: when each shows on the paused timeline (kept as battle time `bt` for the feed)
-    return pauseOn ? list.map((e) => ({ ...e, bt: e.t, t: clock.at(e.t, e.kind === "ko" ? e.uid : undefined) })) : list;
-  }, [result, frames, pauseOn, clock]);
+    // with pauses on: when each shows on the paused timeline (kept as battle time `bt` for the feed); a special's shows
+    // as its caster reaches its spot
+    const specialHold = (e: { kind: string; t: number; uid: string }) =>
+      e.kind === "special" || e.kind === "super" ? holds.findIndex((h) => h.kind === "special" && Math.abs(h.t - e.t) < 1e-6 && h.uids[0] === e.uid) : -1;
+    return pauseOn
+      ? list.map((e) => {
+        const j = specialHold(e);
+        return { ...e, bt: e.t, t: j >= 0 ? clock.start(j) + (holds[j]!.walk ?? 0) : clock.at(e.t, e.kind === "ko" ? e.uid : undefined) };
+      })
+      : list;
+  }, [result, frames, pauseOn, clock, holds]);
   // specials and KOs for the time bar's ticks and hover bubble (on the bar's timeline)
   const timelineMarks = useMemo(() => fx.filter((e) => e.kind !== "enter"), [fx]);
   const lastKo = useMemo(() => {
@@ -503,9 +548,16 @@ export function Replay(props: {
     // a unit Forced Out by a special drops out of the fit once its part lands: the camera lets it run off the screen
     const leaving = new Set<string>();
     if (activeHold?.kind === "special" && hold) {
+      const pe = plateEl(activeHold, hold.el);
       (activeHold.partOut ?? []).forEach((list, k) => {
-        if (hold.el >= CUT.intro + k * CUT.part + CUT.hit) for (const uid of list) leaving.add(uid);
+        if (pe >= CUT.intro + k * CUT.part + CUT.hit) for (const uid of list) leaving.add(uid);
       });
+      // the game closes in on the caster from its arrival until the special's effects are done
+      const c = shown?.units.find((u) => u.uid === activeHold.uids[0]);
+      if (c && pe >= 0 && hold.el < activeHold.dur - CUT.outro) {
+        const cx = c.x, cy = c.y + GROUND_DY / 2;
+        return { x: cx - SPECIAL_ZOOM_W / 2, y: cy - (SPECIAL_ZOOM_W * VIEW.h) / VIEW.w / 2, w: SPECIAL_ZOOM_W, h: (SPECIAL_ZOOM_W * VIEW.h) / VIEW.w };
+      }
     }
     const us = shown?.units.filter((u) => (entering ? entering.includes(u.uid) : u.state !== "bench" && u.state !== "dead" && u.state !== "forced" && !leaving.has(u.uid))) ?? [];
     if (!us.length) return null;
@@ -537,11 +589,17 @@ export function Replay(props: {
   const camera = useFieldCamera({ svgRef, home: VIEW, bounds: FIELD_ART, minW: MIN_VIEW_W, target: fitAll, auto: autoCam, setAuto: setAutoFromCamera });
   const cam = camera.cam;
 
-  const visibleEvents = useMemo(
-    () => result.events.filter((e) => e.t <= t + 1e-9 && (
-      logFilter === "detailed" || (!e.detail && (logFilter === "actions" || KEY_KINDS.has(e.kind))))),
-    [result, t, logFilter],
+  // The log's events: filtered once per battle and level, then cut at the time by a binary search (the battle's events
+  // come in time order), so a frame that adds no event hands the log the same list and it doesn't redraw.
+  const shownEvents = useMemo(
+    () => result.events.filter((e) => logFilter === "detailed" || (!e.detail && (logFilter === "actions" || KEY_KINDS.has(e.kind)))),
+    [result, logFilter],
   );
+  const eventCount = countUpTo(shownEvents, t + 1e-9);
+  const visibleEvents = useMemo(() => shownEvents.slice(0, eventCount), [shownEvents, eventCount]);
+  const seekRef = useRef(seek);
+  seekRef.current = seek;
+  const pickEvent = useMemo(() => (v: number) => seekRef.current(v), []);
 
   // The timeline the bar and the step buttons work on: battle time, or with pauses on, battle time plus the pauses
   const total = pauseOn ? clock.total(end) : end;
@@ -585,16 +643,18 @@ export function Replay(props: {
   /** The game hides every HP bar during a rumble-in. */
   const hideBars = activeHold?.kind === "enter";
   const fxShown = pauseRumble ? fx.filter((e) => e.kind !== "enter") : fx;
-  // What each unit is receiving right now, and how far through it is (0-1): drawn as a ring / flash. During a special the units the part now playing lands on come over the others (in the usual
+  // What each unit is receiving right now, and how far through it is (0-1): drawn as a ring / flash (and a sprite's
+  // damage pose). During a special the units the part now playing lands on come over the others (in the usual
   // order), and the caster over everything.
   let raised: string[] = [];
   const receiving: Receiving = new Map();
   if (activeHold?.kind === "special" && hold) {
     const n = activeHold.parts?.length ?? 0;
-    const k = hold.el < CUT.intro || !n ? -1 : Math.min(n - 1, Math.floor((hold.el - CUT.intro) / CUT.part));
+    const pe = plateEl(activeHold, hold.el);
+    const k = pe < CUT.intro || !n ? -1 : Math.min(n - 1, Math.floor((pe - CUT.intro) / CUT.part));
     raised = [...(k >= 0 ? activeHold.partTargets?.[k] ?? [] : []).filter((x) => x !== activeHold.uids[0]), activeHold.uids[0]!];
     if (k >= 0) {
-      const p = Math.min(1, Math.max(0, (hold.el - CUT.intro - k * CUT.part) / CUT.part));
+      const p = Math.min(1, Math.max(0, (pe - CUT.intro - k * CUT.part) / CUT.part));
       const kind = activeHold.partKinds?.[k] ?? "up";
       for (const uid of activeHold.partTargets?.[k] ?? []) receiving.set(uid, { kind, p });
     }
@@ -611,6 +671,7 @@ export function Replay(props: {
   }
   const onFieldNow = (u: UnitSnapshot) => u.state !== "bench" && u.state !== "dead" && u.state !== "forced";
   // The ground under the units: map art and crowd, tiles, then the attack strips (from each attacker to its target).
+  // In sprite mode it goes in its own layer under the sprites, with the sprites' shadows.
   const ground = (
     <>
       <rect x={FIELD_ART.x} y={FIELD_ART.y} width={FIELD_ART.w} height={FIELD_ART.h} className="field-bg" />
@@ -715,6 +776,7 @@ export function Replay(props: {
             {
               title: "Field and camera",
               options: [
+                ...(animUnits.size ? [{ label: "Animated units (work in progress)", help: "Work in progress. Draw the units' real in-game animations on the field in place of their portrait cards: idle, walking up, attacking (each hit lands on the damage), hit, stepping back and KO'd. Units without an animation here keep their portrait.", checked: spriteMode, onChange: setSpriteMode }] : []),
                 { label: "Auto camera", help: "Follow the battle, zoomed to fit every unit. Dragging or scrolling on the field turns it off; tick it to fit again.", checked: autoCam, onChange: setAutoCam },
                 { label: "Tile markers", help: "Every tile a unit can stand on (start tiles dashed)", checked: showTiles, onChange: setShowTiles },
                 {
@@ -757,6 +819,24 @@ export function Replay(props: {
           {/* the NEXT column sits beside the field, never over it */}
           {showQueue && <NextStrip frame={frame} info={info} height={VIEW.h} bosses={bosses} />}
           <div className={`field-stage ${autoCam ? "" : "has-minimap"} ${result.mode === "assault" ? "assault" : ""} ${result.mode === "assault" && typeof endEl === "number" ? "ar-end" : ""}`}>
+          {spriteMode && (
+            <>
+              <svg className="field field-under" viewBox={`${cam.x} ${cam.y} ${cam.w} ${cam.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                {ground}
+                {shown.units.filter((u) => spriteUids.has(u.uid) && onFieldNow(u)).map((u) => {
+                  const r = receiving.get(u.uid);
+                  const shake = r?.kind === "hit" ? hitShake(r.p) : 0;
+                  return (
+                    <g key={`shadow-${u.uid}`} transform={`translate(${u.x + shake},${u.y + GROUND_DY})`}>
+                      <GroundShadow side={info.get(u.uid)?.side ?? "atk"} attacking={u.state === "acting" || !!u.targetUid} />
+                    </g>
+                  );
+                })}
+              </svg>
+              <Suspense fallback={null}><FieldBattleCanvas units={shown.units} info={info} db={props.db} cam={cam} now={now} idleNow={idleNow} clock={shown.clock} events={result.events}
+                sprites={spriteUids} receiving={receiving} /></Suspense>
+            </>
+          )}
           <svg
             ref={svgRef}
             className={`field ${camera.dragging ? "dragging" : ""}`}
@@ -766,14 +846,16 @@ export function Replay(props: {
             aria-label="Battle field (drag to move, scroll to zoom)"
             {...camera.handlers}
           >
-            {/* the ground */}
-            {ground}
+            {/* the ground (in sprite mode it's in the layer under the sprites) */}
+            {!spriteMode && ground}
             {(() => {
               // one unit: card on its feet, gauges on top. `overlay` = the copy drawn over everything while hovered.
               const renderUnit = (u: (typeof shown.units)[number], overlay: boolean) => {
                 const recv = receiving.get(u.uid);
                 // a hit: a quick shake that dies out over the flash
                 const shake = recv?.kind === "hit" ? hitShake(recv.p) : 0;
+                // an animated sprite on the canvas stands in for its portrait (and shadow)
+                const sprite = spriteUids.has(u.uid);
                 const i = info.get(u.uid)!;
                 const hpFrac = u.maxHp > 0 ? u.hp / u.maxHp : 0;
                 const hasSp = u.ctMax > 0 && Number.isFinite(u.ctMax);
@@ -787,7 +869,7 @@ export function Replay(props: {
                     onMouseLeave={overlay ? () => setHoverUid(undefined) : undefined}
                   >
                     <title>{`${i.tag} ${i.name} — ${u.activity}: ${statUp(u.hp).toLocaleString()} / ${statUp(u.maxHp).toLocaleString()} HP`}</title>
-                    <g transform={`translate(0,${GROUND_DY})`}><GroundShadow side={i.side} attacking={u.state === "acting" || !!u.targetUid} /></g>
+                    {!sprite && <g transform={`translate(0,${GROUND_DY})`}><GroundShadow side={i.side} attacking={u.state === "acting" || !!u.targetUid} /></g>}
                     {(() => {
                       const r = receiving.get(u.uid);
                       if (!r || r.kind === "hit") return null;
@@ -804,12 +886,14 @@ export function Replay(props: {
                       const py = top + portraitY(showPanels);
                       return (
                         <>
-                          {/* portrait in its team frame (nothing behind it at the sides), the status panel below */}
-                          <SvgThumb id={i.unitId} size={PORTRAIT} x={-PORTRAIT / 2} y={py} />
-                          <rect x={-PORTRAIT / 2} y={py} width={PORTRAIT} height={PORTRAIT} rx={5} className={`thumb-frame thumb-frame-${i.side}`} />
-                          {recv?.kind === "hit" && <rect x={-PORTRAIT / 2} y={py} width={PORTRAIT} height={PORTRAIT} rx={5} className="recv-hit" opacity={0.55 * (1 - recv.p)} />}
-                          {isBound(u) && <BindLock x={-PORTRAIT / 2} y={py} size={PORTRAIT} dim />}
-                          {showPanels && <StatusPanel badges={badges} x={-PANEL_W / 2} y={top + PORTRAIT + 4} side={i.side} uid={u.uid} />}
+                          {/* portrait in its team frame (nothing behind it at the sides), the status panel below. A unit
+                              drawn as an animated sprite has no portrait: its body on the canvas stands in for it, and
+                              its panel goes under its ground circle, so it doesn't cover the body. */}
+                          {!sprite && <SvgThumb id={i.unitId} size={PORTRAIT} x={-PORTRAIT / 2} y={py} />}
+                          {!sprite && <rect x={-PORTRAIT / 2} y={py} width={PORTRAIT} height={PORTRAIT} rx={5} className={`thumb-frame thumb-frame-${i.side}`} />}
+                          {!sprite && recv?.kind === "hit" && <rect x={-PORTRAIT / 2} y={py} width={PORTRAIT} height={PORTRAIT} rx={5} className="recv-hit" opacity={0.55 * (1 - recv.p)} />}
+                          {isBound(u) && <BindLock x={-PORTRAIT / 2} y={py} size={PORTRAIT} dim={!sprite} />}
+                          {showPanels && <StatusPanel badges={badges} x={-PANEL_W / 2} y={sprite ? GROUND_DY + CIRCLE.ry + 2 : top + PORTRAIT + 4} side={i.side} uid={u.uid} />}
                           <g transform={`translate(0,${-lift})`}>
                             {!hideBars && <UnitGauges side={i.side} hpFrac={hpFrac} spFrac={hasSp ? ctFrac : undefined} spReady={hasSp && ctFrac >= 1} shieldFrac={u.maxHp > 0 ? u.shield / u.maxHp : 0} hover={gaugeHover(u.uid)} boss={bosses.has(u.uid)} />}
                             <text x={gaugeHalf(bosses.has(u.uid)) + 4} y={7} className="unit-label unit-label-side">{i.tag}</text>
@@ -886,21 +970,21 @@ export function Replay(props: {
           )}
           <UnitCard db={props.db} units={result.units} info={info} uid={showLineups || showBenches ? cardUid : undefined} onClose={() => setCardUid(undefined)} />
         </div>
-        <SidePanel
+        <WhilePlaying playing={playing}>{() => <SidePanel
           shown={side}
           onToggle={(k) => setSide((s) => toggleSide(s, k))}
           panels={{
-            log: <EventLog events={visibleEvents} filter={logFilter} onFilter={setLogFilter} onPick={seek} />,
+            log: <EventLog events={visibleEvents} filter={logFilter} onFilter={setLogFilter} onPick={pickEvent} />,
             graph: statGraph("fill"),
             hp: <HealthPanel frame={frame} info={info} highlight={hpLit} onHover={setHpLit} />,
             stats: <StatsTable frame={frame} info={info} />,
             buffs: <BuffTable frame={frame} info={info} compact />,
           }}
-        />
+        />}</WhilePlaying>
       </div>
 
       {/* always here, whatever the sidebar shows; each section opens and closes (remembered) */}
-      <div className="replay-below">
+      <WhilePlaying playing={playing}>{() => <div className="replay-below">
         <Section storageKey={HP_GRAPH_KEY} title="Stat graphs" extra={<span className="muted">over time, to {t.toFixed(1)}s</span>}>
           {statGraph(graphH)}
         </Section>
@@ -914,9 +998,9 @@ export function Replay(props: {
           <BuffTable frame={frame} info={info} />
         </Section>
         <Section storageKey={SECTION_KEYS.log} title="Event log" className="below-log">
-          <EventLog events={visibleEvents} filter={logFilter} onFilter={setLogFilter} onPick={seek} bare />
+          <EventLog events={visibleEvents} filter={logFilter} onFilter={setLogFilter} onPick={pickEvent} bare />
         </Section>
-      </div>
+      </div>}</WhilePlaying>
       {inspect && <BuffPopup state={inspect} frame={frame} frames={frames} t={t} info={info} />}
     </div>
     </StatusIconsContext.Provider>
@@ -962,6 +1046,29 @@ function frameFrom(frames: Frame[], t: number): Frame | undefined {
   return f && { ...f, t };
 }
 
+/**
+ * The battle between specials just played (`played`, all at one moment) and the next frame: what that frame shows (HP,
+ * KOs, statuses), with everyone on the field moving on toward it from where they stood at the special, its casters from
+ * the spot they fired from.
+ */
+function afterSpecialFrame(frames: Frame[], t: number, played: Hold[]): Frame | undefined {
+  const post = frames.find((x) => x.t >= t - 1e-9) ?? frames.at(-1);
+  if (!post) return post;
+  const t0 = Math.max(...played.map((h) => h.t));
+  const start = new Map((frameAt(frames, t0 - 1e-6)?.units ?? []).map((u) => [u.uid, { x: u.x, y: u.y, on: onField(u) }]));
+  for (const h of played) if (h.walkTo) start.set(h.uids[0]!, { ...h.walkTo, on: true });
+  const k = post.t > t0 + 1e-9 ? Math.min(1, Math.max(0, (t - t0) / (post.t - t0))) : 1;
+  return {
+    ...post,
+    t,
+    units: post.units.map((u) => {
+      const a = start.get(u.uid);
+      return a?.on && onField(u) ? { ...u, x: a.x + (u.x - a.x) * k, y: a.y + (u.y - a.y) * k } : u;
+    }),
+  };
+}
+const onField = (u: UnitSnapshot) => u.state !== "bench" && u.state !== "dead" && u.state !== "forced";
+
 function frameAt(frames: Frame[], t: number): Frame | undefined {
   if (!frames.length) return undefined;
   let lo = 0, hi = frames.length - 1;
@@ -985,4 +1092,11 @@ function frameAt(frames: Frame[], t: number): Frame | undefined {
       return !v || v.state !== u.state ? u : { ...u, x: u.x + (v.x - u.x) * k, y: u.y + (v.y - u.y) * k };
     }),
   };
+}
+
+/** How many of the events (in time order: the battle logs them as they happen) are at or before `t`. */
+function countUpTo(events: readonly { t: number }[], t: number): number {
+  let lo = 0, hi = events.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (events[mid]!.t <= t) lo = mid + 1; else hi = mid; }
+  return lo;
 }

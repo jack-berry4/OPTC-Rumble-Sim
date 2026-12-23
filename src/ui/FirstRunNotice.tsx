@@ -43,7 +43,7 @@ export function AccuracyNote() {
           <li><b>Win rates can be unstable.</b> A team may only win because of its exact builds (e.g. which units have the lowest ATK). Overestimating the opponent's stats or underestimating your own (or the reverse) can give false win rates. The team generator checks its top teams with slightly changed builds and shows how far they fall.</li>
           <li>The simulator is <b>still a work in progress</b>. It is as close to the game as it can be made so far, but some mechanics may still be off.</li>
         </ul>
-        <p className="muted small">Use the numbers as a guide, not a promise. “How it works” explains what is measured and what is a best guess.</p>
+        <p className="muted small">Use the numbers as a guide, not a promise. The “Rumble Mechanic Wiki” explains what is measured and what is a best guess.</p>
         <div className="modal-foot">
           <button onClick={() => close(false)}>Cancel</button>
           <button className="primary" autoFocus onClick={() => close(true)}>Got it, run</button>

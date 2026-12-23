@@ -19,7 +19,7 @@ Toei Animation. Game art from ONE PIECE Treasure Cruise © Bandai Namco Entertai
 
 ## How it works
 
-The site's **How it works** panel explains every rule of the game modes the simulator follows, and marks the numbers
+The site's **Rumble Mechanic Wiki** explains every rule of the game modes the simulator follows, and marks the numbers
 that come straight from the game. **What's new** (at the bottom of the page) lists the changes.
 
 ## Found a bug or a wrong mechanic?

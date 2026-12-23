@@ -2,33 +2,30 @@
 
 ## The gauge
 
-Every unit has a turn gauge that starts at 0 and fills by {{m:100 + 0.86 x (SPD - 100)}} points per second. SPD here is
-the unit's full SPD with buffs, key and Half Stats; **there is no cap** (the game
-shows SPD above 250 too, such as 280 with an SPD key).
-
-| SPD | Gauge per second |
-|---|---|
-| 100 | 100 |
-| 150 | 143 |
-| 200 | 186 |
-| 250 | 229 |
-| 280 | 255 |
+Every unit has a turn gauge that starts at 0 and fills by {{g:SPD x 0.2}} on every tick. (The simulator's NEXT
+numbers show it as SPD points a second, 1/8 of the game's count; only how fast units fill compared with each other
+matters.) SPD here is the unit's
+full SPD as it stands, with buffs, key and Half Stats; **there is no cap** (the game shows SPD above 250 too, such as
+280 with an SPD key). A unit with SPD 200 fills twice as fast as one with SPD 100.
 
 The gauge fills **only while the unit is free**. It stops while the unit:
 
-- is acting: from being picked until {{m:0.2 s}} after it is back on its tile;
+- is acting: from being picked until {{g:2 ticks}} after it is back on its tile (it fills again from the 3rd);
 - is under attack: from the moment an enemy picks it as a target until that enemy heads back (or knocks it back);
-- is flying back from a knock-back;
+- is stopped by a knock-back ({{t:40}} from the hit);
 - is Action Bound (the gauge holds; it neither fills nor resets).
 
 ## The beat
 
-Every {{m:1.526 s}} one unit gets a turn; the first beat is at 0.0 s. The unit's gauge goes back to 0, it picks its
-target and starts moving on that beat. If nobody can act, the beat passes.
+Every {{g:61 ticks}} (1.525 s) one unit gets a turn: the **beat**. The first beat is on tick 0, then 61, 122 ...
+The unit's gauge goes back to 0, it picks its target and starts moving on that beat. If nobody can act, the beat
+passes. Like everything else, the beat waits while the clock is stopped (a special, a bench entry).
 
-**The next unit is locked in a beat ahead.** Right after each beat the simulator orders the units on the field that
-aren't acting by their gauge plus {{m:1 s}} of their own growth (a gauge that is stopped right now doesn't move
-forward). At the next beat the first unit of that list that can act goes. If it can't (it is under attack, flying
+**The next unit is locked in a beat ahead.** Right after each beat the game sorts the units on the field that aren't
+acting by their gauge, and at the next beat the first unit of that list that can act goes. (On each tick the game
+fills the gauges before it checks the beat, so the simulator sorts on the gauges {{g:1 tick}} ahead; a gauge that is
+stopped right now doesn't move forward.) Recorded from the game, this rule gives the unit that went in 581 of 587
+turns. If it can't (it is under attack, flying
 back, or has nobody to attack) the next one goes instead; the skipped unit keeps its gauge and usually goes on the
 following beat. A speed change after the list is locked doesn't matter until the next list.
 
@@ -50,7 +47,9 @@ later, the higher SPD read at the previous beat. Then your team before the oppon
 ## The NEXT column
 
 The game's NEXT column shows the units on the field that aren't acting, units under attack included, by their gauge
-plus 1 s of growth. It is redrawn on each beat and is a forecast only. An Action Bound unit leaves the column until
+plus {{m:40 ticks}} (1 s) of growth: it looks further ahead than the list that decides the turns, so its top unit
+isn't always the one that goes next. It is redrawn on each beat and is a forecast only. The simulator draws its NEXT
+column the same way. An Action Bound unit leaves the column until
 the first beat after its bind ends, then comes back in its place.
 
 ## Bench units

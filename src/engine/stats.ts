@@ -206,8 +206,8 @@ export function withDefaults(rec: UnitRecord, m: MemberConfig, maxCc?: Cc) {
     socketSlotsMax: slotsMax,
     lockedSocketNodes,
     sockets: clamp(Math.round(m.sockets ?? SOCKET_MAX_LEVEL * slots), 0, SOCKET_MAX_LEVEL * slots),
-    specialLevel: clamp(Math.round(m.specialLevel ?? 10), 1, Math.max(1, rec.kit.specials.length)),
-    abilityLevel: clamp(Math.round(m.abilityLevel ?? 5), 1, Math.max(1, rec.kit.abilities.length)),
+    specialLevel: clamp(Math.round(m.specialLevel ?? 10), 1, Math.max(1, rec.kit?.specials?.length || 10)), // the usual 10 levels until the full record is loaded
+    abilityLevel: clamp(Math.round(m.abilityLevel ?? 5), 1, Math.max(1, rec.kit?.abilities?.length || 5)),
   };
 }
 
@@ -593,9 +593,9 @@ function applyAdvanced(rec: UnitRecord, m: MemberConfig, a: AdvancedPreset): Mem
     lbKey: lbOk && a.lb === "expanded",
     lbNodes,
     rumbleKey: a.rumbleKey && keyAllowedAt(rec, level, !!m.illegal),
-    specialLevel: lv(a.specialLevel, Math.max(1, rec.kit.specials.length)),
+    specialLevel: lv(a.specialLevel, Math.max(1, rec.kit?.specials?.length || 10)), // the usual 10 levels until the full record is loaded
     mainSpecialLevel: lv(a.mainSpecialLevel, Math.max(1, rec.specialLevels ?? 1)),
-    abilityLevel: lv(a.abilityLevel, Math.max(1, rec.kit.abilities.length)),
+    abilityLevel: lv(a.abilityLevel, Math.max(1, rec.kit?.abilities?.length || 5)),
     potentialLevels: (rec.lb?.potentials ?? []).map((pot) => clamp(advancedPotential(a, pot.name), 1, POTENTIAL_MAX_LEVEL)),
     sockets: clamp(a.socketLevel, 0, SOCKET_MAX_LEVEL) * socketSlots(rec, lbNodes),
   };

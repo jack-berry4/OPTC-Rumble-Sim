@@ -31,3 +31,6 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+# This build's id: an open tab compares it with its own to tell the user a new version is out (src/ui/UpdateNotice.tsx).
+/build.json
+  Cache-Control: no-cache

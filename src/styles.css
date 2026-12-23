@@ -667,9 +667,13 @@ button.armed, .small-btn.armed { background: var(--danger); border-color: var(--
 
 /* Replay field overlays: key-event graphics (FieldEvents.tsx) and the NEXT column. None of them stop the battle. */
 .field-stage { position: relative; }
+/* Sprite field layer: the canvas sits under the SVG HUD and fills the stage (see FieldBattleCanvas). */
+.field-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .field-stage > svg.field { position: relative; z-index: 1; }
-/* The HUD (timer, special plates, banners, end screen), the event feed and the pause badge go above the field (z-index
-   1); the auto-camera toggle (z-index 2, later in the page) stays on top. */
+/* Sprite mode: the ground (map, tiles, attack strips, shadows) in its own layer under the canvas. */
+.field-stage > svg.field.field-under { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+/* The HUD (timer, special plates, banners, end screen), the event feed and the pause badge go above the field in both
+   modes (card mode's field is z-index 1); the auto-camera toggle (z-index 2, later in the page) stays on top. */
 .field-stage > .hud, .field-stage > .fx-feed, .field-stage > .hold-badge { z-index: 2; }
 .fx-label { font-size: 30px; font-weight: 900; font-style: italic; text-anchor: middle; paint-order: stroke; stroke-width: 6px; stroke-linejoin: round; letter-spacing: 0.5px; }
 .fx-special { fill: #ffd84a; stroke: #6b3a00; }
@@ -1081,8 +1085,28 @@ details.mini.sim-reading li { margin-bottom: 3px; }
 .super-flames .flame-outline { fill: #24130a; } .super-flames .flame-line { fill: #1b1008; }
 
 /* ---- Game modes: mode switch, Grand Party, Assault Rumble (docs/PLAN_MODES.md) ---- */
-.top { flex-wrap: wrap; }
-.nav-row { order: 3; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; position: relative; min-width: 0; }
+/* header (user 2026-12-23: "rethink the layout of the top of the screen"): title + description left, the site-wide
+   buttons grouped top right (wiki, Tier List, New Unit Breakdown, then Global Site Settings), then a row of mode tabs */
+.top { flex-wrap: wrap; align-items: flex-start; gap: 10px 20px; }
+.top-title { flex: 1 1 420px; min-width: 0; }
+.top-title p { margin: 4px 0 0; max-width: 760px; }
+.top-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+.top-link {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
+}
+.top-link:hover { border-color: var(--accent); }
+.top-link.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.top-link-new {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 5px;
+  background: var(--accent); color: #fff; border-radius: 3px;
+}
+.top-link.on .top-link-new { background: #fff; color: var(--accent); }
+.nav-row {
+  order: 3; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; position: relative; min-width: 0;
+  padding-top: 10px; border-top: 1px solid var(--border);
+}
+.top-links .site-menu-btn { margin-left: 8px; }
 .mode-bar { display: flex; }
 .site-menu-btn { font-size: 13px; white-space: nowrap; }
 /* Global Site Settings: opens under the header and pushes the page down (user 2026-12-01) */
@@ -1546,6 +1570,11 @@ select.charge-input { max-width: 100%; }
 .gp-season-x { border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 4px; cursor: pointer; }
 .gp-season-x:hover { color: var(--text); }
 
+/* "Version X is out. Reload" at the top of the site (src/ui/UpdateNotice.tsx) */
+.update-notice { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--accent); border-left-width: 5px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--text); }
+.update-notice > span { flex: 1; min-width: 0; }
+.update-reload { flex: none; }
+
 /* close button at the right of a card heading (the win rate) */
 .card h3 > .card-close { float: right; }
 
@@ -1560,3 +1589,57 @@ select.charge-input { max-width: 100%; }
 .key-help .help-thumb { width: 270px; }
 .check-seg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .check-seg .seg { flex: none; width: auto; } .check-seg .seg-btn { white-space: nowrap; padding: 2px 8px; width: auto; flex: none; overflow: visible; }
+/* Battle engine setting (src/sim/engine.ts) */
+.engine-tag { margin-left: 6px; padding: 0 6px; border: 1px solid var(--warn); border-radius: 8px; font-size: 0.8em; color: var(--warn); }
+details.mini.engine-note { margin: 0 0 6px; max-width: 70ch; border-top: none; padding-top: 0; }
+details.mini.engine-note summary { font-weight: 500; font-size: 12px; color: var(--muted); }
+.engine-note p { margin: 4px 0 0; }
+
+/* Investment advisor (src/ui/InvestPanel.tsx) */
+.invest-tab h3 { margin-top: 0; }
+.invest-intro { max-width: 70ch; }
+.invest-link { margin: 8px 0 0; }
+.invest-matchup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
+.invest-side { display: inline-flex; align-items: center; gap: 6px; }
+.invest-units { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 6px 0; }
+.invest-pick { padding: 1px; border: 2px solid var(--ok); border-radius: 6px; background: none; cursor: pointer; line-height: 0; }
+.invest-pick.off { border-color: var(--border); opacity: 0.4; }
+.invest-pick.bench-start { margin-left: 8px; }
+.invest-vs { margin: 0 6px; }
+.invest-opp { line-height: 0; opacity: 0.85; }
+.invest-settings { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 6px 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
+.invest-set { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.invest-set label { display: inline-flex; align-items: center; gap: 2px; }
+.invest-viewbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.invest-after { font-size: 0.9em; }
+.invest-custom { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 4px; }
+.invest-combined { display: inline-block; margin-right: 5px; padding: 0 4px; border: 1px solid var(--accent); border-radius: 4px; font-size: 0.85em; color: var(--accent); }
+.invest-table td:nth-child(3) { min-width: 15em; }
+.invest-table td:nth-child(4) { min-width: 9em; }
+.invest-unit { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.invest-paths { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; margin: 6px 0; }
+.invest-path { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.invest-path-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.invest-path-head .good-text, .invest-steps .good-text { color: var(--ok); }
+.invest-steps { margin: 4px 0 0; padding-left: 20px; }
+.invest-steps li > span { display: inline-block; }
+.invest-steps li > span:nth-child(1) { min-width: 13em; }
+.invest-steps li > span:nth-child(2) { min-width: 9em; margin-right: 6px; }
+.invest-steps li > span:nth-child(3) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invest-steps li.faint { opacity: 0.6; }
+.invest-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.invest-table { border-collapse: collapse; margin: 4px 0; }
+.invest-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 2px 8px 2px 0; }
+.invest-table td { padding: 2px 8px 2px 0; vertical-align: middle; }
+.invest-table tr + tr td { border-top: 1px solid var(--border); }
+.invest-table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.invest-team { margin: 4px 0; }
+.invest-table .good-text { color: var(--ok); }
+.invest-needs ul { list-style: none; margin: 4px 0; padding: 0; }
+.invest-needs li { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 2px 0; }
+.gen-whatif { border: 1px dashed var(--accent); padding: 6px 8px; margin: 6px 0; }
+
+/* A kind of team as one picture (generator results, src/engine/genGroups.ts kindShape) */
+.kind-shape { display: inline-flex; gap: 2px; align-items: center; margin: 0 6px; vertical-align: middle; }
+.kind-slot.bench-start { margin-left: 6px; }
+.kind-any { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border: 1px dashed var(--border); border-radius: 4px; color: var(--muted); font-weight: 600; font-size: 12px; }

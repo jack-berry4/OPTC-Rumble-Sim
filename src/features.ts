@@ -14,4 +14,10 @@ export const FEATURES = {
   /** Reading Grand Party screenshots (GP Team, GP Opponent Info) in the screenshot import: on since 2026-12-01 (checked on
    *  the user's 10 GP screenshots); `VITE_GP_IMPORT=0` turns it off. */
   gpImport: import.meta.env.VITE_GP_IMPORT !== "0",
+  /**
+   * The animated-units mode (work in progress; user 2026-12-22: left out of Version 1.1.0). On while developing; off in
+   * a production build unless it has `VITE_ANIM_UNITS=1`. Its code and files aren't in the public repo at all
+   * (src/ui/spriteField.ts, scripts/publish-public.sh).
+   */
+  animatedUnits: import.meta.env.DEV || import.meta.env.VITE_ANIM_UNITS === "1",
 };

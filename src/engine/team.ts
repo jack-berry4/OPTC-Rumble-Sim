@@ -12,6 +12,21 @@ export const shortName = (name: string) => (name.split(" - ")[0] ?? name).split(
 type Db = { byId: Map<number, UnitRecord> };
 const present = (team: TeamConfig) => team.members.filter((m): m is MemberConfig => !!m);
 
+/**
+ * A team's units as the game fields them: every empty place is filled by the units after it, in order (Jack
+ * 2026-12-20: "(1: unit, 2: none, 3: unit, 4: none, 5: unit) becomes (1, 2, 3: units, 4, 5: none)" when the match
+ * starts, bench units included). Teams with the same units in the same order are the same team.
+ */
+export function collapseMembers<M>(members: readonly (M | null | undefined)[]): (M | null)[] {
+  const units = members.filter((m): m is M => !!m);
+  return members.map((_, i) => units[i] ?? null);
+}
+/** The team with its empty places filled (see collapseMembers); the same object when it has none. */
+export function collapseTeam<T extends TeamConfig>(team: T): T {
+  const ms = collapseMembers(team.members);
+  return ms.every((m, i) => m === (team.members[i] ?? null)) ? team : { ...team, members: ms };
+}
+
 /** Team cost: illegal (admin) units cost nothing. */
 export function teamCost(db: Db, team: TeamConfig): number {
   return present(team).reduce((s, m) => s + memberCost(db.byId.get(m.unitId), m), 0);
@@ -41,7 +56,8 @@ export function validateTeam(db: Db, team: TeamConfig, opts: { forBattle?: boole
   const rules = !opts.forBattle;
   const problems: string[] = [];
   const members = present(team);
-  if (team.members.slice(0, 5).every((m) => !m)) problems.push("Put at least one unit in slots 1-5.");
+  // empty places are filled when the match starts (collapseMembers): only a team with no unit at all can't play
+  if (!members.length) problems.push("Put at least one unit on the team.");
   if (team.members.length > 8) problems.push("Team can have at most 8 positions (5 + 3 bench).");
   const cost = teamCost(db, team);
   if (rules && cost > TEAM_COST_LIMIT) problems.push(`Team cost ${cost} is over the ${TEAM_COST_LIMIT} limit.`);

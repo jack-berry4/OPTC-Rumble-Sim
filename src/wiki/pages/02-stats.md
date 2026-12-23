@@ -24,7 +24,8 @@ They are built in four steps.
    no Rumble special get no multiplier.
 4. **Rumble key** (below).
 
-Stats are shown rounded up; the battle uses the exact values.
+Stats are shown rounded up. In battle each stat is a whole number: the exact value rounded to the nearest, which is
+what reproduces the damage numbers in recordings of gameplay.
 
 ## DEF and SPD
 

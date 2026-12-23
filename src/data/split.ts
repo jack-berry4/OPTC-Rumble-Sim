@@ -14,7 +14,7 @@ import type { Color, KeyGroup, RumbleType, UnitClass, UnitRecord } from "./schem
  */
 export const LIGHT_FIELDS = [
   "id", "name", "color", "classes", "stars", "families", "ownFamilies", "tags", "aliases",
-  "sixStarForm", "variantSet", "keyGroup", "farmable", "style", "cost", "maxLevel", "source",
+  "sixStarForm", "plusForm", "variantSet", "keyGroup", "farmable", "preview", "style", "cost", "maxLevel", "source", "sameAs",
 ] as const;
 
 export type LightField = (typeof LIGHT_FIELDS)[number];
@@ -28,6 +28,12 @@ export type LightUnit = Pick<UnitRecord, Extract<LightField, keyof UnitRecord>> 
   unitSize?: number;
   /** Global release date (YYYY-MM-DD) from the game join: the generator's "newer than Nydato's sheet" units. */
   released?: string;
+  /** The game's support-only flag (support recruits), from the game join. */
+  supportOnly?: boolean;
+  /** Has a death special (an "On Death" ability: src/engine/genPool.ts hasDeathSpecial). */
+  deathSpecial?: boolean;
+  /** No Rumble special and no ability, only normal attacks (src/engine/unitLevels.ts). */
+  noKit?: boolean;
 };
 
 /** The heavy per-unit fields in units/<id>.json: everything in UnitRecord that isn't a LightField. */
@@ -42,12 +48,19 @@ export type UnitDetail = Omit<UnitRecord, LightField>;
 export const dataPaths = (v: string) => ({
   index: `data/${v}/units-index.json`,
   detail: (id: number) => `data/${v}/units/${id}.json`,
+  /** Many units' details in one file ({ id: detail }): the team generator's unit lists load in one go (2026-12-21). */
+  pack: (name: string) => `data/${v}/packs/${name}.json`,
+  /** The OPTC-DB website's Rumble text for one unit (src/data/siteText.ts; 2026-12-22: was one 6.9 MB file). */
+  text: (id: number) => `data/${v}/text/${id}.json`,
 });
 
 export interface UnitIndexFile {
   customCount: number;
   potentialNames: string[];
   units: LightUnit[];
+  /** The packs and the units in each (scripts/db/split.ts): the generator's "Most relevant" and "Wider" units, then
+   *  the rest in a few large files. */
+  packs?: Record<string, number[]>;
 }
 
 /** Re-exported for callers that build records. */

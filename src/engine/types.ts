@@ -107,8 +107,8 @@ export interface GpLeaderConfig {
 }
 
 /**
- * 8 positions: indices 0-4 are field slots 1-5, 5-7 the bench. Any position may be empty (null): an empty field slot
- * just has no unit, and bench units come in from the leftmost filled bench position.
+ * 8 positions: indices 0-4 are field slots 1-5, 5-7 the bench. Any position may be empty (null): when the match starts
+ * the units after an empty place move up to fill it, bench units into the field too (team.ts collapseMembers).
  */
 export interface TeamConfig {
   name?: string;
@@ -166,6 +166,8 @@ export interface BattleEvent {
   partOut?: string[][];
   /** Specials: what each of those parts did to its targets (helped, hindered, damaged), same order as `parts`. */
   partKinds?: ("up" | "down" | "hit")[];
+  /** Specials (replay only): where the caster set off from and the spot it fired from (game px). */
+  walkUp?: { from: { x: number; y: number }; to: { x: number; y: number } };
   /** Detailed-log line (rolls and probabilities, damage maths, queue and targeting reasons). */
   detail?: boolean;
 }

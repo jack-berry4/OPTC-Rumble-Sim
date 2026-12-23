@@ -50,22 +50,24 @@ export function RecentPanel(props: {
 
   if (!props.open) {
     return (
-      <aside className={`recent collapsed ${over ? "drop-over" : ""}`} {...drop}>
-        <button className="recent-toggle" onClick={() => { props.onTab("recent"); props.onToggle(); }} title="Show recent units">
+      <aside className={`recent collapsed ${over ? "drop-over" : ""}`} aria-label="Units for your teams" {...drop}>
+        {/* phones: the three buttons sit above the page, so they say what they're for (user 2026-12-23: "Box" read as
+            editing the box) */}
+        <span className="recent-bar-label">Put units on your teams from:</span>
+        <button className="recent-toggle" onClick={() => { props.onTab("recent"); props.onToggle(); }} title="Units you took off a team, with their builds">
           Recent units
         </button>
-        <button className="recent-toggle" onClick={() => { props.onTab("teams"); props.onToggle(); }} title="Show saved teams">
-          Teams{props.teamsCount ? ` (${props.teamsCount})` : ""}
+        <button className="recent-toggle" onClick={() => { props.onTab("teams"); props.onToggle(); }} title="Your saved teams, to load onto a side">
+          Saved teams{props.teamsCount ? ` (${props.teamsCount})` : ""}
         </button>
-        <button className="recent-toggle" disabled={!!props.boxOff} onClick={() => { props.onTab("box"); props.onToggle(); }} title={props.boxOff ?? `Show ${props.boxName}`}>
-          Box{props.box.length ? ` (${props.box.length})` : ""}
+        <button className="recent-toggle" onClick={() => { props.onTab("box"); props.onToggle(); }} title={props.boxOff ?? `Units of ${props.boxName}, to put copies on your teams (to change the box itself, go to My Boxes)`}>
+          Box units{props.box.length ? ` (${props.box.length})` : ""}
         </button>
       </aside>
     );
   }
 
-  // the box tab while it's off shows Recent units instead
-  const tab = props.tab === "box" && props.boxOff ? "recent" : props.tab;
+  const tab = props.tab;
   const selected = sel !== undefined ? recent[sel] : undefined;
   const selRec = selected ? db.byId.get(selected.unitId) : undefined;
   const update = (m: MemberConfig) => props.onChange(recent.map((x, j) => (j === sel ? m : x)));
@@ -81,15 +83,15 @@ export function RecentPanel(props: {
             Recent units
           </button>
           <button role="tab" aria-selected={tab === "teams"} className={tab === "teams" ? "on" : ""} onClick={() => props.onTab("teams")}>
-            Teams{props.teamsCount ? ` (${props.teamsCount})` : ""}
+            Saved teams{props.teamsCount ? ` (${props.teamsCount})` : ""}
           </button>
-          <button role="tab" aria-selected={tab === "box"} className={tab === "box" ? "on" : ""} disabled={!!props.boxOff} onClick={() => props.onTab("box")} title={props.boxOff ?? props.boxName}>
-            Box{props.box.length ? ` (${props.box.length})` : ""}
+          <button role="tab" aria-selected={tab === "box"} className={tab === "box" ? "on" : ""} onClick={() => props.onTab("box")} title={`Units of ${props.boxName}, to put copies on your teams`}>
+            Box units{props.box.length ? ` (${props.box.length})` : ""}
           </button>
         </div>
-        <button className="icon" onClick={props.onToggle} title="Hide">◂</button>
+        <button className="icon panel-hide" onClick={props.onToggle} title="Hide" aria-label="Hide"><span className="panel-hide-side">◂</span><span className="panel-hide-drawer">✕</span></button>
       </div>
-      {tab === "box" ? <BoxList db={db} box={props.box} name={props.boxName} dnd={dnd} onEdit={props.onEditBox} /> : tab === "teams" ? props.teamsContent : <>
+      {tab === "box" ? <BoxList db={db} box={props.box} name={props.boxName} dnd={dnd} off={props.boxOff} onEdit={props.onEditBox} /> : tab === "teams" ? props.teamsContent : <>
       <p className="muted small" title="Drag onto a team to use; drag a team unit here to take it off. Click a unit to edit it. Levels and upgrades are kept.">
         <span className="no-touch">Drag to use · click to edit</span><span className="touch-only">Tap Use, then a team position · tap a unit to edit</span>
       </p>
@@ -194,7 +196,7 @@ function Resizer(props: { width: number; onResize: (w: number) => void }) {
 
 const BOX_SHOWN = 150;
 /** The box in use, to drag units from (copies: the box keeps them); a filter for big boxes. */
-function BoxList(props: { db: UnitDb; box: MemberConfig[]; name: string; dnd: Dnd; onEdit: () => void }) {
+function BoxList(props: { db: UnitDb; box: MemberConfig[]; name: string; dnd: Dnd; off?: string; onEdit: () => void }) {
   const { db, box, dnd } = props;
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(BOX_SHOWN);
@@ -202,9 +204,13 @@ function BoxList(props: { db: UnitDb; box: MemberConfig[]; name: string; dnd: Dn
   const list = box.map((m, i) => ({ m, i })).filter(({ m }) => !t || (db.byId.get(m.unitId)?.name ?? "").toLowerCase().includes(t) || String(m.unitId) === t);
   return (
     <>
-      <p className="muted small">{props.name}: <span className="no-touch">drag a unit onto a team (a copy)</span><span className="touch-only">tap Use, then a team position (a copy)</span> · <button className="link small" onClick={props.onEdit}>Edit the box</button></p>
+      <div className="box-pick-note small">
+        <p>Units of <b>{props.name}</b>, to put on your teams: <span className="no-touch">drag one onto a team position.</span><span className="touch-only">tap Use, then a team position.</span> The team gets a copy; the box doesn't change.</p>
+        <p className="muted">To add units, load a box video or change builds: <button className="link small" onClick={props.onEdit}>go to My Boxes</button></p>
+      </div>
+      {props.off && box.length > 0 && <p className="muted small">{props.off}.</p>}
       {box.length > 12 && <input className="name-input" placeholder="Filter by name or number" value={q} onChange={(e) => { setQ(e.target.value); setLimit(BOX_SHOWN); }} />}
-      {!box.length && <p className="muted small">The box is empty: load it from a box video in My Boxes.</p>}
+      {!box.length && <p className="muted small">{props.off ? `${props.off}.` : "The box is empty: load it from a box video in My Boxes."}</p>}
       <div className="recent-grid">
         {list.slice(0, limit).map(({ m, i }) => {
           const rec = db.byId.get(m.unitId);

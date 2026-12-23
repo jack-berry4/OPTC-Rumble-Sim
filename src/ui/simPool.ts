@@ -10,6 +10,7 @@
  *   back). Desktops keep going in the background. No new job starts while the page is being left (`pagehide`).
  */
 import type { WorkerRequest, WorkerResponse } from "../sim.worker";
+import { engineChoice } from "./engineChoice";
 import type { WinRateSummary } from "../sim/simulate";
 
 export interface DeviceInfo {
@@ -80,7 +81,13 @@ export class SimPool {
   private holds = new Set<string>();
   private listeners = new Set<() => void>();
 
-  constructor(public size: number, private make: () => WorkerLike) {}
+  size: number;
+  private make: () => WorkerLike;
+
+  constructor(size: number, make: () => WorkerLike) {
+    this.size = size;
+    this.make = make;
+  }
 
   /** A new lane (one per run). */
   lane(name: string): Lane {
@@ -160,7 +167,7 @@ export class SimPool {
       s.job = j;
       l.active.add(j);
       this.turn = (this.lanes.indexOf(l) + 1) % Math.max(1, this.lanes.length);
-      s.w.postMessage({ ...j.req, id: j.id });
+      s.w.postMessage({ ...j.req, engine: j.req.engine ?? engineChoice(), id: j.id, progress: !!j.onProgress });
     }
     if (!this.busy && this.slots.length) this.idleTimer = setTimeout(() => this.reap(), IDLE_MS);
     this.changed();

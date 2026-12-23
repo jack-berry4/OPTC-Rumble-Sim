@@ -75,6 +75,9 @@
 .wk-m .wk-icon { fill: #1f9a8a; }
 .wk-g .wk-icon { fill: #8a5cd0; }
 .wk-pre .wk-fact, .wk-table .wk-fact { white-space: normal; }
+/* tick counts (battle time): a dotted underline; hover or click shows the seconds */
+.wk-steps { white-space: nowrap; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.wk-steps:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .wk-tipbar {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;

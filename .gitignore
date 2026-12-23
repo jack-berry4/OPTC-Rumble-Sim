@@ -6,8 +6,8 @@ dist/
 # detail chunks the app loads at runtime, derived from data/units.json
 public/data/
 
-# baked sprite animations (branch `sprites`: scripts/anim/bake.py) from the external OPTC Decomp assets; kept
-# ignored on main so a switch back from that branch doesn't show them as new files.
+# baked unit animations (scripts/anim/bake.py) from the external OPTC Decomp assets. The --default set (Luffy + the
+# built-in teams) is force-added; any others are local only. Never published (scripts/publish-public.sh).
 public/anim/
 *.log
 .DS_Store

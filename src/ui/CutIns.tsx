@@ -1,17 +1,18 @@
 import type { BattleEvent, Frame } from "../engine/types";
+import { TUNE } from "../sim/battle";
 import type { UnitInfo } from "./Tracker";
 import { SvgThumb } from "./UnitThumb";
 
 /**
  * "Game pauses and cut-ins": the replay stops the battle clock the way the game does and plays the cut-in.
- * - Special: a "SPECIAL ACTIVATED!" plate with the user's portrait (no full-screen cut-in), then, on the same plate,
+ * - Special: the caster walks up to the spot it fires from (the walk takes no battle time: the game stops the clock
+ *   from the special's pick), and on arriving the camera closes in on it and a "SPECIAL ACTIVATED!" plate with the user's portrait (no full-screen cut-in), then, on the same plate,
  *   one caption per effect that went off, in order (effects whose condition failed or that had no one to apply to are
  *   skipped), then the battle resumes.
  * - Rumble in (a bench unit replacing a KO'd one): HP bars hide, the camera turns to that side and the newcomer runs
  *   in from the side of the screen to its start tile.
  * Lengths are the game's (MEASURED, `CUT` in src/sim/battle.ts, normal speed): special = intro
- * 2.07 s (the game's full-screen cut-in and close-up are left out; the plate shows instead, no camera zoom) + 1.23 s per
- * effect + outro 0.72 s (an effect lands 0.8 s into its caption); rumble in 2.03 s.
+ * 2.07 s (the game's full-screen cut-in is left out; the plate shows instead) + 1.23 s per effect + outro 0.72 s (an effect lands 0.8 s into its caption); rumble in 2.03 s.
  *
  * Without pausing (Key events), a KO shows the game's "5 VS 8 -> 5 VS 7 / RUMBLE OUT" banner.
  * Graphics are the game's own (public/game-ui/pirates_arena_battle_*); the words are drawn in English.
@@ -38,6 +39,23 @@ export interface Hold {
   partShield?: Record<string, number>[];
   partShieldHit?: Record<string, number>[];
   partOut?: string[][];
+  /** Special: seconds the caster walks up before the plate (at walking speed; 0 when it fires where it stands). */
+  walk?: number;
+  /** Special: where the caster sets off from and the spot it fires from (game px). */
+  walkFrom?: { x: number; y: number };
+  walkTo?: { x: number; y: number };
+}
+
+/** Seconds into a special's plate, `el` seconds into its pause (negative while the caster is still walking up). */
+export function plateEl(h: Hold, el: number): number {
+  return el - (h.walk ?? 0);
+}
+
+/** Where a special's caster stands `el` seconds into its pause: walking up at an even pace, then on its spot. */
+export function walkUpAt(h: Hold, el: number): { x: number; y: number } | undefined {
+  if (!h.walkFrom || !h.walkTo) return undefined;
+  const p = h.walk ? Math.max(0, Math.min(1, el / h.walk)) : 1;
+  return { x: h.walkFrom.x + (h.walkTo.x - h.walkFrom.x) * p, y: h.walkFrom.y + (h.walkTo.y - h.walkFrom.y) * p };
 }
 
 /**
@@ -56,7 +74,10 @@ export function buildHolds(events: BattleEvent[]): Hold[] {
   for (const e of events) {
     if ((e.kind === "special" || e.kind === "burst") && e.actor) {
       const parts = e.parts ?? [];
-      out.push({ kind: "special", t: e.t, dur: CUT.intro + parts.length * CUT.part + CUT.outro, uids: [e.actor], isSuper: /SUPER/.test(e.text), isBurst: e.kind === "burst", parts, partKos: e.partKos, partHp: e.partHp, partTargets: e.partTargets, partKinds: e.partKinds, partShield: e.partShield, partShieldHit: e.partShieldHit, partOut: e.partOut });
+      const w = e.walkUp;
+      const d = w ? Math.hypot(w.to.x - w.from.x, w.to.y - w.from.y) : 0;
+      const walk = d > 1 ? d / TUNE.walkOut : 0;
+      out.push({ kind: "special", t: e.t, dur: walk + CUT.intro + parts.length * CUT.part + CUT.outro, walk, walkFrom: w?.from, walkTo: w?.to, uids: [e.actor], isSuper: /SUPER/.test(e.text), isBurst: e.kind === "burst", parts, partKos: e.partKos, partHp: e.partHp, partTargets: e.partTargets, partKinds: e.partKinds, partShield: e.partShield, partShieldHit: e.partShieldHit, partOut: e.partOut });
     } else if (rumbleInUid(e)) {
       const uid = rumbleInUid(e)!;
       const last = out.at(-1);
@@ -70,13 +91,13 @@ export function buildHolds(events: BattleEvent[]): Hold[] {
 /** When, into a special's pause, the part that KO'd `uid` lands (undefined: not KO'd by it). */
 export function koLanding(h: Hold, uid: string): number | undefined {
   const k = h.partKos?.findIndex((list) => list.includes(uid)) ?? -1;
-  return k < 0 ? undefined : CUT.intro + k * CUT.part + CUT.hit;
+  return k < 0 ? undefined : (h.walk ?? 0) + CUT.intro + k * CUT.part + CUT.hit;
 }
 
 /** How many of a special's parts have landed `el` seconds into its pause. */
 export function partsLanded(h: Hold, el: number): number {
   const n = h.parts?.length ?? 0;
-  return Math.max(0, Math.min(n, Math.floor((el - CUT.intro - CUT.hit) / CUT.part) + 1));
+  return Math.max(0, Math.min(n, Math.floor((plateEl(h, el) - CUT.intro - CUT.hit) / CUT.part) + 1));
 }
 
 /**
@@ -93,6 +114,8 @@ export function pauseClock(holds: Hold[]) {
   };
   return {
     now: (t: number, cur: number, el: number) => t + before[cur]! + el,
+    /** When pause i starts on the timeline. */
+    start: (i: number) => holds[i]!.t + before[i]!,
     /** Length of the timeline with every pause in it, for a battle `end` seconds long. */
     total: (end: number) => end + before.at(-1)!,
     /**
@@ -142,10 +165,12 @@ export function runInX(tileX: number, side: "atk" | "def", el: number): number {
 export function holdLabel(h: Hold, el: number): string {
   if (h.kind === "enter") return "Rumble in";
   if (h.kind === "end") return "Battle over";
-  const k = Math.floor((el - CUT.intro) / CUT.part);
+  const pe = plateEl(h, el);
+  if (pe < 0) return "Special · walking up";
+  const k = Math.floor((pe - CUT.intro) / CUT.part);
   const n = h.parts!.length;
   const what = h.isBurst ? "GP burst" : "Special";
-  return el < CUT.intro || !n ? (h.isBurst ? "GP burst" : h.isSuper ? "Super special" : "Special") : `${what} · part ${Math.min(n, k + 1)}/${n}`;
+  return pe < CUT.intro || !n ? (h.isBurst ? "GP burst" : h.isSuper ? "Super special" : "Special") : `${what} · part ${Math.min(n, k + 1)}/${n}`;
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -182,11 +207,14 @@ export function CutInOverlay(props: { hold: Hold; el: number; info: Map<string, 
   if (!i) return null;
   const enemy = i.side === "def";
   const parts = hold.parts ?? [];
+  // the plate comes up as the caster reaches its spot (nothing while it walks up)
+  const pe = plateEl(hold, el);
+  if (pe < 0) return null;
   // one plate: "SPECIAL ACTIVATED!" with the user's portrait, then each effect that went off, in order; the last one
   // stays through the outro
-  const k = el < CUT.intro || !parts.length ? -1 : Math.min(parts.length - 1, Math.floor((el - CUT.intro) / CUT.part));
-  const into = el - CUT.intro - k * CUT.part;
-  const pop = clamp01(el / 0.18);
+  const k = pe < CUT.intro || !parts.length ? -1 : Math.min(parts.length - 1, Math.floor((pe - CUT.intro) / CUT.part));
+  const into = pe - CUT.intro - k * CUT.part;
+  const pop = clamp01(pe / 0.18);
   const fade = el > hold.dur - CUT.outro ? clamp01((hold.dur - el) / CUT.outro) : 1;
   const pw = 720, ph = 104;
   const caption = k >= 0 ? wrap(parts[k]!) : [];

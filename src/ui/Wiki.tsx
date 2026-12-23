@@ -7,7 +7,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PAGES } from "../wiki/content";
-import type { Block, FactKind, Inline, ListItem } from "../wiki/markdown";
+import { factSeconds, tickSeconds, type Block, type FactKind, type Inline, type ListItem } from "../wiki/markdown";
 import { DIAGRAMS } from "./WikiDiagrams";
 import "./wiki.css";
 
@@ -41,7 +41,7 @@ export default function Wiki({ open, onClose, page }: WikiProps) {
   const body = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [current, setCurrent] = useState(page ?? PAGES[0]?.id ?? "");
-  const [tip, setTip] = useState<{ v: string; kind: FactKind } | undefined>();
+  const [tip, setTip] = useState<{ v: string; kind?: FactKind; secs?: string } | undefined>();
 
   const go = (id: string) => {
     const el = body.current?.querySelector<HTMLElement>(`#wiki-${CSS.escape(id)}`);
@@ -86,15 +86,30 @@ export default function Wiki({ open, onClose, page }: WikiProps) {
       case "link": return x.href.startsWith("#")
         ? <a key={n} href={x.href} onClick={(e) => { e.preventDefault(); go(x.href.slice(1)); }}>{inline(x.c)}</a>
         : <a key={n} href={x.href} target="_blank" rel="noreferrer">{inline(x.c)}</a>;
-      case "fact": return (
-        <span
-          key={n} className={`wk-fact wk-${x.kind}`} tabIndex={0} title={FACT[x.kind].long}
-          aria-label={`${x.v} (${FACT[x.kind].long.toLowerCase()})`}
-          onFocus={() => setTip(x)} onClick={() => setTip(x)}
-        >
-          {x.v}<FactIcon kind={x.kind} />
-        </span>
-      );
+      case "fact": {
+        const secs = factSeconds(x.v);
+        return (
+          <span
+            key={n} className={`wk-fact wk-${x.kind}${secs ? " wk-steps" : ""}`} tabIndex={0}
+            title={secs ? `${secs} of battle time. ${FACT[x.kind].long}` : FACT[x.kind].long}
+            aria-label={`${x.v}${secs ? `, ${secs}` : ""} (${FACT[x.kind].long.toLowerCase()})`}
+            onFocus={() => setTip({ ...x, secs })} onClick={() => setTip({ ...x, secs })}
+          >
+            {x.v}<FactIcon kind={x.kind} />
+          </span>
+        );
+      }
+      case "ticks": {
+        const v = `${x.n.toLocaleString("en-US")} tick${x.n === 1 ? "" : "s"}`, secs = tickSeconds(x.n);
+        return (
+          <span
+            key={n} className="wk-steps" tabIndex={0} title={`${secs} of battle time`} aria-label={`${v}, ${secs}`}
+            onFocus={() => setTip({ v, secs })} onClick={() => setTip({ v, secs })}
+          >
+            {v}
+          </span>
+        );
+      }
     }
   });
   const list = (ordered: boolean, items: ListItem[]): ReactNode => {
@@ -124,9 +139,9 @@ export default function Wiki({ open, onClose, page }: WikiProps) {
   };
 
   return (
-    <aside className="wiki" role="dialog" aria-modal="false" aria-label="How Pirate Rumble works" ref={panel} tabIndex={-1}>
+    <aside className="wiki" role="dialog" aria-modal="false" aria-label="Rumble Mechanic Wiki" ref={panel} tabIndex={-1}>
       <header className="wiki-head">
-        <h2>How Pirate Rumble works</h2>
+        <h2>Rumble Mechanic Wiki</h2>
         <select aria-label="Go to a page" value={current} onChange={(e) => go(e.target.value)}>
           {pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
         </select>
@@ -134,9 +149,11 @@ export default function Wiki({ open, onClose, page }: WikiProps) {
       </header>
       <div className="wiki-body" ref={body} onScroll={onScroll}>
         <div className="wk-legend">
-          <span className="wk-fact wk-m">1.526 s<FactIcon kind="m" /></span> measured from game footage
+          <span className="wk-fact wk-m">950 px/s<FactIcon kind="m" /></span> measured from game footage
           <span className="wk-sep" />
           <span className="wk-fact wk-g">600<FactIcon kind="g" /></span> from the game's own data
+          <span className="wk-sep" />
+          <span className="wk-steps" title="1.525 s of battle time">61 ticks</span> battle time, 40 ticks a second (hover for seconds)
           <p>Everything else describes how the simulator handles it.</p>
         </div>
         <nav className="wk-toc" aria-label="Pages">
@@ -152,7 +169,9 @@ export default function Wiki({ open, onClose, page }: WikiProps) {
       </div>
       {tip && (
         <div className="wk-tipbar" role="status">
-          <FactIcon kind={tip.kind} /> <strong>{tip.v}</strong>: {FACT[tip.kind].long.toLowerCase()}.
+          {tip.kind && <FactIcon kind={tip.kind} />} <strong>{tip.v}</strong>
+          {tip.secs && <> = {tip.secs} of battle time (40 ticks a second)</>}
+          {tip.kind && <>{tip.secs ? "; " : ": "}{FACT[tip.kind].long.toLowerCase()}</>}.
           <button className="wiki-close" onClick={() => setTip(undefined)} aria-label="Hide">✕</button>
         </div>
       )}

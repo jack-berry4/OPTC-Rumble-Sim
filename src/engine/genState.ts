@@ -16,6 +16,7 @@
  * search of the session (and saved), so no setup is played more than the max (src/engine/generator.ts).
  */
 import { keyOf, memberKey, type BenchEntry, type MatchupStore, type Measured, type StopReason } from "./generator";
+import { collapseMembers } from "./team";
 import type { MemberConfig, TeamConfig } from "./types";
 
 /** FNV-1a, 32 bit, base 36: a short, stable hash of a string. */
@@ -25,13 +26,8 @@ export function hashStr(s: string): string {
   return h.toString(36);
 }
 
-/** JSON with object keys sorted and undefined left out (so the same build always gives the same text). */
-export function stableJson(x: unknown): string {
-  if (x === null || typeof x !== "object") return JSON.stringify(x) ?? "null";
-  if (Array.isArray(x)) return `[${x.map(stableJson).join(",")}]`;
-  const o = x as Record<string, unknown>;
-  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`).join(",")}}`;
-}
+export { stableJson } from "./stableJson";
+import { stableJson } from "./stableJson";
 
 export const evalKeyOf = (parts: unknown) => hashStr(stableJson(parts));
 
@@ -66,6 +62,8 @@ export interface SavedSearch {
   fillerMaxRate?: number;
   /** The generated teams it started from (src/ui/genTeams.ts), so a resume starts from the same ones. */
   generated?: TeamConfig[];
+  /** The battles' base seed (a new one for each new search: user 2026-12-12); unset: the app's seed then. */
+  seed?: number;
   /** The UI's own extras (the progress chart's points, the last status). */
   ui?: unknown;
 }
@@ -126,7 +124,7 @@ export { keyOf };
  * cotton candy max; not the seed) and the team with its whole builds (bench fillers as the units they're played with).
  */
 export function matchupKey(setup: string, t: TeamConfig): string {
-  const members = t.members.map((m) => { if (!m?.filler) return m; const { filler: _f, ...rest } = m; void _f; return rest; });
+  const members = collapseMembers(t.members).map((m) => { if (!m?.filler) return m; const { filler: _f, ...rest } = m; void _f; return rest; });
   return `${setup}|${keyOf(t)}#${hashStr(stableJson({ ...t, members, meta: undefined, name: undefined }))}`;
 }
 
@@ -140,7 +138,8 @@ const storeBytes = (k: string, e: BenchEntry) => k.length * 2 + 96 + ((e.samples
 export class Matchups implements MatchupStore {
   readonly map = new Map<string, BenchEntry>();
   private bytes = 0;
-  constructor(readonly budget = 48_000_000) {}
+  readonly budget: number;
+  constructor(budget = 48_000_000) { this.budget = budget; }
   get(key: string) { return this.map.get(key); }
   put(key: string, e: BenchEntry) {
     const had = this.map.get(key);

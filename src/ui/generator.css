@@ -34,6 +34,8 @@
 .gen-badge.in { bottom: -6px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
 .gen-badge.in.filler { border-color: var(--ok); color: var(--text); }
 .gen-results li { padding-bottom: 4px; }
+/* the build parts a team depends on most (src/engine/partLoss.ts) */
+.gen-needs { flex-basis: 100%; }
 /* stability check (src/engine/genStable.ts) */
 .gen-stable-note { margin: 6px 0 0; }
 
@@ -95,3 +97,46 @@
 .gen-how-mode ul { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 3px; }
 .gen-fold > .gen-group > :is(p, .gen-gp, .gp-auto-box, .gen-aim-line) { flex-basis: 100%; }
 .generator .gen-sub-check { margin-left: 22px; }
+.generator .gen-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
+.generator .gen-parts .check-row { margin: 0; }
+
+/* search depth (src/ui/genDepth.ts) */
+.gen-depth-text { margin: 4px 0; }
+.gen-depth-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; margin: 4px 0; }
+.gen-depth-nums label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.gen-depth-nums label > span { min-width: 64px; }
+.gen-depth-nums small { color: var(--muted); }
+
+/* results by kind of team (src/engine/genGroups.ts), with how sure each is */
+.gen-types { display: flex; flex-direction: column; gap: 6px; }
+.gen-type { border-left: 3px solid var(--border); padding-left: 8px; }
+.gen-type:first-child { border-left-color: var(--accent); }
+.gen-types.apart { gap: 0; }
+.gen-types.apart .gen-type { border-left: 0; padding-left: 0; }
+.gen-share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.gen-type-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 2px 0; }
+.gen-results li.gen-variant { opacity: 0.92; }
+.gen-unit-diff { outline: 2px solid var(--warn); outline-offset: -1px; border-radius: 3px; }
+.gen-range { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; cursor: help; }
+.gen-range-track { position: relative; width: 70px; height: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; }
+.gen-range-bar { position: absolute; top: 2px; bottom: 2px; background: var(--muted); border-radius: 2px; opacity: 0.55; }
+.gen-range-dot { position: absolute; top: 0; width: 2px; height: 100%; margin-left: -1px; background: var(--text); }
+.gen-range-word { font-size: 10.5px; color: var(--muted); min-width: 30px; }
+.gen-range.solid .gen-range-bar { background: var(--ok); opacity: 0.8; }
+.gen-range.fair .gen-range-bar { background: var(--accent); opacity: 0.7; }
+.gen-range.rough .gen-range-word { font-style: italic; }
+
+/* builds next to the unit choice: several quick builds at once */
+.gen-build-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.gen-build-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 3px; border: 1px solid var(--border); border-radius: 4px; font-size: 12.5px; cursor: pointer; background: var(--surface-2); }
+.gen-build-chip.on { border-color: var(--accent); color: var(--text); }
+.gen-build-chip input { margin: 0; }
+.gen-build-rules > summary { cursor: pointer; margin: 4px 0; }
+
+/* the Builds grid (user 2026-12-21) */
+.generator .gen-build-grid { border-collapse: collapse; margin: 4px 0; }
+.generator .gen-build-grid th, .generator .gen-build-grid td { padding: 2px 10px 2px 0; text-align: left; vertical-align: middle; }
+.generator .gen-build-grid thead th { font-weight: 600; white-space: nowrap; }
+.generator .gen-build-grid tbody th { font-weight: normal; white-space: nowrap; cursor: help; }
+.generator .gen-build-grid .seg button { padding: 1px 6px; }
+.generator .gen-grid-quick { display: inline-flex; gap: 6px; margin-left: 8px; font-weight: normal; }

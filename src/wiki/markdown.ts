@@ -11,8 +11,22 @@
  * - `::diagram name`: one of the drawings in src/ui/WikiDiagrams.tsx
  *
  * Inline: `**bold**`, `*italic*`, `` `code` ``, `[text](#page-id)` or `[text](https://...)`, and the game-number
- * markers `{{m:1.526 s}}` (measured from game footage) and `{{g:600}}` (from the game's own data or help screen).
+ * markers `{{m:950 px/s}}` (measured from game footage) and `{{g:600}}` (from the game's own data or help screen).
+ *
+ * Battle time is counted in the game's ticks (40 a second). `{{t:61}}` writes "61 ticks" and shows it in seconds on
+ * hover; a marker whose value is "N ticks" (`{{g:61 ticks}}`) does the same. Durations the game itself states in
+ * seconds (a 15 s bind, the last 30 s, a special's charge time) stay in seconds.
  */
+
+/** Ticks per second of battle time: the game's own battle step. */
+export const TICKS_PER_SECOND = 40;
+/** "1.525 s" for 61 ticks. */
+export const tickSeconds = (n: number) => `${+(n / TICKS_PER_SECOND).toFixed(3)} s`;
+/** The seconds of a marker value that counts ticks ("61 ticks", "every 40 ticks"), else undefined. */
+export const factSeconds = (v: string) => {
+  const m = /(\d+) ticks?\b/.exec(v);
+  return m ? tickSeconds(Number(m[1])) : undefined;
+};
 
 export type FactKind = "m" | "g";
 export type Inline =
@@ -21,7 +35,8 @@ export type Inline =
   | { t: "b"; c: Inline[] }
   | { t: "i"; c: Inline[] }
   | { t: "link"; href: string; c: Inline[] }
-  | { t: "fact"; kind: FactKind; v: string };
+  | { t: "fact"; kind: FactKind; v: string }
+  | { t: "ticks"; n: number };
 
 export interface ListItem { c: Inline[]; sub?: { ordered: boolean; items: ListItem[] } }
 export type Block =
@@ -36,7 +51,7 @@ export type Block =
 /** "Turn order: SPD & the gauge" -> "turn-order-spd-the-gauge". */
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
-const INLINE = /`([^`]+)`|\{\{([mg]):([^}]+)\}\}|\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+const INLINE = /`([^`]+)`|\{\{([mg]):([^}]+)\}\}|\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)|\{\{t:(\d+)\}\}/g;
 
 export function parseInline(s: string): Inline[] {
   const out: Inline[] = [];
@@ -48,6 +63,7 @@ export function parseInline(s: string): Inline[] {
     else if (m[2] !== undefined) out.push({ t: "fact", kind: m[2] as FactKind, v: m[3]!.trim() });
     else if (m[4] !== undefined) out.push({ t: "b", c: parseInline(m[4]) });
     else if (m[5] !== undefined) out.push({ t: "i", c: parseInline(m[5]) });
+    else if (m[8] !== undefined) out.push({ t: "ticks", n: Number(m[8]) });
     else out.push({ t: "link", href: m[7]!, c: parseInline(m[6]!) });
     last = at + m[0].length;
   }
@@ -147,4 +163,4 @@ export function* inlines(blocks: Block[]): Generator<Inline> {
 
 /** The plain text of inline nodes (search, tests). */
 export const plain = (xs: Inline[]): string =>
-  xs.map((x) => (x.t === "text" || x.t === "code" || x.t === "fact" ? x.v : plain(x.c))).join("");
+  xs.map((x) => (x.t === "text" || x.t === "code" || x.t === "fact" ? x.v : x.t === "ticks" ? `${x.n.toLocaleString("en-US")} ticks` : plain(x.c))).join("");

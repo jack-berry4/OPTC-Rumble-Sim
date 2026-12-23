@@ -4,13 +4,14 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { listStages, loadRumbleRules, seasonInfo, stageAt, stageChangeTime, stageLabel as labelOf, stageRules, type GameStage, type RumbleRulesFile } from "../engine/gameRules";
-import type { GlobalRule } from "../engine/rules";
+import { gameRule, type GlobalRule } from "../engine/rules";
 import { Typed } from "./Typed";
 import { SourceSwitch, type Source } from "./SourceSwitch";
 
 export interface RuleSet { name: string; rules: GlobalRule[]; savedAt: number }
 const SETS_KEY = "rumble-sim-rule-sets-v1";
-/** The stage the rules were loaded from (not today's). */
+/** The stage the rules were loaded from (not today's); NONE = no season rules, only the game's last-30-s rule (user 2026-12-20). */
+const NONE = 0;
 const STAGE_KEY = "rumble-sim-rules-stage";
 const loadStage = (): number | undefined => { try { const v = localStorage.getItem(STAGE_KEY); return v ? Number(v) : undefined; } catch { return undefined; } };
 const saveStage = (id: number | undefined) => { try { if (id == null) localStorage.removeItem(STAGE_KEY); else localStorage.setItem(STAGE_KEY, String(id)); } catch { /* storage unavailable */ } };
@@ -44,12 +45,19 @@ export function RuleSets(props: {
 
   // the game's stage the rules came from (when not following today's)
   const pickedStage = stages.find((s) => s.id === stageId);
+  const none = !props.follow && stageId === NONE;
+  const value = none ? String(NONE) : props.follow || !pickedStage ? "" : String(pickedStage.id);
   const choose = (v: string) => {
     if (!file) return;
     if (!v) {
       if (!today) return;
       props.onFollow(true); setStageId(undefined); saveStage(undefined);
       props.onRules(stageRules(file, today).rules, `today's rules: ${stageLabel(today)}`);
+      return;
+    }
+    if (v === String(NONE)) {
+      props.onFollow(false); setStageId(NONE); saveStage(NONE);
+      props.onRules([gameRule("last30")], "none");
       return;
     }
     const st = stages.find((s) => String(s.id) === v);
@@ -59,8 +67,8 @@ export function RuleSets(props: {
   };
   // rules changed by hand: they're your own now
   const gameRules = file && (props.follow ? today : pickedStage);
-  const differs = !!gameRules && JSON.stringify(stageRules(file!, gameRules).rules) !== JSON.stringify(props.rules);
-  useEffect(() => { if (view === "game" && file && (differs || (!props.follow && !pickedStage))) setView("mine"); }, [differs, file]); // eslint-disable-line react-hooks/exhaustive-deps
+  const differs = none ? JSON.stringify(props.rules) !== JSON.stringify([gameRule("last30")]) : !!gameRules && JSON.stringify(stageRules(file!, gameRules).rules) !== JSON.stringify(props.rules);
+  useEffect(() => { if (view === "game" && file && (differs || (!props.follow && !pickedStage && !none))) setView("mine"); }, [differs, file]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = props.follow ? today : pickedStage;
 
   return (
@@ -69,18 +77,20 @@ export function RuleSets(props: {
       <SourceSwitch what="Rules" value={view}
         gameTitle="The rules of a Rumble stage, from the game's data (today's by default: they change with the game)"
         mineTitle="Rules you make or edit yourself, and your saved rule sets"
-        onChange={(v) => { setView(v); if (v === "game") choose(props.follow || !pickedStage ? "" : String(pickedStage.id)); else props.onFollow(false); }} />
+        onChange={(v) => { setView(v); if (v === "game") choose(value); else props.onFollow(false); }} />
       {view === "game" && file && (
         <>
           <div className="ed-row">
             <span>Stage</span>
-            <select value={props.follow || !pickedStage ? "" : String(pickedStage.id)} onChange={(e) => choose(e.target.value)}>
+            <select value={value} onChange={(e) => choose(e.target.value)}>
+              <option value={String(NONE)}>None (only the last 30 s rule)</option>
               {today && <option value="">Today's: {stageLabel(today)} (changes with the game)</option>}
               {stages.map((s) => <option key={s.id} value={s.id}>{stageLabel(s)}{s.id === today?.id ? " · today" : ""}</option>)}
             </select>
           </div>
           <div className="muted small">Stages change at 12:00 Japan time ({stageChangeTime()} your time). To change them, switch to My own.</div>
-          {shown && <div className="muted small rule-text"><Typed text={shown.text} /></div>}
+          {none && <div className="muted small rule-text">No season rules: only the game's own boost in the last 30 seconds.</div>}
+          {shown && !none && <div className="muted small rule-text"><Typed text={shown.text} /></div>}
         </>
       )}
       {view === "mine" && (

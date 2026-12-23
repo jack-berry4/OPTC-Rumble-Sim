@@ -40,17 +40,20 @@ function Formation() {
   );
 }
 
-/** The beat loop: a turn every 1.526 s, the next unit locked in a beat ahead from gauge + 1 s. */
+/** The beat loop: a turn every 61 ticks (1.525 s), the next unit locked in a beat ahead from the gauges at the beat. */
 function Beat() {
   const W = 360, left = 16, span = 330, beats = [0, 1, 2, 3];
   const X = (b: number) => left + (b / 3) * span;
   return (
-    <svg viewBox={`0 0 ${W} 120`} role="img" aria-label="A turn every 1.526 seconds; right after each beat the next unit is locked in from its gauge plus 1 second of growth">
+    <svg viewBox={`0 0 ${W} 120`} role="img" aria-label="A turn every 61 ticks (1.525 seconds); right after each beat the units are sorted by gauge, and at the next beat the first one that can act goes">
       <line x1={left} x2={left + span} y1={60} y2={60} className="wd-axis" />
       {beats.map((b) => (
         <g key={b}>
           <line x1={X(b)} x2={X(b)} y1={52} y2={68} className="wd-tick" />
-          <text x={X(b)} y={84} textAnchor="middle" className="wd-small">{b ? `${(b * 1.526).toFixed(3)} s` : "0 s"}</text>
+          <text x={X(b)} y={84} textAnchor="middle" className="wd-small">
+            <title>{`${+(b * 1.525).toFixed(3)} s of battle time`}</title>
+            {b * 61}
+          </text>
           <circle cx={X(b)} cy={60} r={5} className="wd-atk" />
         </g>
       ))}
@@ -64,9 +67,9 @@ function Beat() {
           <path d="M 0 0 L 10 5 L 0 10 z" className="wd-headfill" />
         </marker>
       </defs>
-      <text x={(X(0) + X(1)) / 2} y={18} textAnchor="middle" className="wd-small">locked: gauge + 1 s</text>
+      <text x={(X(0) + X(1)) / 2} y={18} textAnchor="middle" className="wd-small">sorted by gauge</text>
       <text x={(X(1) + X(2)) / 2} y={18} textAnchor="middle" className="wd-small">first free one goes</text>
-      <text x={left} y={108} className="wd-label">a beat = one unit's turn</text>
+      <text x={left} y={108} className="wd-label">tick number; a beat = one unit's turn, every 61 ticks</text>
     </svg>
   );
 }
@@ -131,10 +134,10 @@ function Ranges() {
   );
 }
 
-/** Knock-back: where the target can land. Schematic. */
+/** Knock-back: the target lands one tile straight back. Schematic. */
 function Knockback() {
   return (
-    <svg viewBox="0 0 360 140" role="img" aria-label="A knocked-back unit lands either one tile straight back, about 5 times in 13, or two rows back, about 8 times in 13">
+    <svg viewBox="0 0 360 110" role="img" aria-label="A knocked-back unit lands one tile straight back and stays stopped for 40 ticks from the hit">
       <defs>
         <marker id="wd-head2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" className="wd-headfill" />
@@ -148,14 +151,10 @@ function Knockback() {
       <text x={90} y={42} textAnchor="middle" className="wd-small">hit</text>
       <circle cx={240} cy={50} r={11} className="wd-ghost" />
       <path d="M 154 50 L 224 50" className="wd-arrow" markerEnd="url(#wd-head2)" />
-      <text x={240} y={80} textAnchor="middle" className="wd-label">1 tile back</text>
-      <text x={240} y={93} textAnchor="middle" className="wd-small">about 5 in 13</text>
-      <circle cx={320} cy={112} r={11} className="wd-ghost" />
-      <path d="M 150 60 Q 230 128 304 112" className="wd-arrow" markerEnd="url(#wd-head2)" />
-      <text x={228} y={134} textAnchor="middle" className="wd-label">or 2 rows back</text>
-      <text x={320} y={92} textAnchor="middle" className="wd-small">about 8 in 13</text>
-      <text x={8} y={100} className="wd-small">A = attacker, T = target</text>
-      <text x={8} y={113} className="wd-small">dashed = where T can land</text>
+      <text x={240} y={80} textAnchor="middle" className="wd-label">1 tile straight back</text>
+      <text x={240} y={93} textAnchor="middle" className="wd-small">stopped 40 ticks from the hit</text>
+      <text x={8} y={84} className="wd-small">A = attacker, T = target</text>
+      <text x={8} y={97} className="wd-small">dashed = where T lands</text>
     </svg>
   );
 }
@@ -170,8 +169,8 @@ function Queue() {
   ];
   const l = 54, k = 1.2;
   return (
-    <svg viewBox="0 0 360 142" role="img" aria-label="Units sorted by gauge plus 1 second; the first one that can act goes, a unit under attack is skipped and keeps its gauge">
-      <text x={l} y={11} className="wd-label">gauge + 1 s of growth (example)</text>
+    <svg viewBox="0 0 360 142" role="img" aria-label="Units sorted by gauge at the last beat; the first one that can act goes, a unit under attack is skipped and keeps its gauge">
+      <text x={l} y={11} className="wd-label">gauge at the last beat (example)</text>
       {rows.map((r, n) => {
         const y = 22 + n * 28;
         return (

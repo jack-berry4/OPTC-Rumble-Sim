@@ -20,6 +20,7 @@ enemy they attacked last**, if that enemy is free and can be reached. Only then 
 
 ## Specials and heals
 
-A unit with a full special bar picks its target the same way, walks up and fires the special on arriving. The
+A unit with a full special bar picks its target the same way, walks up and fires the special on arriving (the battle
+clock is stopped while it does). The
 special's effects then choose their own targets (see [Specials](#specials)). A heal goes to the free teammate with the
 lowest HP share (see [Actions](#actions)).

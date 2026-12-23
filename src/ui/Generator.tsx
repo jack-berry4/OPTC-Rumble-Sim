@@ -13,20 +13,27 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import "./generator.css";
 import type { UnitDb } from "../data/unitDb";
 import { vsHalves } from "../data/vs";
-import { aimQuantile, MAX_RUNS, memberKey, quantileStats, type Aim, type GenOptions, type Measured } from "../engine/generator";
+import { aimQuantile, memberKey, quantileStats, type Aim, type GenOptions, type Measured } from "../engine/generator";
 import { mergeSweeps } from "../engine/gpSweep";
 import { deathSpecialVariants, isSupportRecruit, mainCopies, maybeSupportRecruit, pickFillers } from "../engine/genPool";
 import { evalKeyOf } from "../engine/genState";
-import { variantTeams } from "../engine/genStable";
+import { engineChoice } from "./engineChoice";
+import { ALL_PARTS, EXTRA_PARTS, PART_EFFECT, robustTeams, ROBUST_SLOTS, variantTeams, type PartsArg, type ShiftPart } from "../engine/genStable";
+import { defaultGrid, GRID_HELP, GRID_NAMES, GRID_PARTS, GRID_VERSION, gridSummary, maxMember, maxParts, partsWith, type BuildChoice, type BuildGrid } from "../engine/buildChoice";
 import { GENERATED_START, generatedStarts, plainTeam, stabilityText } from "./genTeams";
 
-import { META_SINCE, metaScore, metaTemplates, metaUnits, newerThanMeta } from "../engine/meta";
+import { metaRank, metaTemplates, newerThanMeta } from "../engine/meta";
+import { baseTemplates } from "../engine/baseTeams";
+import { unitsOfLevel, type UnitLevel } from "../engine/unitLevels";
 import type { GlobalRule } from "../engine/rules";
+import { LOSS_NAME, partLeaders, teamNeeds, type LossPart, type TeamNeed } from "../engine/partLoss";
 import { applyPreset, atLeastPreset, type PresetDef } from "../engine/stats";
 import type { SavedTeam } from "../engine/teamCode";
 import type { GpAt, MemberConfig, TeamConfig } from "../engine/types";
 import type { RunModeOptions, WinRateSummary } from "../sim/simulate";
-import { GenHow, GenProgressView, GenTeam } from "./GenProgress";
+import { GenHow, GenProgressView, GenTeam, RangeBar, certaintyOf } from "./GenProgress";
+import { coreUnits, groupTeams, kindShape, SHARE_DEFAULT, SHARES, unitIds } from "../engine/genGroups";
+import { clampDepth, DEPTHS, describeDepth, FROM_EFFORT, roundBattles, timeFor, type Depth, type DepthId } from "./genDepth";
 import { forgetSearch, getRunState, showSaved, startRun, stopRun, switchMode, useGenRun, type Pool, type RunSetup } from "./genRun";
 import type { GpSeasonRules } from "../engine/gp";
 import { simPool } from "./simPool";
@@ -35,18 +42,24 @@ import { fmtTime, MiniTeam } from "./GpParty";
 import { GpTimingLine } from "./GpPanel";
 import { colorClass, DefaultBuild, FloatingPop, UnitSearch, UnitSettings, withDefaultBuild } from "./TeamEditor";
 import { UnitThumb } from "./UnitThumb";
+import { InvestNeeds, type InvestMatchup } from "./InvestPanel";
+import { buildDiff, canInvest, fullBuild } from "../engine/invest";
 
 const GEN_KEY = "rumble-sim-generator-v2";
+/** "What if my box were fully built?": per mode, the best team before it (src/ui/InvestPanel.tsx). */
+const WHATIF_KEY = "rumble-sim-gen-whatif-v1";
+interface WhatIf { fit?: number; n?: number; team?: TeamConfig }
 /**
- * available: every unit, or only My box; search: every available unit, or only the relevant ones; preset: the quick
+ * available: every unit, or only My box; search: how wide a pool of them (unitLevels.ts: the most relevant, every unit
+ * with a chance, every unit with a Rumble kit); preset: the quick
  * build (by name) for units whose build isn't known ("" = the default build); lowDeath: also try death-special units at
  * a low level (all units: level 1; box: an extra low-level copy, with its real build: genPool.ts).
  */
 interface GenSettings {
-  available: "all" | "box"; search: "all" | "meta"; preset: string; lowDeath: boolean; step: number; final: number;
+  available: "all" | "box"; search: UnitLevel; preset: string; lowDeath: boolean; step: number; final: number;
   /** Illegal units count their real cost (they cost 0 otherwise: user 2026-12-09, shown only when some are used). */
   enforceCost?: boolean;
-  /** Units never used, even in the box or among the relevant ones (user, 2026-11-24). */
+  /** Units never used, even in the box (user, 2026-11-24). */
   exclude: number[];
   /** Death-special units NOT tried at low level (user, 2026-12-01); a 6★ id also covers its 5★ form. */
   lowExclude?: number[];
@@ -72,6 +85,10 @@ interface GenSettings {
    * quickly, then better ones the longer it runs).
    */
   effort: "quick" | "more" | "until";
+  /** How deep it searches (src/ui/genDepth.ts; user 2026-12-12); unset: from `effort`. */
+  depth?: DepthId;
+  /** The numbers of the Custom depth. */
+  custom?: Partial<Depth>;
   /** Bench fillers (src/engine/fillers.ts), support recruits (cost 1, no Rumble special) among them: only when ticked
    *  (user, 2026-11-30 / 2026-12-01). */
   supports: boolean;
@@ -93,12 +110,42 @@ interface GenSettings {
   gpPasses?: number;
   /** Grand Party: generate this match's team, or all 3 teams one after another (user 2026-12-01). */
   gpScope?: "one" | "all";
-  /** Max runs per battle (user 2026-12-04): the most battles any team plays against one setup, over every search. */
+  /** Older Max runs per battle setting (user 2026-12-04); now part of the depth (genDepth.ts `maxRuns`, user 2026-12-12). */
   maxRuns?: number;
-  /** Check the top teams with slightly changed builds (user 2026-12-04; default on). */
+  /**
+   * Steady teams (default on): the top teams are checked with slightly changed builds (user 2026-12-04), and every
+   * team is ranked with builds a little off in most battles (genStable.ts ROBUST_SLOTS); one setting for both (user
+   * 2026-12-12: "combine it / pair it with the stability checkbox").
+   */
   stable?: boolean;
+  /**
+   * The build parts steady teams change (user 2026-12-12: a checkbox for each). Unset: the usual four (SHIFT_PARTS);
+   * sockets, level, LLB and keys only when ticked.
+   */
+  varyParts?: ShiftPart[];
+  /**
+   * Steady teams change your team's builds too (user 2026-12-12: "a checkbox to also vary the attackers teams units
+   * too"). Unset: yes with all units; with My box, from the older `stableKeepBox` (default: your box builds stay).
+   */
+  varyMine?: boolean;
   /** With units from My box: the stability check keeps your units' builds as they are (only the opponent's change). */
   stableKeepBox?: boolean;
+  /** The quick builds units without a box build are tried at (labels; several at once). Unset: `preset` alone. */
+  buildsOn?: string[];
+  /** Box units: their box builds (default), or the ticked quick builds like any unit (user 2026-12-12). */
+  boxBuilds?: "box" | "preset";
+  /** New battles (a new seed) for each new search (default on, user 2026-12-12); off: the app's seed. */
+  randomSeed?: boolean;
+  /** The results: how many units teams share to be listed as one kind (default 6; 8: every team on its own). */
+  kindShare?: number;
+  /** Older (2026-12-21, briefly): the opponent's unconfirmed build parts at their maximum; now in `builds`. */
+  oppMax?: boolean;
+  /**
+   * The Builds section (user 2026-12-21): each part of each side held at max, as entered, or varied in the steady-teams
+   * battles (src/engine/buildChoice.ts). Unset, or saved by an older version (`buildsV`): the defaults.
+   */
+  builds?: BuildGrid;
+  buildsV?: number;
 }
 
 /** What the generator needs from the full Grand Party (docs/GP_FULL_PLAN.md section 5). */
@@ -125,12 +172,10 @@ export interface GenGpParty {
   full?: { onMatch: (k: number) => void; onPlan: (k: number, at: GpAt | null) => void; onDone: () => void };
 }
 const DEFAULT_GEN: GenSettings = {
-  available: "all", search: "meta", preset: "", lowDeath: true, step: 24, final: 400, exclude: [], include: [], tries: 1, sure: 0.5,
+  available: "all", search: "core", preset: "", lowDeath: true, step: 24, final: 400, exclude: [], include: [], tries: 1, sure: 0.5,
   floor: "", lowStar: "", lowStarF2p: "", effort: "more", supports: false, fillerRates: {}, targetOn: false, targetPct: 90, targetScore: 0,
-  maxRuns: MAX_RUNS, stable: true,
+  stable: true,
 };
-/** Kicks after the first result per effort setting (src/engine/generator.ts). */
-const KICKS: Record<GenSettings["effort"], number> = { quick: 0, more: 4, until: Infinity };
 /** Suggested match counts (any number can be typed). */
 const TRIES = [1, 2, 3, 5, 10];
 /** Chances shown next to each result (the team's score at each, for the chosen match count). */
@@ -146,11 +191,14 @@ const matches = (n: number) => `${n} ${n === 1 ? "match" : "matches"}`;
 const aimText = (a: Aim) => `the score you reach at least once in ${matches(a.tries)}, ${pctOf(a.sure)} of the time`;
 /** The same target as a single match's chance of beating it: 1 - (1 - sure)^(1/N). */
 const oneMatch = (a: Aim) => 1 - aimQuantile(a);
-/** Searching every unit: the relevant ones, the teams' and this many more (newest first), so the run stays practical. */
-const ALL_UNITS_EXTRA = 200;
 const load = <T,>(k: string, d: T): T => { try { const r = localStorage.getItem(k); return r ? { ...d, ...JSON.parse(r) } as T : d; } catch { return d; } };
-/** Saved settings from before: "only those on Nydato's sheet" is now "only the relevant ones". */
-const loadGen = (): GenSettings => { const g = load(GEN_KEY, DEFAULT_GEN); return (g.search as string) === "sheet" ? { ...g, search: "meta" } : g; };
+/** The three pools' names (user, 2026-12-18). */
+const LEVEL_NAMES: Record<UnitLevel, string> = { core: "Most relevant", wide: "Wider", all: "All" };
+/** Saved settings from before had one list of relevant units ("meta", or Nydato's "sheet"): a box gets the wider pool. */
+const loadGen = (): GenSettings => {
+  const g = load(GEN_KEY, DEFAULT_GEN);
+  return g.search in LEVEL_NAMES ? g : { ...g, search: g.available === "box" ? "wide" : "core" };
+};
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
 export function GeneratorPanel(props: {
@@ -159,6 +207,8 @@ export function GeneratorPanel(props: {
   atk: TeamConfig;
   def: TeamConfig;
   rules: GlobalRule[];
+  /** The rules in use in a word or two ("today's", "none", "custom"), and the whole list for the tooltip (user 2026-12-20). */
+  rulesInfo?: { label: string; title: string };
   modeOpts: RunModeOptions;
   assault: boolean;
   seed: number;
@@ -166,6 +216,8 @@ export function GeneratorPanel(props: {
   saved: SavedTeam[];
   recent: MemberConfig[];
   onUse: (t: TeamConfig, title: string) => void;
+  /** "Check investments": open the Investment Test with this team against the opponent. */
+  onInvest?: (m: Omit<InvestMatchup, "mode">) => void;
   /** `vs`: the opponent it was tested against (kept with the saved team). */
   onSave: (t: TeamConfig, title: string, vs?: TeamConfig) => void;
   /** The box in use (My Boxes) and its name. */
@@ -173,6 +225,8 @@ export function GeneratorPanel(props: {
   boxName: string;
   /** Open My Boxes. */
   onEditBox: () => void;
+  /** Open the unit tier list (the relevant units). */
+  onTiers?: () => void;
   /** The game mode: each mode has its own saved search; switching stops a run (it was for the other mode's opponent). */
   mode: string;
   /** Whether it's running (the app warns before what would stop it). */
@@ -195,6 +249,18 @@ export function GeneratorPanel(props: {
   const setSt = (p: Partial<GenSettings>) => setStRaw((s) => { const n = { ...s, ...p }; try { localStorage.setItem(GEN_KEY, JSON.stringify(n)); } catch { /* storage unavailable */ } return n; });
   const run = useGenRun();
   const mine = run.mode === props.mode;
+  // "What if my box were fully built?" (user 2026-12-21): the same search with every box unit at its full build; the
+  // best team found before it, to compare (kept per mode until a normal search runs)
+  const [whatIfAll, setWhatIfAll] = useState<Record<string, WhatIf | undefined>>(() => { try { return JSON.parse(localStorage.getItem(WHATIF_KEY) ?? "{}"); } catch { return {}; } });
+  const whatIf = whatIfAll[props.mode];
+  const whatIfRef = useRef(false);
+  const setWhatIf = (w: WhatIf | undefined) => setWhatIfAll((a) => { const n = { ...a, [props.mode]: w }; try { localStorage.setItem(WHATIF_KEY, JSON.stringify(n)); } catch { /* storage unavailable */ } return n; });
+  const boxMain = useMemo(() => mainCopies(box), [box]);
+  /** "Check investments": this team (with your leader and cotton candy cap) against the opponent searched against. */
+  const checkInvest = (t: TeamConfig, title: string) => props.onInvest?.({
+    atk: { ...t, maxCc: props.atk.maxCc, ...(props.atk.leader ? { leader: props.atk.leader } : {}) },
+    def: maxParts(db, props.def, maxDef), rules: props.rules, modeOpts: props.modeOpts, seed: props.seed, title,
+  });
   const running = mine && run.running;
   const { onRunning } = props;
   useEffect(() => onRunning?.(running), [running, onRunning]);
@@ -203,25 +269,21 @@ export function GeneratorPanel(props: {
 
   const defaultBuild = useContext(DefaultBuild);
   const preset = props.presets.find((p) => p.label === st.preset) ?? defaultBuild ?? props.presets.at(-1);
-  // the relevant units for this mode (a VS unit: both halves), and every unit released since the site's ratings
+  // the ticked quick builds (several at once: user 2026-12-12), in the presets' order; the last is each unit's main
+  // build, the others are tried as more builds of the same unit
+  const ticked = props.presets.filter((p) => (st.buildsOn?.length ? st.buildsOn.includes(p.label) : p.label === preset?.label));
+  const mainPreset = ticked.at(-1) ?? preset;
+  const otherPresets = ticked.slice(0, -1);
+  // the units of each level for this mode; the ones released since the site's ratings are tried first
   const side = props.assault ? "assault" : "atk";
-  const newer = useMemo(() => db.all.filter((u) => newerThanMeta(u)).map((u) => u.id), [db]);
-  const listed = useMemo(() => new Set([...[...metaUnits(side)].flatMap((id) => vsHalves(db, id)), ...newer]), [db, newer, side]);
-  const newerIds = useMemo(() => new Set(newer), [newer]);
-  /** The units it may use (available, then the search filter), with how many the filter leaves out. */
-  const { candidates: baseCandidates, left, capped } = useMemo(() => {
-    const avail = st.available === "box"
-      ? [...new Set(box.filter((m) => !m.boss).map((m) => m.unitId))]
-      : db.all.filter((u) => !u.name.startsWith("[") && u.id < 5013).map((u) => u.id);
-    const searched = st.search === "meta" ? avail.filter((id) => listed.has(id)) : avail;
-    // every unit: the relevant ones and the teams' first, then the newest
-    if (st.available === "all" && st.search === "all") {
-      const first = new Set([...listed, ...props.saved.flatMap((s) => s.team.members.map((m) => m?.unitId)), ...props.atk.members.map((m) => m?.unitId)].filter((x): x is number => x != null));
-      const rest = searched.filter((id) => !first.has(id)).sort((a, b) => b - a).slice(0, ALL_UNITS_EXTRA);
-      return { candidates: [...searched.filter((id) => first.has(id)), ...rest], left: avail.length - searched.length, capped: searched.length - first.size - rest.length };
-    }
-    return { candidates: searched, left: avail.length - searched.length, capped: 0 };
-  }, [st.available, st.search, box, db, listed, props.saved, props.atk]);
+  const newerIds = useMemo(() => new Set(db.all.filter((u) => newerThanMeta(u)).map((u) => u.id)), [db]);
+  const levels = useMemo(() => ({ core: unitsOfLevel(db, "core", side), wide: unitsOfLevel(db, "wide", side), all: unitsOfLevel(db, "all", side) }), [db, side]);
+  /** The available units; those the chosen level holds are tried. */
+  const available = useMemo(() => (st.available === "box"
+    ? [...new Set(box.filter((m) => !m.boss).map((m) => m.unitId))]
+    : db.all.filter((u) => !u.name.startsWith("[") && u.id < 5013).map((u) => u.id)), [st.available, box, db]);
+  const inLevel = useMemo(() => ({ core: available.filter((id) => levels.core.has(id)), wide: available.filter((id) => levels.wide.has(id)), all: available.filter((id) => levels.all.has(id)) }), [available, levels]);
+  const baseCandidates = inLevel[st.search];
   // left out / also used units (whatever the filters above say)
   // the full GP: units of your other teams are left out unless kept (their own list, user 2026-12-01)
   const gpKeep = useMemo(() => new Set(st.gpKeep ?? []), [st.gpKeep]);
@@ -252,11 +314,30 @@ export function GeneratorPanel(props: {
     return [...ids].map((id) => db.byId.get(id)?.name ?? `#${id}`);
   }, [candidates, included, box, db, excluded]);
   /** "Enforce cost limits?": illegal units count their real cost. */
-  const costed = (m: MemberConfig): MemberConfig => (st.enforceCost && m.illegal ? { ...m, realCost: true } : m);
+  const costed = (m0: MemberConfig): MemberConfig => {
+    // your team's parts held at max (Builds)
+    const m = maxAtk.length ? maxMember(db.byId.get(m0.unitId), m0, maxAtk) : m0;
+    return st.enforceCost && m.illegal ? { ...m, realCost: true } : m;
+  };
 
   const aim: Aim = { tries: Math.max(1, Math.round(st.tries ?? 1)), sure: st.sure ?? 0.5 };
+  // how deep it searches: a named depth, or Custom numbers
+  const depthId: DepthId = st.depth ?? FROM_EFFORT[st.effort ?? "more"] ?? "normal";
+  // steady teams and held parts: the Builds grid
+  // (the Builds grid: each part of each side at max, as entered or varied; unset: from the older settings)
+  const grid: BuildGrid = st.builds && st.buildsV === GRID_VERSION ? st.builds : defaultGrid();
+  const setCell = (side: "atk" | "def", p: ShiftPart, c: BuildChoice) => setSt({ buildsV: GRID_VERSION, builds: { ...grid, [side]: { ...grid[side], [p]: c } } });
+  const setColumn = (side: "atk" | "def", c: BuildChoice) => setSt({ buildsV: GRID_VERSION, builds: { ...grid, [side]: Object.fromEntries(ALL_PARTS.map((p) => [p, c])) } });
+  const varyAtk = partsWith(grid.atk, "vary"), varyDef = partsWith(grid.def, "vary");
+  const maxAtk = partsWith(grid.atk, "max"), maxDef = partsWith(grid.def, "max");
+  const D: Depth = depthId === "custom" ? clampDepth({ ...DEPTHS.normal, ...(st.maxRuns ? { maxRuns: st.maxRuns } : {}), ...st.custom }) : DEPTHS[depthId];
+  /** Changing a number makes the depth Custom, starting from the shown one. */
+  const setNum = (k: keyof Depth, v: number) => setSt({ depth: "custom", custom: { ...D, ...st.custom, ...(depthId === "custom" ? {} : D), [k]: v } });
+  // a round's teams: ~250 single changes, more with several builds per unit (the shortlist's other builds)
+  const roundTeams = Math.round(250 * (1 + 0.9 * Math.max(0, ticked.length - 1)));
+  const perRound = roundBattles(D, roundTeams);
   /** Units, builds and the search's options (genRun.ts runs it). */
-  const prepare = async (setPrep: (s: string | undefined) => void): Promise<RunSetup> => {
+  const prepare = async (setPrep: (s: string | undefined) => void, runSeed?: number): Promise<RunSetup> => {
     const ids = candidates;
     const boxDs = st.available === "box" && (st.lowDeath || st.lowInclude?.length) ? box.filter((m) => !m.boss).map((m) => m.unitId) : [];
     setPrep(`Loading ${ids.length} units' details…`);
@@ -273,20 +354,32 @@ export function GeneratorPanel(props: {
     const floorP = st.floor ? props.presets.find((x) => x.label === st.floor) : undefined;
     const lowP = st.lowStar ? props.presets.find((x) => x.label === st.lowStar) : undefined;
     const lowF2pP = st.lowStarF2p ? props.presets.find((x) => x.label === st.lowStarF2p) : undefined;
-    const buildOf = (id: number): MemberConfig => {
+    // a box unit uses its box build unless "the builds ticked" is chosen for box units (user 2026-12-12)
+    const knownOf = (id: number) => (st.boxBuilds === "preset" ? undefined : main.get(id));
+    const buildOf = (id: number, p: PresetDef | undefined = mainPreset): MemberConfig => {
       const set = setBy.get(id);
       if (set) return set;
       const rec = db.byId.get(id)!;
-      const known = main.get(id);
+      const known = knownOf(id);
+      // what if the box were fully built: every unit at its full build
+      if (whatIfRef.current) return fullBuild(rec, known ?? { unitId: id }, props.atk.maxCc);
       // free-to-play 5★-and-below units: their own build if set, else the 5★-and-below one
       const lp = lowStarUnit(rec) ? (rec.farmable && lowF2pP ? lowF2pP : lowP) : undefined;
       let m = lp
         ? (known ? atLeastPreset(rec, known, lp, props.atk.maxCc) : applyPreset(rec, { unitId: id }, lp))
-        : known ?? (preset ? applyPreset(rec, { unitId: id }, preset) : { unitId: id });
+        : known ?? (p ? applyPreset(rec, { unitId: id }, p) : { unitId: id });
       if (floorP) m = atLeastPreset(rec, m, floorP, props.atk.maxCc);
       return m;
     };
-    const members = ids.map(buildOf).map(costed);
+    const members = ids.map((id) => buildOf(id)).map(costed);
+    // the other ticked builds (user 2026-12-12: e.g. every unit at Lv 99 and at Lv 120): for units that take a quick
+    // build (not a box build, a build set under Also use or a 5★-and-below build), each a different unit build
+    const extraBuilds = otherPresets.length ? members.flatMap((m0) => {
+      const rec = db.byId.get(m0.unitId)!;
+      if (setBy.has(m0.unitId) || knownOf(m0.unitId) || (lowStarUnit(rec) && (lowP || lowF2pP))) return [];
+      const seen = new Set([memberKey(m0)]);
+      return otherPresets.map((p) => costed(buildOf(m0.unitId, p))).filter((m) => { const k = memberKey(m); if (seen.has(k)) return false; seen.add(k); return true; });
+    }) : [];
     const lowOff = new Set(st.lowExclude ?? []);
     const lowOpts = { available: st.available, box: box.filter((m) => !m.boss), main };
     const lowForce = (st.lowInclude ?? []).filter((id) => !excluded.has(id));
@@ -295,14 +388,17 @@ export function GeneratorPanel(props: {
       ...deathSpecialVariants(db, lowForce, { ...lowOpts, force: new Set(lowForce) }),
     ].filter((m, i, a) => a.findIndex((x) => memberKey(x) === memberKey(m)) === i);
     const variants = [...lowCopies, ...included.filter((x) => x.mode === "extra" && !excluded.has(x.m.unitId)).map((x) => x.m)].map(costed);
-    const supports = supportIds.filter((id) => isSupportRecruit(db.byId.get(id))).map(buildOf).map(costed);
+    const supports = supportIds.filter((id) => isSupportRecruit(db.byId.get(id))).map((id) => buildOf(id)).map(costed);
     // bench fillers only with "support recruits and bench fillers" ticked (user 2026-12-01)
     const fillers = st.supports ? pickFillers(db, members, supports, POOL_FILLERS, props.atk.maxCc) : [];
     // the opponent's and both leaders' records go to every job; each team adds its own
     const fixedRecs = [...props.def.members.filter((m): m is MemberConfig => !!m).map((m) => m.unitId), ...(props.atk.leader ? [props.atk.leader.member.unitId] : []), ...(props.def.leader ? [props.def.leader.member.unitId] : [])]
       .map((id) => db.byId.get(id)).filter((r) => !!r);
-    const { atk, rules, seed } = props;
-    let { def } = props;
+    const { atk, rules } = props;
+    // the search's own seed (a new one per search: genRun.ts), else the app's
+    const seed = runSeed ?? props.seed;
+    // the opponent's parts held at max (Builds)
+    let def = maxParts(db, props.def, maxDef);
     let modeOpts = props.modeOpts;
     const gpp = props.gpParty;
     let ctx: GpMatchContext | undefined;
@@ -330,30 +426,49 @@ export function GeneratorPanel(props: {
         ? { fit: s.score.sum, sq: s.score.sumSq, samples: s.score.sample, ...(s.score.bench ? { bench: s.score.bench } : {}), ...(benchIn ? { benchIn } : {}) }
         : { fit: (s.gpScore ?? s.attackerWins) + 0.001 * (s.avgAttackersLeft - s.avgDefendersLeft) * s.battles, sq: s.attackerWins, ...(benchIn ? { benchIn } : {}) };
     };
+    // steady teams: on when any part of either side varies, each side its own parts (support recruits follow their
+    // team's column like any unit: user 2026-12-21); not with the GP special timing search (its sweeps play the builds
+    // as entered, and their results are kept as the teams' measurements)
+    const steady = varyAtk.length + varyDef.length > 0;
+    const partsArg: PartsArg = { atk: varyAtk, def: varyDef };
+    // ("v2": near and anywhere changes, Limit Break in three values, the main special: user 2026-12-21)
+    const partsKey = `v2|atk:${varyAtk.join(",")}|def:${varyDef.join(",")}`;
+    const robust = steady && !props.gpSweepAt;
+    /** Several jobs' fitness sums as one (their battles together). */
+    const sumFits = (xs: ReturnType<typeof fitOf>[]): ReturnType<typeof fitOf> => {
+      const out: { fit: number; sq: number; samples?: number[]; bench?: number[]; benchIn?: number[] } = { fit: 0, sq: 0 };
+      for (const x of xs) {
+        out.fit += x.fit; out.sq += x.sq;
+        if ("samples" in x && x.samples) out.samples = [...(out.samples ?? []), ...x.samples];
+        if ("bench" in x && x.bench) out.bench = [...(out.bench ?? []), ...x.bench];
+        if (x.benchIn) out.benchIn = x.benchIn.map((v, i) => v + (out.benchIn?.[i] ?? 0));
+      }
+      return out as ReturnType<typeof fitOf>;
+    };
     const recsOf = (...ts: TeamConfig[]) => [...fixedRecs, ...ts.flatMap((t) => t.members.filter((m): m is MemberConfig => !!m).map((m) => db.byId.get(m.unitId)!))];
     // the battle setup without the seed (max runs per battle: the same setup on another seed counts too)
-    const setupParts = { mode: props.mode, def, rules, modeOpts, leader: atk.leader ?? null, maxCc: atk.maxCc ?? null, assault: props.assault };
+    // (the Classic engine's battles are kept apart from the current one's; current keys stay as they were)
+    const setupParts = { ...(engineChoice() === "classic" ? { engine: "classic" } : {}), ...(whatIfRef.current ? { whatIf: true } : {}), mode: props.mode, def, rules, modeOpts, leader: atk.leader ?? null, maxCc: atk.maxCc ?? null, assault: props.assault, ...(robust ? { robust: [ROBUST_SLOTS.join(","), partsKey] } : {}) };
     return {
       mode: props.mode,
       evalKey: evalKeyOf({ ...setupParts, seed }),
       setupKey: evalKeyOf(setupParts),
-      record: {
+      record: whatIfRef.current ? undefined : {
         mode: props.mode, assault: props.assault, fromBox: st.available === "box", ...(st.available === "box" ? { boxName: props.boxName } : {}),
         opponent: def.meta?.title || def.members.find((m) => m?.boss)?.boss?.name || (props.assault ? "boss team" : "opponent"),
         vs: plainTeam(def),
       },
       // the stability check: the team and the opponent with slightly changed builds (src/engine/genStable.ts)
-      ...(st.stable !== false ? {
+      ...(steady ? {
         makeStability: (p: Pool): GenOptions["stability"] => ({
           run: async (t, v, n) => {
-            // box builds as they are: your box units stay, a support recruit (not yours) still changes
-            const keep = st.available === "box" && st.stableKeepBox !== false ? (m: MemberConfig) => !isSupportRecruit(db.byId.get(m.unitId)) : undefined;
-            const vt = variantTeams(db, atk.leader ? { ...t, leader: atk.leader } : t, def, v, keep);
+            const vt = variantTeams(db, atk.leader ? { ...t, leader: atk.leader } : t, def, v, undefined, partsArg);
             const s = await p.run({ atk: vt.atk, def: vt.def, battles: n, seed, rules, vary: "all", start: 0, step: 1, units: recsOf(vt.atk), modeOpts });
             return fitOf(s).fit;
           },
         }),
       } : {}),
+      robust,
       variantKeys: lowCopies.map(memberKey),
       fillerKeys: fillers.map(memberKey),
       fillerPool: fillers,
@@ -362,13 +477,23 @@ export function GeneratorPanel(props: {
         db,
         pool: members,
         variants,
+        builds: extraBuilds,
         fillers,
         // the base teams, the ones these units can field first; the shortlist by the site's unit ratings (units newer
-        // than the ratings first: they couldn't be rated)
-        templates: metaTemplates(side, new Set(members.map((m) => m.unitId)), 40, def.members.map((m) => m?.boss?.name ?? "")),
+        // than the ratings first: they couldn't be rated; the ones it dropped last)
+        // + the lab's base-team library first (src/engine/baseTeams.ts: strong teams for many kinds of box, picked by
+        // the units you have and, attacking, by how like the opponent is to the single matches they were found against)
+        templates: [
+          ...(side === "assault" ? [] : baseTemplates(side, new Set(members.map((m) => m.unitId)), side === "atk" ? def : undefined, 20)),
+          ...metaTemplates(side, new Set(members.map((m) => m.unitId)), 40, def.members.map((m) => m?.boss?.name ?? "")),
+        ],
         templateSource: "base team",
-        rank: (m: MemberConfig) => metaScore(side, m.unitId) ?? (newerIds.has(m.unitId) ? 1 : -1),
-        kicks: KICKS[st.effort ?? "more"],
+        rank: (m: MemberConfig) => metaRank(side, m.unitId, newerIds),
+        kicks: D.kicks,
+        patience: D.patience,
+        grow: D.grow,
+        keepShare: D.keep / 100,
+        roundMax: D.max,
         teams: [
           { title: "your team", team: atk },
           // teams found by earlier runs (generated teams of the same kind: from the box or from every unit)
@@ -376,10 +501,10 @@ export function GeneratorPanel(props: {
           ...props.saved.filter((s) => !s.team.members.some((m) => m?.boss)).slice(0, 30).map((s) => ({ title: s.title || "saved team", team: s.team })),
         ],
         maxCc: atk.maxCc,
-        maxRuns: st.maxRuns ?? MAX_RUNS,
+        maxRuns: D.maxRuns,
         seed,
-        step: st.step,
-        final: st.final,
+        step: D.step,
+        final: D.final,
         winRate: !props.assault,
         ...(props.assault ? { aim } : {}),
         fillerMaxRate: fillerRate / 100,
@@ -399,15 +524,36 @@ export function GeneratorPanel(props: {
           },
         }),
       } : {}),
-      // `at`: a measurement shared from a search on another seed goes on with its own
+      // `at`: a measurement shared from a search on another seed goes on with its own. Builds a little off (on by
+      // default): battle i plays ROBUST_SLOTS[i % 9]'s setup, one job per slot, summed
       makeEvaluate: (p) => (teams, from, count, at) => Promise.all(teams.map(async (t) => {
         const team = atk.leader ? { ...t, leader: atk.leader } : t;
-        const s = await p.run({ atk: team, def, battles: from + count, seed: at ?? seed, rules, vary: "all", start: from, step: 1, units: recsOf(t), modeOpts });
-        return fitOf(s);
+        if (!robust) {
+          const s = await p.run({ atk: team, def, battles: from + count, seed: at ?? seed, rules, vary: "all", start: from, step: 1, units: recsOf(t), modeOpts });
+          return fitOf(s);
+        }
+        const K = ROBUST_SLOTS.length;
+        const parts = await Promise.all(Array.from({ length: K }, (_, k) => {
+          const first = from + (((k - from) % K) + K) % K;
+          if (first >= from + count) return undefined;
+          const vt = robustTeams(db, team, def, k, undefined, partsArg);
+          return p.run({ atk: vt.atk, def: vt.def, battles: from + count, seed: at ?? seed, rules, vary: "all", start: first, step: K, units: recsOf(vt.atk), modeOpts }).then(fitOf);
+        }));
+        return sumFits(parts.filter((x) => !!x));
       })),
     };
   };
-  const go = (how: "fresh" | "resume") => afterAccuracyNote(() => void startRun(prepare, how, props.mode, props.assault ? aim : undefined));
+  const go = (how: "fresh" | "resume", fullyBuilt = false) => afterAccuracyNote(() => {
+    whatIfRef.current = fullyBuilt;
+    if (!fullyBuilt && whatIf) setWhatIf(undefined);
+    void startRun(prepare, how, props.mode, props.assault ? aim : undefined, st.randomSeed !== false);
+  });
+  /** The same search with the box fully built, keeping today's best to compare. */
+  const goWhatIf = () => {
+    const best = list[0];
+    setWhatIf({ fit: best ? plainFit(best) : undefined, n: best?.n, team: best ? plainTeam(best.team) : undefined });
+    go("fresh", true);
+  };
   // the Full GP generation (user 2026-12-01): each unlocked team in turn, scored on the whole GP with the others as they
   // are; the panel shows match k's teams before each run, so the run reads the latest panel
   const latest = useRef({ prepare, props });
@@ -425,7 +571,7 @@ export function GeneratorPanel(props: {
           setFullStep(`Team ${k + 1}${passes > 1 ? ` (pass ${pass + 1} of ${passes})` : ""}`);
           latest.current.props.gpParty?.full?.onMatch(k);
           await tick();
-          await startRun(latest.current.prepare, "fresh", props.mode);
+          await startRun(latest.current.prepare, "fresh", props.mode, undefined, st.randomSeed !== false);
           const r = getRunState();
           if (r.ended === "stopped" || r.error) return;
           const best = r.results?.[0];
@@ -443,7 +589,26 @@ export function GeneratorPanel(props: {
 
   const shownAim = run.aim ?? aim;
   const list = mine ? run.results ?? run.progress?.best ?? [] : [];
+  // results saved by an earlier visit (or version) can show units whose full records aren't loaded yet: load them, then
+  // draw again (their builds, needs and stats read the full record)
+  const [, setDetails] = useState(0);
+  const missing = [...new Set(list.flatMap((m) => m.team.members.filter((x) => x && !x.boss && !db.hasDetail(x.unitId)).map((x) => x!.unitId)))];
+  const missingKey = missing.join(",");
+  useEffect(() => { if (missing.length) void db.ensure(missing).then(() => setDetails((n) => n + 1), () => {}); }, [missingKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const variantKeys = useMemo(() => new Set(run.variantKeys), [run.variantKeys]);
+  // the results by kind of team (genGroups.ts: user 2026-12-12), and one scale for their range bars
+  const kindShare = SHARES.includes(st.kindShare ?? 0) ? st.kindShare! : SHARE_DEFAULT;
+  const apart = kindShare >= 8;
+  // what a result hangs on most (lab run 3, Rumble teams only): the opponent's parts to check first
+  const showNeeds = props.mode === "rumble";
+  const theirNeeds = useMemo(() => (showNeeds && list.length ? teamNeeds(db, props.def, "def") : []), [db, props.def, showNeeds, list.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const types = useMemo(() => groupTeams(list, kindShare).slice(0, kindShare >= 8 ? 20 : 8), [list, kindShare]);
+  const [openTypes, setOpenTypes] = useState<Set<string>>(() => new Set());
+  const scale = useMemo(() => {
+    const rs = types.flatMap((g) => g.members).map((m) => certaintyOf(m, !props.assault));
+    const lo = Math.min(...rs.map((r) => r.lo)), hi = Math.max(...rs.map((r) => r.hi));
+    return rs.length ? { lo, hi: Math.max(hi, lo + 1e-6) } : { lo: 0, hi: 1 };
+  }, [types, props.assault]);
   const fillerKeys = useMemo(() => new Set(run.fillerKeys), [run.fillerKeys]);
   // a win rate's 95% range never shows as 0 (at 0% or 100% the spread of so few battles is still ~1/n)
   const fmtFit = (m: Measured) => {
@@ -452,6 +617,8 @@ export function GeneratorPanel(props: {
     return `${(p * 100).toFixed(1)}% ± ${(1.96 * Math.sqrt(Math.max(p * (1 - p), 1 / Math.max(1, m.n)) / Math.max(1, m.n)) * 100).toFixed(1)}%`;
   };
   const fmtVal = (v: number) => (props.assault ? Math.round(v).toLocaleString() : `${(v * 100).toFixed(1)}%`);
+  /** A result's plain number: the win rate without the search's tie-break (Assault: its score). */
+  function plainFit(m: Measured) { return props.assault || m.sq === undefined ? m.fit : m.sq / Math.max(1, m.n); }
   /** Assault: the same team under the three aims (and its average), so the steadiness / ceiling trade is visible. */
   const aimsOf = (m: Measured) => {
     if (!props.assault || !m.samples?.length) return undefined;
@@ -459,7 +626,7 @@ export function GeneratorPanel(props: {
     return shown.map((v) => ({ v, score: quantileStats(m.samples!, aimQuantile({ tries: shownAim.tries, sure: v })).fit }));
   };
   const opponent = props.assault ? "boss team" : "opponent";
-  const buildSummary = [preset?.label ?? "default", st.floor && `at least ${st.floor}`, st.lowStar && `5★: ${st.lowStar}`, st.lowStarF2p && `F2P 5★: ${st.lowStarF2p}`].filter(Boolean).join(" · ");
+  const buildRules = [st.floor && `at least ${st.floor}`, st.lowStar && `5★: ${st.lowStar}`, st.lowStarF2p && `F2P 5★: ${st.lowStarF2p}`].filter(Boolean).join(" · ");
   const hasSaved = mine && run.saved && !running;
 
   const gp = props.gpParty;
@@ -473,7 +640,8 @@ export function GeneratorPanel(props: {
   const gpOut = (gp?.others ?? []).filter((o) => !gpKeep.has(o.m.unitId)).length;
   const unitsSummary = [
     st.available === "box" ? props.boxName : "all units",
-    st.search === "meta" ? "relevant ones" : "every one",
+    st.available === "box" && st.boxBuilds !== "preset" ? "box builds" : ticked.map((p) => p.label).join(" + "),
+    `${LEVEL_NAMES[st.search].toLowerCase()} units`,
     `${total} to try`,
     excluded.size ? `${excluded.size} left out` : "",
     included.length ? `${included.length} also used` : "",
@@ -481,7 +649,8 @@ export function GeneratorPanel(props: {
     st.supports ? "bench fillers" : "",
   ].filter(Boolean).join(" · ");
   const stopSummary = [
-    { quick: "stop at the first result", more: "a while longer", until: "until you stop" }[st.effort ?? "more"],
+    depthId === "custom" ? "Custom" : DEPTHS[depthId].label,
+    `≤ ${perRound.toLocaleString()} battles a round${timeFor(perRound, props.speed) ? ` (${timeFor(perRound, props.speed)})` : ""}`,
     st.targetOn ? (props.assault ? `stop at ${st.targetScore.toLocaleString()}` : `stop at ${st.targetPct}%`) : "",
   ].filter(Boolean).join(" · ");
   const gpSummary = gp ? [
@@ -521,13 +690,52 @@ export function GeneratorPanel(props: {
           </div>
           <button className="link small" onClick={props.onEditBox} title="Open My Boxes: load your box from a video, change builds">Edit box…</button>
         </div>
+        {(st.available === "all" || st.boxBuilds === "preset") && (
+          <div className="ed-row gen-builds-row" title={st.available === "all" ? "The quick builds units are tried at when your box doesn't have them (or when box units take these too). Tick several to try each unit at each: the last ticked is its usual build, the others are tried in the improvement rounds for the units most likely to matter." : "The quick builds your box units are tried at (instead of their box builds). Tick several to try each at each."}>
+            <span>{st.available === "all" ? (st.boxBuilds === "preset" || !box.length ? "Units are tried at" : "Units not in your box") : "Box units are tried at"}</span>
+            <span className="gen-build-chips">
+              {props.presets.map((p) => {
+                const on = ticked.includes(p);
+                return (
+                  <label key={p.label} className={`gen-build-chip ${on ? "on" : ""}`}>
+                    <input type="checkbox" checked={on} onChange={(e) => {
+                      const cur = ticked.map((x) => x.label);
+                      const next = e.target.checked ? [...cur, p.label] : cur.filter((x) => x !== p.label);
+                      if (next.length) setSt({ buildsOn: props.presets.map((x) => x.label).filter((x) => next.includes(x)), preset: next.at(-1)! });
+                    }} />
+                    {p.label}
+                  </label>
+                );
+              })}
+            </span>
+          </div>
+        )}
+        {box.length > 0 && (
+          <div className="ed-row" title="Units in your box: tried with the builds saved in the box (your real ones), or with the quick builds ticked above like every other unit">
+            <span>Units in your box</span>
+            <div className="seg">
+              <button className={st.boxBuilds !== "preset" ? "on" : undefined} onClick={() => setSt({ boxBuilds: "box" })}>Their box builds</button>
+              <button className={st.boxBuilds === "preset" ? "on" : undefined} onClick={() => setSt({ boxBuilds: "preset" })}>The quick builds</button>
+            </div>
+          </div>
+        )}
+        {ticked.length > 1 && <p className="muted small gen-sub">Each unit is tried at {ticked.map((p) => p.label).join(" and ")}: rounds take up to about {ticked.length}× as long.</p>}
         <div className="ed-row" title="Of the available units, which ones the search tries">
           <span>Search</span>
           <div className="seg">
-            <button className={st.search === "all" ? "on" : undefined} onClick={() => setSt({ search: "all" })}>All available</button>
-            <button className={st.search === "meta" ? "on" : undefined} onClick={() => setSt({ search: "meta" })} title={`The ${listed.size - newer.length} units the site rates as useful for ${props.assault ? "Assault Rumble" : "Rumble attack"} (those in its base teams and their subs among them), and the ${newer.length} released since ${META_SINCE}`}>Only relevant ones, or newer</button>
+            {([
+              ["core", "The newest units, and the older ones that still see a lot of play: enough for most searches"],
+              ["wide", "Every unit with a chance: also every Rumble legend and Rumble rare recruit, and the bigger units of the last years. Best when you don't have many of the newest units"],
+              ["all", "Every unit with a Rumble special or ability"],
+            ] as [UnitLevel, string][]).map(([k, title]) => (
+              <button key={k} className={st.search === k ? "on" : undefined} aria-pressed={st.search === k} onClick={() => setSt({ search: k })} title={title}>{LEVEL_NAMES[k]} ({inLevel[k].length.toLocaleString()})</button>
+            ))}
           </div>
+          {props.onTiers && <button className="link small" title="The units the site rates as useful, in tiers: which are used most in winning teams, what they're played with, and how hard they are to replace" onClick={props.onTiers}>Tier List</button>}
         </div>
+        {st.available === "box" && st.search === "core" && inLevel.core.length < 40 && inLevel.wide.length > inLevel.core.length && (
+          <p className="muted small gen-sub">Only {inLevel.core.length} of your box's units are in this pool. <button className="link small" onClick={() => setSt({ search: "wide" })}>Search the wider one</button></p>
+        )}
         <GenUnitLists
           db={db}
           maxCc={props.atk.maxCc}
@@ -564,12 +772,30 @@ export function GeneratorPanel(props: {
             <input type="number" className="num-input sm" min={0} max={100} step={5} value={fillerRate} onChange={(e) => setSt({ fillerRates: { ...st.fillerRates, [props.mode]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } })} />%
           </label>
         )}
-        {(st.search === "meta" && left > 0) || capped > 0 ? (
-          <p className="muted small gen-pool-note">
-            {st.search === "meta" && left > 0 && <span title={`Only the units the site rates as useful, or released since ${META_SINCE}, are tried`}>{left.toLocaleString()} available unit{left === 1 ? " is" : "s are"} not relevant: left out. </span>}
-            {capped > 0 && <span title="Searching every unit: the relevant ones and your teams' units first, then the newest ones">{capped.toLocaleString()} older units are not tried.</span>}
-          </p>
-        ) : null}
+        <details className="gen-sub gen-build-rules">
+          <summary className="small">More build rules <span className="muted">{buildRules || "none"}</span></summary>
+          <label className="ed-row" title="Raise every unit to at least this quick build, part by part (level, LLB, Limit Break, Rumble key, special / ability levels, potentials, sockets, cotton candy): nothing goes down. Builds set under Also use and the low-level death-special copies stay as they are.">
+            <span>Every unit at least</span>
+            <select value={st.floor ?? ""} onChange={(e) => setSt({ floor: e.target.value })}>
+              <option value="">— as it is —</option>
+              {props.presets.map((p, i) => <option key={i} value={p.label}>{p.label}</option>)}
+            </select>
+          </label>
+          <label className="ed-row" title="Units of 5★ and below in their final form (a 5★ that evolves to 6★ doesn't count) use this quick build. A box unit whose build is known is only raised where it's below it, part by part: a maxed box unit stays maxed">
+            <span>5★ and below</span>
+            <select value={st.lowStar ?? ""} onChange={(e) => setSt({ lowStar: e.target.value })}>
+              <option value="">— as usual —</option>
+              {props.presets.map((p, i) => <option key={i} value={p.label}>{p.label}</option>)}
+            </select>
+          </label>
+          <label className="ed-row" title="Free-to-play units of 5★ and below in their final form (farmed: Co-op, Pirate King Adventures, raids, story...) use this quick build instead of the one above. A box unit whose build is known is only raised where it's below it, part by part: a maxed box unit stays maxed">
+            <span>Free-to-play 5★ and below</span>
+            <select value={st.lowStarF2p ?? ""} onChange={(e) => setSt({ lowStarF2p: e.target.value })}>
+              <option value="">— like 5★ and below —</option>
+              {props.presets.map((p, i) => <option key={i} value={p.label}>{p.label}</option>)}
+            </select>
+          </label>
+        </details>
         </div>
       </details>
       {props.assault && (
@@ -597,17 +823,30 @@ export function GeneratorPanel(props: {
         </details>
       )}
       <details className="gen-more gen-fold">
-        <summary>When to stop <span className="muted small">{stopSummary}</span></summary>
+        <summary>Search depth <span className="muted small">{stopSummary}</span></summary>
         <div className="gen-group gen-more-body">
-        <div className="ed-row" title="After the first result, the search can keep going: from the best team it tries bigger changes and improves again. The best team found stays on top.">
-          <span>Keep improving</span>
+        <div className="ed-row gen-depth-row" title="How long and how carefully it searches: each depth is the numbers below">
+          <span>Depth</span>
           <div className="seg">
-            <button className={st.effort === "quick" ? "on" : undefined} onClick={() => setSt({ effort: "quick" })}>Stop at the first result</button>
-            <button className={(st.effort ?? "more") === "more" ? "on" : undefined} onClick={() => setSt({ effort: "more" })}>A while longer</button>
-            <button className={st.effort === "until" ? "on" : undefined} onClick={() => setSt({ effort: "until" })}>Until I stop</button>
+            {(Object.keys(DEPTHS) as (keyof typeof DEPTHS)[]).map((id) => (
+              <button key={id} className={depthId === id ? "on" : undefined} title={DEPTHS[id].hint} onClick={() => setSt({ depth: id })}>{DEPTHS[id].label}</button>
+            ))}
+            <button className={depthId === "custom" ? "on" : undefined} title="Your own numbers (change any number below)" onClick={() => setSt({ depth: "custom", custom: { ...D, ...st.custom } })}>Custom</button>
           </div>
         </div>
-        <label className="check-row gen-target" title={`Stop as soon as a team reaches this, checked on the final check's ${st.final} battles${gpWhole ? ". Not used when teams are ranked by the whole GP" : ""}`}>
+        <p className="muted small gen-depth-text">{describeDepth(D, props.assault)}</p>
+        <div className="gen-depth-nums">
+          <label title="Battles each team plays in a round's first step: more is steadier, slower"><span>First step</span><input type="number" className="num-input sm" min={6} step={6} value={D.step} onChange={(e) => setNum("step", Number(e.target.value))} /><small>battles each</small></label>
+          <label title="After each step the teams still in play this many times as many battles"><span>Then ×</span><input type="number" className="num-input sm" min={1.5} max={10} step={0.5} value={D.grow} onChange={(e) => setNum("grow", Number(e.target.value))} /><small>battles per step</small></label>
+          <label title="At most this share of the teams goes on after each step. Teams clearly behind the leader drop out anyway; teams at or above your target stay."><span>Keep</span><input type="number" className="num-input sm" min={5} max={90} step={5} value={D.keep} onChange={(e) => setNum("keep", Number(e.target.value))} /><small>% each step</small></label>
+          <label title="The most battles a team plays in one round"><span>Up to</span><input type="number" className="num-input sm" min={D.step} step={100} value={D.max} onChange={(e) => setNum("max", Number(e.target.value))} /><small>battles per team</small></label>
+          <label title="Battles of the final check of the best teams (and of a team that reaches your target). Past ~500 a win rate hardly changes: builds a little off move it far more."><span>Final check</span><input type="number" className="num-input sm" min={50} step={100} value={D.final} onChange={(e) => setNum("final", Number(e.target.value))} /><small>battles</small></label>
+          <label title="After the first result it tries bigger changes from the best teams and improves again. It stops after this many such rounds in a row find nothing better (0: stop at the first result; empty: never)."><span>Stop after</span><input type="number" className="num-input sm" min={0} value={Number.isFinite(D.patience) ? D.patience : ""} placeholder="∞" onChange={(e) => setNum("patience", e.target.value === "" ? Infinity : Number(e.target.value))} /><small>rounds with nothing better</small></label>
+          <label title="The most rounds of bigger changes (empty: no limit)"><span>At most</span><input type="number" className="num-input sm" min={0} value={Number.isFinite(D.kicks) ? D.kicks : ""} placeholder="∞" onChange={(e) => setNum("kicks", e.target.value === "" ? Infinity : Number(e.target.value))} /><small>rounds of bigger changes</small></label>
+          <label title="The most battles a team ever plays against the same setup (the same units, builds, opponent and rules), over every round, search and seed. Past it the result is known: it's reused, and the time goes to new teams."><span>Max runs</span><input type="number" className="num-input" min={100} step={500} value={D.maxRuns} onChange={(e) => setNum("maxRuns", Math.max(100, Math.round(Number(e.target.value) || DEPTHS.normal.maxRuns)))} /><small>per battle setup</small></label>
+        </div>
+        <p className="muted small">A round of single changes (~{roundTeams.toLocaleString()} teams) plays at most {perRound.toLocaleString()} battles{timeFor(perRound, props.speed) ? `, ${timeFor(perRound, props.speed)} on this device` : ""}. Easy opponents end sooner: a team that wins every battle, or reaches your target, ends the search.</p>
+        <label className="check-row gen-target" title={`Stop as soon as a team reaches this, checked on the final check's ${D.final} battles. Teams at or above it stay in every round${gpWhole ? ". Not used when teams are ranked by the whole GP" : ""}`}>
           <input type="checkbox" checked={st.targetOn} onChange={(e) => setSt({ targetOn: e.target.checked })} />
           <span>Stop once a team reaches</span>
           {props.assault
@@ -617,52 +856,64 @@ export function GeneratorPanel(props: {
         </label>
         </div>
       </details>
-      <details className="gen-more gen-fold">
-        <summary>Builds <span className="muted small">{buildSummary}</span></summary>
+      <details className="gen-more gen-fold gen-builds">
+        <summary>Builds <span className="muted small">{gridSummary(grid)}{varyAtk.length + varyDef.length ? " · steady teams" : ""}</span></summary>
         <div className="gen-group gen-more-body">
-          <label className="ed-row" title="The build every unit uses, except box units whose build is known (added from a team or Recent units, or set in the box)">
-            <span>Build</span>
-            <select value={preset?.label ?? ""} onChange={(e) => setSt({ preset: e.target.value })}>{props.presets.map((p, i) => <option key={i} value={p.label}>{p.label}</option>)}</select>
-          </label>
-          <label className="ed-row" title="Raise every unit to at least this quick build, part by part (level, LLB, Limit Break, Rumble key, special / ability levels, potentials, sockets, cotton candy): nothing goes down. Builds set under Also use and the low-level death-special copies stay as they are.">
-            <span>Every unit at least</span>
-            <select value={st.floor ?? ""} onChange={(e) => setSt({ floor: e.target.value })}>
-              <option value="">— as it is —</option>
-              {props.presets.map((p, i) => <option key={i} value={p.label}>{p.label}</option>)}
-            </select>
-          </label>
-          <label className="ed-row" title="Units of 5★ and below in their final form (a 5★ that evolves to 6★ doesn't count) use this quick build. A box unit whose build is known is only raised where it's below it, part by part: a maxed box unit stays maxed">
-            <span>5★ and below</span>
-            <select value={st.lowStar ?? ""} onChange={(e) => setSt({ lowStar: e.target.value })}>
-              <option value="">— as usual —</option>
-              {props.presets.map((p, i) => <option key={i} value={p.label}>{p.label}</option>)}
-            </select>
-          </label>
-          <label className="ed-row" title="Free-to-play units of 5★ and below in their final form (farmed: Co-op, Pirate King Adventures, raids, story...) use this quick build instead of the one above. A box unit whose build is known is only raised where it's below it, part by part: a maxed box unit stays maxed">
-            <span>Free-to-play 5★ and below</span>
-            <select value={st.lowStarF2p ?? ""} onChange={(e) => setSt({ lowStarF2p: e.target.value })}>
-              <option value="">— like 5★ and below —</option>
-              {props.presets.map((p, i) => <option key={i} value={p.label}>{p.label}</option>)}
-            </select>
-          </label>
+          <p className="muted small gen-builds-intro" title={`Vary: every team plays a third of its battles with the builds as entered and the rest with the varied parts changed (six seeded mixes: four near what's entered, two anywhere in range), so a team that only wins with the exact builds ranks lower than one that holds up${props.gpSweepAt ? " (not with the GP special timing search)" : ""}. After each final check, the top 3 teams play 6 more sets of 200 battles with changed builds; the range shows next to each team (green steady, yellow falls a bit, red falls a lot). Builds a little off can move win rates far more than the battles' own luck. The Rumble special and ability levels always stay as entered.`}>
+            For each part: <b>Max</b> holds it at its maximum, <b>As entered</b> keeps it as the team has it, <b>Vary</b> changes it in about two thirds of the battles: usually near what's entered (a step or two, now and then more), sometimes anywhere in its range.
+          </p>
+          <table className="gen-build-grid small">
+            <thead>
+              <tr><th></th>{(["atk", "def"] as const).map((side) => (
+                <th key={side}>
+                  {side === "atk" ? "Your team" : "Opponent"}
+                  <span className="gen-grid-quick">
+                    <button className="link small" onClick={() => setColumn(side, "entered")} title="Every part as entered">all as entered</button>
+                    <button className="link small" onClick={() => setColumn(side, "max")} title="Every part at max">all max</button>
+                  </span>
+                </th>
+              ))}</tr>
+            </thead>
+            <tbody>
+              {GRID_PARTS.map((p) => {
+                const top = props.mode !== "rumble" || !LOSS_OF[p] ? [] : partLeaders("atk", LOSS_OF[p]!).filter((x) => db.byId.has(x.id));
+                const matters = top.length ? ` ${p === "potentials" ? "All at level 1" : "None at all"} costs the most on ${top.map((x) => `${shortUnit(db, x.id)} (${x.loss.toFixed(0)} points)`).join(", ")}.` : "";
+                const help = `${GRID_NAMES[p]}. Vary: ${GRID_HELP[p].vary}, at random on each unit: usually near what's entered, sometimes anywhere. Max: ${GRID_HELP[p].max}.${PART_EFFECT[p] ? ` A step off on its own, it moved win rates by ${PART_EFFECT[p]!.toFixed(1)} points on average.` : ""}${matters}${(EXTRA_PARTS as readonly string[]).includes(p) ? " Players usually enter this, so varying it tests builds the opponent likely doesn't have." : ""}`;
+                return (
+                  <tr key={p}>
+                    <th scope="row" title={help}>{GRID_NAMES[p]}{PART_EFFECT[p] ? <span className="muted"> ±{PART_EFFECT[p]!.toFixed(1)}</span> : null}</th>
+                    {(["atk", "def"] as const).map((side) => {
+                      const c = grid[side][p] ?? "entered";
+                      return (
+                        <td key={side}>
+                          <span className="seg" role="radiogroup" aria-label={`${GRID_NAMES[p]}, ${side === "atk" ? "your team" : "opponent"}`}>
+                            {(["max", "entered", "vary"] as const).map((x) => (
+                              <button key={x} role="radio" aria-checked={c === x} className={c === x ? "on" : undefined} onClick={() => setCell(side, p, x)}>{x === "max" ? "Max" : x === "entered" ? "As entered" : "Vary"}</button>
+                            ))}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="muted small">Units with stats you typed in, and parts marked confirmed, always stay as entered (so do bosses, bench fillers and level-1 copies).</p>
+          {[...varyAtk, ...varyDef].some((p) => (EXTRA_PARTS as readonly string[]).includes(p)) && (
+            <p className="warn-text small" role="note">
+              ⚠ {[...new Set([...varyAtk, ...varyDef])].filter((p) => (EXTRA_PARTS as readonly string[]).includes(p)).map((p) => GRID_NAMES[p]).join(", ")} vary: players usually enter these, so varying them tests builds the opponent likely doesn't have. Win rates spread more and steady teams get harder to find.
+            </p>
+          )}
         </div>
       </details>
       <details className="gen-more gen-fold">
-        <summary>Advanced <span className="muted small">{st.step} battles per step · final check {st.final} · max {(st.maxRuns ?? MAX_RUNS).toLocaleString()} per battle{st.stable === false ? "" : " · stability check"}</span></summary>
+        <summary>Advanced <span className="muted small">{st.randomSeed === false ? "the app's seed" : "new battles each search"}</span></summary>
         <div className="gen-group gen-more-body">
-          <label className="ed-row" title="Battles each team plays in the first step of a round: more is steadier, slower"><span>Battles per step</span><input type="number" className="num-input sm" min={6} step={6} value={st.step} onChange={(e) => setSt({ step: Math.max(6, Number(e.target.value) || 24) })} /></label>
-          <label className="ed-row" title="Battles for the final check of the best teams (and of a team that reaches your target)"><span>Final check</span><input type="number" className="num-input sm" min={50} step={100} value={st.final} onChange={(e) => setSt({ final: Math.max(50, Number(e.target.value) || 400) })} /></label>
-          <label className="ed-row" title="The most battles a team plays against the same setup (the same units, builds, opponent and rules), over every search and seed. Past it the win rate is known: the result is reused, and the time goes to new teams."><span>Max runs per battle</span><input type="number" className="num-input" min={100} step={500} value={st.maxRuns ?? MAX_RUNS} onChange={(e) => setSt({ maxRuns: Math.max(100, Math.round(Number(e.target.value) || MAX_RUNS)) })} /></label>
-          <label className="check-row" title="After each final check, the top 3 teams play again with slightly changed builds on both sides (potentials, Limit Break, special level, cotton candy; level, LLB, sockets, Rumble keys, parts marked confirmed and level-1 units stay as they are): 6 sets of 200 battles each. The range shows next to each team: green steady, yellow falls a bit, red falls a lot.">
-            <input type="checkbox" checked={st.stable !== false} onChange={(e) => setSt({ stable: e.target.checked })} />
-            Check how steady the top teams are (slightly changed builds)
+          <label className="check-row" title="Each new search plays new random battles (Resume goes on with its own). Off: every search uses the app's seed, so the same search finds the same teams.">
+            <input type="checkbox" checked={st.randomSeed !== false} onChange={(e) => setSt({ randomSeed: e.target.checked })} />
+            New random battles for each search
           </label>
-          {st.available === "box" && st.stable !== false && (
-            <label className="check-row gen-sub-check" title="Your box has your real builds: the check keeps your units' Limit Break, potentials and special levels as they are, and only changes the opponent's. Support recruits still change.">
-              <input type="checkbox" checked={st.stableKeepBox !== false} onChange={(e) => setSt({ stableKeepBox: e.target.checked })} />
-              Keep my box units' builds as they are (only the opponent's change)
-            </label>
-          )}
         </div>
       </details>
       {illegalNames.length > 0 && (
@@ -693,6 +944,7 @@ export function GeneratorPanel(props: {
         {fullStep && <span className="gen-full-step">Working on {fullStep}…</span>}
         {!gpAll && hasSaved && run.savedAt && <span className="muted small">Saved {ago(run.savedAt)}</span>}
         {gpAll && gpAllBlock && <span className="small warn-text">{gpAllBlock}</span>}
+        {props.rulesInfo && <span className="muted small gen-rules" title={props.rulesInfo.title}>Rules: <b>{props.rulesInfo.label}</b></span>}
         <GenHow mode={props.mode} />
       </div>
       {mine && (running || run.progress || run.prep) && (
@@ -702,39 +954,124 @@ export function GeneratorPanel(props: {
         />
       )}
       {mine && run.error && <p className="error">{run.error}</p>}
+      {mine && whatIf && (
+        <div className="gen-whatif small">
+          <b>What if your box were fully built?</b> {running ? "Searching with every box unit at its full build…" : "These teams use your box units at their full build, not your real builds."}
+          {whatIf.fit !== undefined && <> Your best team with your builds: <b>{fmtVal(whatIf.fit)}</b>{list[0] && !running && <> · fully built: <b>{fmtVal(plainFit(list[0]))}</b></>}.</>}
+          {!running && list[0] && (
+            <InvestNeeds db={db} needs={list[0].team.members.filter((m): m is MemberConfig => !!m && canInvest(m) && boxMain.has(m.unitId)).map((m) => ({ unitId: m.unitId, parts: buildDiff(db.byId.get(m.unitId)!, boxMain.get(m.unitId)!, m, props.atk.maxCc) }))} />
+          )}
+          {!running && list[0] && props.onInvest && (
+            <button className="small-btn" onClick={() => checkInvest({ ...plainTeam(list[0]!.team), members: list[0]!.team.members.map((m) => (m && boxMain.get(m.unitId)) ?? m) }, "the fully built box's best team (at your builds)")} title="This team with your real builds in the Investment Test: which of its steps matter most">Check investments</button>
+          )}
+          {!running && <button className="small-btn" onClick={() => go("fresh")} title="Search again with your box builds as they are">Back to my builds</button>}
+        </div>
+      )}
+      {mine && !running && !whatIf && st.available === "box" && list.length > 0 && props.mode !== "gp" && (
+        <p className="small gen-whatif-ask">
+          <button className="small-btn" onClick={goWhatIf} title="Runs the same search again with every unit of your box fully built (LLB 5, Rumble key, Limit Break expansion, CC, potentials & skills maxed), then lists what the best team would need">What if my box were fully built?</button>
+          <span className="muted"> Shows which teams better builds would open up, and what they'd take.</span>
+        </p>
+      )}
       {list.length > 0 && (
         <p className="muted small gen-stable-note">
           {list.some((m) => m.stability) ? "The range next to Use: the result with slightly changed builds (green: steady, yellow: falls a bit, red: falls a lot). " : ""}
           A team may only win because of its exact builds, so check them on both sides.
+          {theirNeeds.length > 0 && <> On the opponent's team, look at these first: <Needs db={db} needs={theirNeeds} /></>}
         </p>
       )}
+      {list.length > 1 && (
+        <div className="gen-share small" title="How many units two teams must share to be listed as one kind. A lower number puts more teams together, so the kinds differ more. Only changes how the results are listed, not the search.">
+          <span>Group teams that share</span>
+          <div className="seg" role="group" aria-label="Units teams share to be one kind">
+            {SHARES.map((n) => <button key={n} className={kindShare === n ? "on" : undefined} aria-pressed={kindShare === n} onClick={() => setSt({ kindShare: n })}>{n}</button>)}
+          </div>
+          <span className="muted">{apart ? `units: every team on its own, the ${types.length} best` : `of 8 units: ${types.length} kind${types.length === 1 ? "" : "s"}`}</span>
+        </div>
+      )}
       {list.length > 0 && (
-        <ol className="gen-results">
-          {list.map((m) => {
-            const alts = aimsOf(m);
-            const origin = m.origin.split("; ");
+        <div className={`gen-types${apart ? " apart" : ""}`}>
+          {types.map((g, gi) => {
+            const open = openTypes.has(g.lead.key) || types.length === 1;
+            const shown = open ? g.members : [g.lead];
+            const nameOf = (id: number) => db.byId.get(id)?.name.split(" - ")[0] ?? `#${id}`;
+            const core = coreUnits(g).slice(0, 3).map(nameOf);
+            const shape = kindShape(g, kindShare);
+            const leadIds = unitIds(g.lead.team);
             return (
-              <li key={m.key}>
-                <span className="gen-fit" title={`${m.n} battles, 95% range. ${props.assault ? `Ranked by ${aimText(shownAim)}.` : "Win rate."}`}>{fmtFit(m)}<small className="muted"> · {m.n}</small></span>
-                <GenTeam db={db} m={m} variantKeys={variantKeys} fillerKeys={fillerKeys} fillerPool={run.fillerPool} fillerMaxRate={run.fillerMaxRate} maxCc={props.atk.maxCc} assault={props.assault} />
-                <span className="gen-origin muted small" title={m.origin}>{origin.slice(-1)[0]}{origin.length > 1 ? ` (from ${origin[0]})` : ""}</span>
-                {m.stability && <StableChip m={m} assault={props.assault} />}
-                <button className="small-btn" onClick={() => props.onUse(plainTeam(m.team), `Generated: ${origin[0]}`)}>Use</button>
-                <button className="small-btn" title="Save to Saved teams, with the opponent it was tested against" onClick={() => props.onSave(plainTeam(m.team), `Generated vs ${props.def.meta?.title ?? "opponent"}`, props.def)}>Save</button>
-                {m.timing && <GpTimingLine s={m.timing} at={m.team.gpLaunch} />}
-                {alts && (
-                  <span className="gen-alts muted small" title={`The score this team reaches at least once in ${matches(shownAim.tries)}, at each chance, and its average for one match`}>
-                    <span>In {matches(shownAim.tries)}:</span>
-                    {alts.map((x) => <span key={x.v} className={x.v === shownAim.sure ? "on" : undefined}>{pctOf(x.v)} of the time ≥ {fmtVal(x.score)}</span>)}
-                    <span>· one match on average {fmtVal(m.mean ?? 0)}</span>
-                  </span>
+              <section key={g.lead.key} className="gen-type">
+                {types.length > 1 && !apart && (
+                  <div className="gen-type-head small">
+                    <b>{gi === 0 ? "Best kind of team" : `Kind ${gi + 1}`}</b>
+                    {shape.some((id) => id != null) && (
+                      <span className="kind-shape" title={`Built on ${shape.filter((id): id is number => id != null).map(nameOf).join(", ")}, at the places they hold most often; ? = a place the similar teams fill differently`}>
+                        {shape.map((id, i) => {
+                          const r = id == null ? undefined : db.byId.get(id);
+                          return <span key={i} className={i === 5 ? "kind-slot bench-start" : "kind-slot"}>{r ? <UnitThumb id={r.id} size={24} colorClass={colorClass(r)} /> : <span className="kind-any">?</span>}</span>;
+                        })}
+                      </span>
+                    )}
+                    {shape.every((id) => id == null) && core.length > 0 && <span className="muted"> · built on {core.join(", ")}</span>}
+                    {g.members.length > 1 && (
+                      <button className="link small" onClick={() => setOpenTypes((o) => { const n = new Set(o); if (n.has(g.lead.key)) n.delete(g.lead.key); else n.add(g.lead.key); return n; })}>
+                        {open ? "hide the similar teams" : `+ ${g.members.length - 1} similar team${g.members.length === 2 ? "" : "s"}`}
+                      </button>
+                    )}
+                  </div>
                 )}
-              </li>
+                <ol className="gen-results">
+                  {shown.map((m) => {
+                    const alts = aimsOf(m);
+                    const origin = m.origin.split("; ");
+                    const mark = m === g.lead ? undefined : new Set([...unitIds(m.team)].filter((id) => !leadIds.has(id)));
+                    return (
+                      <li key={m.key} className={m === g.lead ? undefined : "gen-variant"}>
+                        <span className="gen-fit" title={`${m.n} battles, 95% range. ${props.assault ? `Ranked by ${aimText(shownAim)}.` : "Win rate."}${run.robust ? " Builds a little off in two thirds of the battles." : ""}`}>{fmtFit(m)}<small className="muted"> · {m.n}</small></span>
+                        <RangeBar m={m} winRate={!props.assault} scale={scale} fmt={fmtVal} />
+                        <GenTeam db={db} m={m} mark={mark} variantKeys={variantKeys} fillerKeys={fillerKeys} fillerPool={run.fillerPool} fillerMaxRate={run.fillerMaxRate} maxCc={props.atk.maxCc} assault={props.assault} />
+                        <span className="gen-origin muted small" title={m.origin}>{origin.slice(-1)[0]}{origin.length > 1 ? ` (from ${origin[0]})` : ""}</span>
+                        {m.stability && <StableChip m={m} assault={props.assault} />}
+                        <button className="small-btn" onClick={() => props.onUse(plainTeam(m.team), `Generated: ${origin[0]}`)}>Use</button>
+                        <button className="small-btn" title="Save to Saved teams, with the opponent it was tested against" onClick={() => props.onSave(plainTeam(m.team), `Generated vs ${props.def.meta?.title ?? "opponent"}`, props.def)}>Save</button>
+                        {m.timing && <GpTimingLine s={m.timing} at={m.team.gpLaunch} />}
+                        {showNeeds && <NeedsLine db={db} needs={teamNeeds(db, m.team, "atk")} />}
+                        {gi === 0 && m === g.lead && !running && !whatIf && props.mode !== "gp" && props.onInvest && (
+                          <button className="small-btn" onClick={() => checkInvest(plainTeam(m.team), "the team generator's best team")} title="Which of this team's units are worth building further against this opponent (opens the Investment Test)">Check investments</button>
+                        )}
+                        {alts && (
+                          <span className="gen-alts muted small" title={`The score this team reaches at least once in ${matches(shownAim.tries)}, at each chance, and its average for one match`}>
+                            <span>In {matches(shownAim.tries)}:</span>
+                            {alts.map((x) => <span key={x.v} className={x.v === shownAim.sure ? "on" : undefined}>{pctOf(x.v)} of the time ≥ {fmtVal(x.score)}</span>)}
+                            <span>· one match on average {fmtVal(m.mean ?? 0)}</span>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
             );
           })}
-        </ol>
+        </div>
       )}
     </details>
+  );
+}
+
+/** The steady-teams parts that lab run 3 measured per unit (src/engine/partLoss.ts). */
+const LOSS_OF: Partial<Record<ShiftPart, LossPart>> = { potentials: "potentials", lb: "lb", cc: "cc", llb: "llb", key: "key" };
+const shortUnit = (db: UnitDb, id: number) => db.byId.get(id)?.name.split(" - ")[0] ?? `#${id}`;
+
+/** "Gunko Rumble key −10": the parts a team's result depends on most. */
+function Needs(props: { db: UnitDb; needs: TeamNeed[] }) {
+  return <>{props.needs.map((n, i) => <span key={`${n.id}${n.part}`}>{i ? " · " : ""}{shortUnit(props.db, n.id)} {LOSS_NAME[n.part]} <b>−{n.loss.toFixed(0)}</b></span>)}</>;
+}
+function NeedsLine(props: { db: UnitDb; needs: TeamNeed[] }) {
+  if (!props.needs.length) return null;
+  return (
+    <span className="gen-needs muted small" title="About how many points of win rate strong teams lose without it: no Rumble key, level 99 (no LLB), or the special 3 levels lower. This team may differ.">
+      Depends most on: <Needs db={props.db} needs={props.needs} />
+    </span>
   );
 }
 
@@ -802,7 +1139,7 @@ function LowLevelLists(props: {
 }
 
 /**
- * Units to leave out of the search (never used, even in the box or among the relevant ones) and units to use whatever the filters
+ * Units to leave out of the search (never used, even in the box) and units to use whatever the filters
  * say, each with a build set here: instead of the unit's usual build, or as one more build of it to try.
  */
 function GenUnitLists(props: {
@@ -822,7 +1159,7 @@ function GenUnitLists(props: {
   const setEd = (patch: Partial<{ m: MemberConfig; mode: "replace" | "extra" }>) => props.onInclude(props.include.map((x, i) => (i === editing ? { ...x, ...patch } : x)));
   return (
     <div className="gen-lists">
-      <div className="ed-row" title="These units are never used, even when they're in the box or among the relevant ones">
+      <div className="ed-row" title="These units are never used, even when they're in the box">
         <span>Leave out</span>
         <span className="gen-chips">
           {props.exclude.map((id) => (

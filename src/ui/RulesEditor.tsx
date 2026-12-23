@@ -36,7 +36,7 @@ export function RulesEditor(props: { db: UnitDb; rules: GlobalRule[]; onChange: 
   const set = (i: number, r: GlobalRule) => onChange(rules.map((x, j) => (j === i ? r : x)));
   const options = (by: GlobalRule["target"]["by"]) => (by === "color" ? COLORS : by === "class" ? classes : by === "style" ? STYLES : []);
 
-  return (
+  const table = (
     <fieldset className="table-wrap rules-locked-wrap" disabled={props.locked} title={props.locked ? "The game's rules: switch to My own to change them" : undefined}>
       <datalist id="rule-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist>
       <table className="preset-table rules-table">
@@ -184,5 +184,15 @@ export function RulesEditor(props: { db: UnitDb; rules: GlobalRule[]; onChange: 
         ))}
       </div>
     </fieldset>
+  );
+  // the game's rules are already written out above the table: on a phone their greyed-out settings fold away (they're
+  // about two screens tall)
+  if (!props.locked) return table;
+  const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
+  return (
+    <details className="mini rules-locked-fold" open={!narrow}>
+      <summary className="small">The rules as settings ({rules.length}, fixed)</summary>
+      {table}
+    </details>
   );
 }

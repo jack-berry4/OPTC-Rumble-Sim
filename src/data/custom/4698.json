@@ -1,0 +1,2639 @@
+{
+ "id": 4698,
+ "name": "Straw Hat Pirates - Pirates Sailing Toward a Giant Dream",
+ "color": "[STR]",
+ "classes": [
+  "Striker",
+  "Fighter"
+ ],
+ "stars": "6",
+ "families": [
+  "Monkey D. Luffy",
+  "Roronoa Zoro",
+  "Nami",
+  "Usopp",
+  "Vinsmoke Sanji",
+  "Sanji",
+  "Tony Tony Chopper",
+  "Nico Robin",
+  "Franky",
+  "Cutty Flam",
+  "Brook",
+  "Jinbe",
+  "Jinbei",
+  "Jimbei"
+ ],
+ "tags": [
+  "Straw Hat Pirates",
+  "Four Emperors",
+  "Worst Generation",
+  "Former / Royalty",
+  "Mythical Zoan-type / Devil Fruit User",
+  "Paramythia-type / Devil Fruit User",
+  "Zoan-type / Devil Fruit User",
+  "Elbaph Arc"
+ ],
+ "preview": "Super Sugo-Fest news 2026-12-23 (optc-ww.channel.or.jp/news/2897)",
+ "hp": 4902,
+ "atk": 2128,
+ "rcv": 324,
+ "minStats": {
+  "hp": 2451,
+  "atk": 1064,
+  "rcv": 162
+ },
+ "maxLevel": 99,
+ "growth": null,
+ "lb": {
+  "steps": [
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    10,
+    10
+   ],
+   [
+    20,
+    10,
+    10
+   ],
+   [
+    20,
+    10,
+    10
+   ],
+   [
+    20,
+    20,
+    10
+   ],
+   [
+    20,
+    30,
+    10
+   ],
+   [
+    40,
+    30,
+    10
+   ],
+   [
+    40,
+    40,
+    10
+   ],
+   [
+    60,
+    40,
+    10
+   ],
+   [
+    90,
+    40,
+    10
+   ],
+   [
+    90,
+    40,
+    30
+   ],
+   [
+    120,
+    40,
+    30
+   ],
+   [
+    120,
+    50,
+    30
+   ],
+   [
+    120,
+    70,
+    30
+   ],
+   [
+    120,
+    70,
+    30
+   ],
+   [
+    120,
+    70,
+    30
+   ],
+   [
+    170,
+    70,
+    30
+   ],
+   [
+    170,
+    100,
+    30
+   ],
+   [
+    170,
+    100,
+    60
+   ],
+   [
+    220,
+    100,
+    60
+   ],
+   [
+    280,
+    100,
+    60
+   ],
+   [
+    280,
+    130,
+    60
+   ],
+   [
+    340,
+    130,
+    60
+   ],
+   [
+    340,
+    160,
+    60
+   ],
+   [
+    340,
+    160,
+    60
+   ],
+   [
+    340,
+    160,
+    100
+   ],
+   [
+    420,
+    160,
+    100
+   ],
+   [
+    420,
+    200,
+    100
+   ],
+   [
+    500,
+    200,
+    100
+   ],
+   [
+    500,
+    200,
+    100
+   ],
+   [
+    500,
+    200,
+    100
+   ],
+   [
+    600,
+    200,
+    100
+   ],
+   [
+    600,
+    250,
+    100
+   ],
+   [
+    600,
+    250,
+    150
+   ],
+   [
+    700,
+    250,
+    150
+   ],
+   [
+    700,
+    300,
+    150
+   ],
+   [
+    850,
+    300,
+    150
+   ],
+   [
+    1000,
+    300,
+    150
+   ],
+   [
+    1000,
+    400,
+    150
+   ],
+   [
+    1000,
+    400,
+    150
+   ]
+  ],
+  "keyAt": 30,
+  "potentials": [
+   {
+    "name": "Critical Hit",
+    "at": 3
+   },
+   {
+    "name": "Damage Limit Break: Class",
+    "at": 14
+   },
+   {
+    "name": "Rush",
+    "at": 29
+   }
+  ],
+  "socketNodes": []
+ },
+ "sockets": 5,
+ "specialLevels": 6,
+ "keyGroup": "super",
+ "rumble": {
+  "id": 4698,
+  "special": [
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 2,
+      "duration": 11,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 11,
+      "chance": 70,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 1,
+      "duration": 11,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 1.9,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 1,
+      "duration": 11,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 1.9,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 6.6,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 2,
+      "duration": 12,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 12,
+      "chance": 73,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 12,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.1,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 12,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.1,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 7.2,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 3,
+      "duration": 13,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 13,
+      "chance": 77,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 13,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "duration": 13,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 7.8,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 3,
+      "duration": 14,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 14,
+      "chance": 80,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 14,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 14,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 8.4,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 3,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 15,
+      "chance": 83,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.6,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.6,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 9,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 4,
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 16,
+      "chance": 87,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.8,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.8,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 9.6,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 5,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 17,
+      "chance": 90,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 10.2,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 5,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 18,
+      "chance": 93,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.2,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.2,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 10.8,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 6,
+      "duration": 19,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 19,
+      "chance": 97,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 19,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 19,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.3,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 11.4,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 27,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 6,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "evade",
+      "attributes": [
+       "Special CT Delay"
+      ],
+      "duration": 20,
+      "chance": 100,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "debuff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 5,
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3.5,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "DEF"
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 12,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "ability": [
+   {
+    "effects": [
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "amount": 10,
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "hinderance",
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "highest",
+       "stat": "Special CT"
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "hit",
+       "count": 10
+      }
+     },
+     {
+      "amount": 10,
+      "effect": "recharge",
+      "type": "Special CT",
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 5
+      }
+     },
+     {
+      "amount": 2,
+      "effect": "recharge",
+      "type": "RCV",
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 5,
+       "team": "enemies"
+      }
+     },
+     {
+      "attributes": [
+       "Haste"
+      ],
+      "effect": "boon",
+      "chance": 100,
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 1,
+       "team": "crew"
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "amount": 10,
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "hinderance",
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "highest",
+       "stat": "Special CT"
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "hit",
+       "count": 10
+      }
+     },
+     {
+      "amount": 10,
+      "effect": "recharge",
+      "type": "Special CT",
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 5
+      }
+     },
+     {
+      "amount": 2,
+      "effect": "recharge",
+      "type": "RCV",
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 5,
+       "team": "enemies"
+      }
+     },
+     {
+      "attributes": [
+       "Haste"
+      ],
+      "effect": "boon",
+      "chance": 100,
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 1,
+       "team": "crew"
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 5,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "amount": 10,
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "hinderance",
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "highest",
+       "stat": "Special CT"
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "hit",
+       "count": 10
+      }
+     },
+     {
+      "amount": 10,
+      "effect": "recharge",
+      "type": "Special CT",
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 5
+      }
+     },
+     {
+      "amount": 2,
+      "effect": "recharge",
+      "type": "RCV",
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 5,
+       "team": "enemies"
+      }
+     },
+     {
+      "attributes": [
+       "Haste"
+      ],
+      "effect": "boon",
+      "chance": 100,
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 1,
+       "team": "crew"
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 6,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "amount": 10,
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "hinderance",
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "highest",
+       "stat": "Special CT"
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "hit",
+       "count": 10
+      }
+     },
+     {
+      "amount": 10,
+      "effect": "recharge",
+      "type": "Special CT",
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 5
+      }
+     },
+     {
+      "amount": 2,
+      "effect": "recharge",
+      "type": "RCV",
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 5,
+       "team": "enemies"
+      }
+     },
+     {
+      "attributes": [
+       "Haste"
+      ],
+      "effect": "boon",
+      "chance": 100,
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 1,
+       "team": "crew"
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "attributes": [
+       "DEF"
+      ],
+      "effect": "buff",
+      "level": 7,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "buff",
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "Striker",
+        "Fighter",
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      }
+     },
+     {
+      "amount": 10,
+      "attributes": [
+       "Special CT"
+      ],
+      "effect": "hinderance",
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "highest",
+       "stat": "Special CT"
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "hit",
+       "count": 10
+      }
+     },
+     {
+      "amount": 10,
+      "effect": "recharge",
+      "type": "Special CT",
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "takes damage",
+       "count": 5
+      }
+     },
+     {
+      "amount": 2,
+      "effect": "recharge",
+      "type": "RCV",
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 5,
+       "team": "enemies"
+      }
+     },
+     {
+      "attributes": [
+       "Haste"
+      ],
+      "effect": "boon",
+      "chance": 100,
+      "targeting": {
+       "targets": [
+        "[Elbaph Arc]",
+        "[Devil Fruit User]"
+       ]
+      },
+      "condition": {
+       "type": "trigger",
+       "stat": "defeated",
+       "count": 1,
+       "team": "crew"
+      }
+     }
+    ]
+   }
+  ],
+  "gpability": [
+   {
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "HP"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "SPD"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "[DEX]",
+        "Slasher/Shooter"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 90
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 50
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "HP"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "SPD"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "[DEX]",
+        "Slasher/Shooter"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 90
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 50
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "HP"
+      ],
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "SPD"
+      ],
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "[DEX]",
+        "Slasher/Shooter"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 90
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 50
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "HP"
+      ],
+      "level": 5,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "SPD"
+      ],
+      "level": 5,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "[DEX]",
+        "Slasher/Shooter"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 90
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 50
+      }
+     }
+    ]
+   },
+   {
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "HP"
+      ],
+      "level": 6,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[Elbaph Arc]",
+        "[Straw Hat Pirates]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "SPD"
+      ],
+      "level": 6,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "Striker/Fighter",
+        "[Devil Fruit User]",
+        "[Straw Hat Pirates]",
+        "[Four Emperors]"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 20,
+      "targeting": {
+       "targets": [
+        "[DEX]",
+        "Slasher/Shooter"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 90
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Special CT"
+      ],
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "time",
+       "comparator": "remaining",
+       "count": 50
+      }
+     }
+    ]
+   }
+  ],
+  "gpspecial": [
+   {
+    "uses": 1,
+    "effects": [
+     {
+      "effect": "damage",
+      "type": "fixed",
+      "amount": 6000,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 2.5,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 3,
+       "priority": "lowest",
+       "stat": "HP"
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "percentage",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 1,
+    "effects": [
+     {
+      "effect": "damage",
+      "type": "fixed",
+      "amount": 6000,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 2.5,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 3,
+       "priority": "lowest",
+       "stat": "HP"
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "percentage",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 1,
+    "effects": [
+     {
+      "effect": "damage",
+      "type": "fixed",
+      "amount": 6000,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 2.5,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 3,
+       "priority": "lowest",
+       "stat": "HP"
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "percentage",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 1,
+    "effects": [
+     {
+      "effect": "damage",
+      "type": "fixed",
+      "amount": 6000,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 2.5,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 3,
+       "priority": "lowest",
+       "stat": "HP"
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "percentage",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 1,
+    "effects": [
+     {
+      "effect": "damage",
+      "type": "fixed",
+      "amount": 6000,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 2.5,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 3,
+       "priority": "lowest",
+       "stat": "HP"
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "percentage",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 30,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "gpcondition": [
+   {
+    "type": "special",
+    "team": "crew",
+    "count": 6
+   }
+  ],
+  "resilience": [
+   {
+    "attribute": "Special CT Delay",
+    "chance": 100,
+    "type": "debuff"
+   },
+   {
+    "attribute": "Special Bind",
+    "chance": 100,
+    "type": "debuff"
+   },
+   {
+    "attribute": "[DEX]",
+    "percentage": 30,
+    "type": "damage"
+   }
+  ],
+  "pattern": [
+   {
+    "type": "Normal",
+    "action": "attack"
+   },
+   {
+    "type": "Power",
+    "action": "attack"
+   },
+   {
+    "type": "Full",
+    "action": "attack"
+   }
+  ],
+  "target": {
+   "comparator": "highest",
+   "criteria": "ATK"
+  },
+  "stats": {
+   "rumbleType": "SPT",
+   "def": 199,
+   "spd": 175
+  },
+  "cost": 55
+ }
+}

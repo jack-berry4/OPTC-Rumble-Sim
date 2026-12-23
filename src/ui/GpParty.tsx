@@ -8,16 +8,14 @@ import type { UnitDb } from "../data/unitDb";
 import { GP_BATTLE_S, launchShort } from "../engine/gp";
 import { decodeParty, encodeParty, GP_MATCHES, sidePlayable, sideProblems, swapTeams, teamLabel, teamPlayable, type GpPlan, type GpSetup, type GpSideParty, type SavedGpParty } from "../engine/gpParty";
 import type { GpAt, Side, TeamConfig } from "../engine/types";
-import { gpRunSummary, type GpRunSummary } from "../sim/gpRun";
+import { gpRunSummary, type GpRunSummary } from "../sim/gpRunSummary";
 import type { GpRunState } from "./gpRunStore";
 import { colorClass } from "./TeamEditor";
 import { UnitThumb } from "./UnitThumb";
 import "./gpParty.css";
 
-export interface GpRunOptions { runs: number; orders: "fixed" | "swap" | "all"; noSpecial: boolean }
-export const DEFAULT_GP_RUN: GpRunOptions = { runs: 300, orders: "swap", noSpecial: true };
-/** Battles per GP run for these options (the time estimate). */
-export const battlesPerRun = (o: GpRunOptions) => (o.orders === "all" ? 15 : o.orders === "swap" ? 5 : 3) + (o.noSpecial ? 3 : 0);
+export { battlesPerRun, DEFAULT_GP_RUN, type GpRunOptions } from "./gpRunOptions";
+import { battlesPerRun, type GpRunOptions } from "./gpRunOptions";
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 const planAt = (p: GpPlan | null | undefined): GpAt => (p == null || p === "best" ? 0 : p);

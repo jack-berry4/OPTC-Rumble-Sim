@@ -1,16 +1,16 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { loadUnitDb, type UnitDb } from "./data/unitDb";
 import type { WinRateSummary } from "./sim/simulate";
-import type { SimResult } from "./sim/types";
-import { singleSavedOf } from "./engine/singleMatches";
-import { KIZARU_ATTACKERS, NYDATO_AUTHOR, NYDATO_DATE, NYDATO_TEAMS, ROBIN_ATTACKERS, TEST_TEAMS, USOHACHI_ATTACKERS } from "./engine/defaultTeams";
+import type { SimOptions, SimResult } from "./sim/types";
+import { latestChallenge, singleSavedOf } from "./engine/singleMatches";
+import { KIZARU_ATTACKERS, NYDATO_AUTHOR, NYDATO_DATE, NYDATO_TEAMS, ROBIN_ATTACKERS, TEST_TEAMS, USOHACHI_ATTACKERS, topNydatoTeam } from "./engine/defaultTeams";
 import { placementProblem, ruleBreaks, validateTeam } from "./engine/team";
 import { DEFAULT_PRESETS, MAX_CC, MIN_ACCOUNT_CC, type Cc, type PresetDef } from "./engine/stats";
 import { AccountCc } from "./ui/AccountCc";
 import type { MemberConfig, TeamConfig } from "./engine/types";
 import { PresetEditor } from "./ui/PresetEditor";
 import { RulesEditor } from "./ui/RulesEditor";
-import { APP_DEFAULT_RULES, type GlobalRule } from "./engine/rules";
+import { APP_DEFAULT_RULES, describeRule, type GlobalRule } from "./engine/rules";
 import { DEV_EXTRAS } from "./devExtras";
 import { FEATURES } from "./features";
 import { RecentPanel } from "./ui/RecentPanel";
@@ -25,26 +25,29 @@ import { burstNeed, gpCondition, gpSeasonRules, launchOptions, leaderBoost, load
 import type { Condition } from "./data/schema";
 import { AssaultSettingsEditor, BattleScore, GameBossLoader, ScoreSummary } from "./ui/AssaultPanel";
 import { assaultLevelMult } from "./engine/gameKit";
-import { BossEditor } from "./ui/BossEditor";
 import { AccuracyNote, afterAccuracyNote } from "./ui/FirstRunNotice";
-import { GpRuleSetPanel } from "./ui/GpRuleSet";
 import { cleanRuleSetState, type GpRuleSetState } from "./engine/gpRuleSet";
 import { DEFAULT_OPT, GpLaunchSettings, GpSettings, GpSpecialChart, GpTimingView, LeaderSlot, NO_AUTO, NO_PINS, type GpState } from "./ui/GpPanel";
 import type { RunModeOptions } from "./sim/simulate";
 import { RuleSets } from "./ui/RuleSets";
 import { BossTeamsDialog, type BossTeamShare, type SavedBossTeam } from "./ui/BossTeams";
 import { loadRumbleRules, stageAt, stageRules } from "./engine/gameRules";
-import { BoxesPage, mergeIntoBox, migrateBoxes, updateCopy, type Boxes } from "./ui/BoxesPage";
+import { mergeIntoBox, migrateBoxes, updateCopy, type Boxes } from "./ui/boxes";
 import { clearWin, stableSplit, startWin, stopWin, useWinRun } from "./ui/winRun";
-import { stabilityOf } from "./engine/generator";
+import { stabilityOf } from "./engine/stability";
 import { stabilityText } from "./ui/genTeams";
 import { fixSide, GP_MATCHES, otherTeamUnits, setupPlayable, sidePlayable, withTeam, type GpSetup, type GpSideParty, type SavedGpParty } from "./engine/gpParty";
 import type { GenGpParty } from "./ui/Generator";
-import { DEFAULT_GP_RUN, GpPartyPanel, type GpRunOptions } from "./ui/GpParty";
+import { DEFAULT_GP_RUN, type GpRunOptions } from "./ui/gpRunOptions";
 import { GpSeasonBanner } from "./ui/GpSeasonBanner";
+import { UpdateNotice } from "./ui/UpdateNotice";
+import { TouchTips } from "./ui/TouchTips";
 import { SourceSwitch, type Source } from "./ui/SourceSwitch";
 import { startGpRun, stopGpRun, useGpRun } from "./ui/gpRunStore";
 import { simPool } from "./ui/simPool";
+import { ENGINE_CHOICES, ENGINE_KEY, ENGINE_OPTIONS, engineChoice } from "./ui/engineChoice";
+import type { InvestMatchup } from "./ui/InvestPanel";
+import type { EngineId } from "./sim/engine";
 import { askResetData } from "./ui/resetData";
 import { mergeSweeps } from "./engine/gpSweep";
 import { compactFrames } from "./sim/compactFrames";
@@ -54,8 +57,16 @@ const Replay = lazy(() => import("./ui/Replay").then((m) => ({ default: m.Replay
 // Loaded after the first screen (their own chunks): the team generator (always mounted, so it follows at once) and the
 // screenshot import (when it is opened). The simulator itself loads with the first single battle (runOne).
 const GeneratorPanel = lazy(() => import("./ui/Generator").then((m) => ({ default: m.GeneratorPanel })));
+const InvestTab = lazy(() => import("./ui/InvestPanel").then((m) => ({ default: m.InvestTab })));
 const ImportDialog = lazy(() => import("./ui/ImportDialog").then((m) => ({ default: m.ImportDialog })));
 const Wiki = lazy(() => import("./ui/Wiki"));
+const TierList = lazy(() => import("./ui/TierList").then((m) => ({ default: m.TierList })));
+const NewUnits = lazy(() => import("./ui/NewUnits").then((m) => ({ default: m.NewUnits })));
+// panels most visits never open (2026-12-22: out of the first load): My Boxes, the boss editor, the GP rule sets and full GP
+const BoxesPage = lazy(() => import("./ui/BoxesPage").then((m) => ({ default: m.BoxesPage })));
+const BossEditor = lazy(() => import("./ui/BossEditor").then((m) => ({ default: m.BossEditor })));
+const GpRuleSetPanel = lazy(() => import("./ui/GpRuleSet").then((m) => ({ default: m.GpRuleSetPanel })));
+const GpPartyPanel = lazy(() => import("./ui/GpParty").then((m) => ({ default: m.GpPartyPanel })));
 
 const STORAGE_KEY = "rumble-sim-teams-v3";
 /** Game mode, and each mode's own teams (Rumble keeps the old key). */
@@ -117,7 +128,7 @@ const SAVED_TEAMS_MAX = 200;
 const PANEL_KEY = "rumble-sim-panel-widths";
 /** The run panel shown under the teams: one battle (with the replay), the win rate, or the team generator. */
 /** The run panels: one battle with the win rate (user, 2026-12-01: the win rate in the same tab, above the battle, as before), and the generator. */
-type RunPanel = "battle" | "gen";
+type RunPanel = "battle" | "gen" | "invest";
 const RUN_PANEL_KEY = "rumble-sim-run-panel";
 /** Phones, tablets upright and narrow windows: the side panel is a drawer over the page, closed at first (layout.css). */
 const NARROW = "(max-width: 900px)";
@@ -172,10 +183,13 @@ const BUILT_IN_TEAMS: BuiltInList[] = [
   { id: "single", label: "Single matches", teams: singleSavedOf("normal") },
   { id: "single-event", label: "Event matches", teams: singleSavedOf("event") },
 ];
-/** First visit: Nydato's Cerebral Free Spirit attacks his STR team. */
+/** First visit (user 2026-12-13): Nydato's highest rated team attacks the game's newest Challenge match. */
 const withMeta = (e: SavedTeam): TeamConfig => ({ ...e.team, meta: { title: e.title, authors: e.authors } });
 const nydatoSaved = (id: string) => NYDATO_SAVED.find((t) => t.id === id) ?? NYDATO_SAVED[0]!;
-const firstTeams = { atk: withMeta(nydatoSaved("nydato-cerebral-free-spirit")), def: withMeta(nydatoSaved("nydato-str")) };
+const firstTeams = {
+  atk: withMeta(nydatoSaved(topNydatoTeam(NYDATO_TEAMS)?.id ?? "")),
+  def: withMeta(latestChallenge() ?? nydatoSaved("nydato-str")),
+};
 
 /** A new boss before the editor: based on Luffy until a unit is picked or copied. */
 const newBossDraft = (): BossDef => ({
@@ -362,6 +376,8 @@ function Sim({ db }: { db: UnitDb }) {
   const [picked, setPicked] = useState<SlotRef>();
   const [notice, setNotice] = useState<string>();
   const [theme, setTheme] = usePersistedChoice<Theme>(THEME_KEY, ["auto", "light", "dark"], "auto");
+  /** Battle engine (src/sim/engine.ts): Classic is kept for comparison (internal review note: docs/RELEASE_1.2.0.md). */
+  const [engine, setEngine] = usePersistedChoice<EngineId>(ENGINE_KEY, ENGINE_CHOICES, "current");
   useEffect(() => applyTheme(theme), [theme]);
   const potentialList = db.potentialNames;
   const [presets, setPresets] = useState<PresetDef[]>(() => {
@@ -389,7 +405,16 @@ function Sim({ db }: { db: UnitDb }) {
   const progress = win.mode === mode && win.running ? { done: win.done, total: win.total } : undefined;
   const history = win.history;
   const stopped = win.mode === mode ? win.stopped : undefined;
-  const [panel, setPanel] = usePersistedChoice<RunPanel>(RUN_PANEL_KEY, ["battle", "gen"], "battle");
+  const [panel, setPanel] = usePersistedChoice<RunPanel>(RUN_PANEL_KEY, ["battle", "gen", "invest"], "battle");
+  /** The matchup loaded into the Investment Test with "Check investments" (else it tests the teams above). */
+  const [investFrom, setInvestFrom] = useState<InvestMatchup>();
+  const [investSeen, setInvestSeen] = useState(panel === "invest");
+  useEffect(() => { if (panel === "invest") setInvestSeen(true); }, [panel]);
+  const checkInvest = (m: Omit<InvestMatchup, "mode">) => {
+    setInvestFrom({ ...m, mode });
+    setPanel("invest");
+    setTimeout(() => document.querySelector(".run-tabs")?.scrollIntoView({ block: "start" }), 0);
+  };
   /** The generator's panel loads the first time it is opened (then stays on, out of sight, so a search keeps its view). */
   const [genSeen, setGenSeen] = useState(panel === "gen");
   useEffect(() => { if (panel === "gen") setGenSeen(true); }, [panel]);
@@ -397,6 +422,11 @@ function Sim({ db }: { db: UnitDb }) {
   const [showSettings, setShowSettings] = useState(false);
   /** The wiki panel (src/ui/Wiki.tsx): closed, or open at a page ("" = the start). */
   const [wiki, setWiki] = useState<string | undefined>();
+  // the unit tier list (src/ui/TierList.tsx): closed, or the side it opens at
+  const [tiers, setTiers] = useState<"atk" | "def" | "assault" | undefined>();
+  // "New Unit Breakdown" (src/ui/NewUnits.tsx): announced units, shown while any preview unit is in the data
+  const [newUnits, setNewUnits] = useState(false);
+  const hasPreview = useMemo(() => db.all.some((u) => u.preview), [db]);
   const [hideFiveStar, setHideFiveStar] = usePersistedFlag("rumble-sim-search-hide-5star", true);
   const searchOptions = useMemo(() => ({ hideFiveStar }), [hideFiveStar]);
 
@@ -705,6 +735,16 @@ function Sim({ db }: { db: UnitDb }) {
   /** The rules of this mode's battles: Pirate Rumble's global rules, the boss team's in Assault Rumble, your own in
    *  Grand Party (besides the season's: user 2026-12-01). */
   const modeRules = mode === "rumble" ? rules : mode === "assault" ? assaultRules : gpExtraRules;
+  /** The rules in use, in a word or two (the team generator's "Rules: today's"; the tooltip has them all). */
+  const rulesInfo = () => {
+    const on = modeRules.filter((r) => r.enabled);
+    const label = mode === "gp" ? (gpMine ? "custom" : gp.season === undefined ? "today's" : "another season's")
+      : !on.length || on.every((r) => r.effect.kind === "game") ? "none"
+      : mode === "assault" ? (bossSource === "game" ? "the boss team's" : "custom")
+      : rulesFollow ? "today's" : rulesSource === "game" ? "another day's" : "custom";
+    const lines = [...(mode === "gp" && !gpMine && gpSeasonData ? [gpSeasonData.text] : []), ...on.map(describeRule)];
+    return { label, title: `${lines.length ? lines.join("\n") : mode === "gp" ? "Your own rule set" : "No rules: every unit plays as it is"}\n\nChange them in the settings above.` };
+  };
   /** What a battle in this mode needs besides the teams; `many` (the win rate): with the GP special timing search. */
   const modeOpts = (many = false): RunModeOptions => (mode === "gp" ? { mode, gp: gpOptions(gp), ...(many && gpSweepAt ? { gpSweep: { at: gpSweepAt } } : {}) } : mode === "assault" ? { mode, assault: { zeroTakenPct: assault.zeroTakenPct, immortal: assaultImmortal(assault) }, scoring: assault } : {});
 
@@ -747,24 +787,41 @@ function Sim({ db }: { db: UnitDb }) {
   };
   /** The shown battle is a rerun with other pins: the replay stays at the same moment. */
   const [keepReplayTime, setKeepReplayTime] = useState(false);
+  /** A single battle is playing (in its worker). */
+  const [singleBusy, setSingleBusy] = useState(false);
 
   const runOne = async (s = seed, gpRerun?: GpState) => {
     if (!gpRerun) { await new Promise<void>((go) => afterAccuracyNote(go)); }
     setError(undefined);
     try {
-      // both teams' detail, and the simulator code (its own chunk: the win rate runs it in workers)
-      const [{ simulateBattle }] = await Promise.all([import("./sim/battle"), db.ensure(teamUnitIds())]);
+      // both teams' detail first: the battle plays in its own worker (src/ui/battleWorker.ts), with their records
+      await db.ensure(teamUnitIds());
+      const picked = engineChoice(); // the Battle engine setting
       const { scoring: _scoring, ...simMode } = modeOpts();
       void _scoring;
       if (gpRerun && mode === "gp") simMode.gp = gpOptions(gpRerun);
+      const opts: SimOptions = { seed: s, frameInterval: 0.1, rules: modeRules, ...simMode };
+      const units = [...new Set([...[...atk.members, ...def.members].filter((m): m is MemberConfig => !!m).map((m) => m.unitId), ...teamUnitIds()])]
+        .map((uid) => db.byId.get(uid)).filter((u): u is NonNullable<typeof u> => !!u);
+      setSingleBusy(true);
+      const { runBattleOffPage } = await import("./ui/battleWorker");
+      const r = await runBattleOffPage({ atk, def, opts, units, engine: picked }, async () => {
+        // no worker: on the page, as before (the simulator code is its own chunk)
+        const sim = await import("./sim/engine");
+        await sim.loadEngine(picked);
+        sim.setEngine(picked);
+        const res = sim.runBattle(db, atk, def, opts);
+        // the frames share their repeated parts (about 3-4 times less memory: src/sim/compactFrames.ts)
+        compactFrames(res.frames);
+        return res;
+      });
       setKeepReplayTime(!!gpRerun);
-      const r = simulateBattle(db, atk, def, { seed: s, frameInterval: 0.1, rules: modeRules, ...simMode });
-      // the frames share their repeated parts (about 3-4 times less memory: src/sim/compactFrames.ts)
-      compactFrames(r.frames);
       setSingle(r);
       setSingleSeed(s);
     } catch (e) {
       setError(String(e));
+    } finally {
+      setSingleBusy(false);
     }
   };
 
@@ -886,9 +943,11 @@ function Sim({ db }: { db: UnitDb }) {
   };
 
   return (
-    <div className={`layout ${recentOpen ? "recent-open" : ""} ${picked ? "picking" : ""}`}>
-    {recentOpen && <button className="drawer-backdrop" aria-label="Close the side panel" onClick={() => setRecentOpen(false)} />}
-    <RecentPanel
+    <div className={`layout ${recentOpen && view !== "boxes" ? "recent-open" : ""} ${picked ? "picking" : ""} ${view === "boxes" ? "no-panel" : ""}`}>
+    <TouchTips />
+    {/* the side panel is for putting units on teams: not on My Boxes (user 2026-12-23: it read as editing the box) */}
+    {recentOpen && view !== "boxes" && <button className="drawer-backdrop" aria-label="Close the side panel" onClick={() => setRecentOpen(false)} />}
+    {view !== "boxes" && <RecentPanel
       db={db}
       recent={recent}
       dnd={dnd}
@@ -907,7 +966,7 @@ function Sim({ db }: { db: UnitDb }) {
       onResize={(w) => setPanelWidths((p) => ({ ...p, [panelMode]: w < 0 ? PANEL_DEFAULTS[panelMode] : w }))}
       onToggle={() => setRecentOpen(!recentOpen)}
       onChange={setRecent}
-    />
+    />}
     {library && (
       <TeamsDialog
         db={db}
@@ -927,16 +986,34 @@ function Sim({ db }: { db: UnitDb }) {
     )}
     <DefaultBuild.Provider value={presets.find((p) => p.label === defaultBuildLabel) ?? presets.find((p) => p.label === "Lv 99")}>
     <main className="app">
+      <UpdateNotice />
       <GpSeasonBanner file={gpFile} />
       <AccuracyNote />
       <header className="top">
-        <div>
+        <div className="top-title">
           <h1>OPTC Rumble Sim</h1>
           <p className="muted">
-            Build both teams (search for units, or drag them in from Recent units / Saved teams), then run one battle to
-            watch it play out, or run a win rate over many battles. Made by SMHmyHead.
+            Build both teams (search for units, or <span className="no-touch">drag them in</span><span className="touch-only">add them</span> from
+            Recent units / Saved teams / your box), then run one battle to watch it play out, or run a win rate over many
+            battles. <span className="touch-only">Press and hold a button to see what it does. </span>Made by SMHmyHead.
           </p>
         </div>
+        <nav className="top-links" aria-label="Guides">
+          <button className={`top-link ${wiki !== undefined ? "on" : ""}`} aria-expanded={wiki !== undefined} title="How Pirate Rumble works, and how the simulator models it" onClick={() => setWiki(wiki === undefined ? "" : undefined)}>
+            Rumble Mechanic Wiki
+          </button>
+          <button className={`top-link ${tiers ? "on" : ""}`} aria-expanded={!!tiers} title="The relevant units in tiers, from the site's simulated battles" onClick={() => setTiers(tiers ? undefined : "atk")}>
+            Tier List
+          </button>
+          {hasPreview && (
+            <button className={`top-link ${newUnits ? "on" : ""}`} aria-expanded={newUnits} title="Announced units that aren't out yet: their kits, and how they look in the site's simulated battles" onClick={() => setNewUnits(!newUnits)}>
+              New Unit Breakdown <span className="top-link-new">New</span>
+            </button>
+          )}
+          <button className={`top-link site-menu-btn ${showSettings ? "on" : ""}`} aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>
+            ⚙ Global Site Settings{engine === "classic" && <span className="engine-tag" title="Battles use the Classic engine (Global Site Settings)">Classic engine</span>} <span aria-hidden="true">{showSettings ? "▴" : "▾"}</span>
+          </button>
+        </nav>
         <div className="nav-row">
         <div className="mode-bar seg" role="radiogroup" aria-label="Game mode">
           {MODES.map(([m, label, help]) => (
@@ -944,15 +1021,11 @@ function Sim({ db }: { db: UnitDb }) {
           ))}
           <button role="radio" aria-checked={view === "boxes"} className={`boxes-tab ${view === "boxes" ? "on" : ""}`} title="Your boxes of owned units: load one from a box video, change builds" onClick={() => setView("boxes")}>My Boxes</button>
         </div>
-        <button className={`settings-btn site-menu-btn ${showSettings ? "on" : ""}`} aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}>
-          ⚙ Global Site Settings <span aria-hidden="true">{showSettings ? "▴" : "▾"}</span>
-        </button>
         </div>
-        <button className={`settings-btn ${wiki !== undefined ? "on" : ""}`} aria-expanded={wiki !== undefined} title="How Pirate Rumble works, and how the simulator models it" onClick={() => setWiki(wiki === undefined ? "" : undefined)}>
-          How it works
-        </button>
       </header>
       {wiki !== undefined && <Suspense fallback={null}><Wiki open page={wiki || undefined} onClose={() => setWiki(undefined)} /></Suspense>}
+      {tiers && <Suspense fallback={null}><TierList db={db} side={tiers} saved={savedTeams} box={box} boxName={boxName} onClose={() => setTiers(undefined)} /></Suspense>}
+      {newUnits && <Suspense fallback={null}><NewUnits db={db} onClose={() => setNewUnits(false)} /></Suspense>}
       {showSettings && (
         <section className="card settings site-settings" aria-label="Global Site Settings">
           <div className="modal-head">
@@ -968,6 +1041,23 @@ function Sim({ db }: { db: UnitDb }) {
             <span className="settings-label">Your account</span>
             <AccountCc value={atk.maxCc} onChange={(cc) => { setAtk({ ...atk, maxCc: cc }); saveJson(ACCOUNT_CC_KEY, cc); }} />
           </div>
+          <div className="settings-row">
+            <span className="settings-label">Battle engine</span>
+            <div className="seg" role="radiogroup" aria-label="Battle engine">
+              {ENGINE_OPTIONS.map(([v, label, help]) => (
+                <button key={v} role="radio" aria-checked={engine === v} className={engine === v ? "on" : undefined} title={help} onClick={() => setEngine(v)}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <details className="mini engine-note">
+            <summary>What's the difference?</summary>
+            <p className="muted small">
+              <b>Current</b> is built from the game's own battle code and recordings of real battles: turn
+              order, special charge and knock-backs work as in the game. <b>Classic</b> is the engine of version 1.0,
+              built mostly from battle videos. Win rates can differ by a few points, sometimes more. The tier list and
+              the team generator's starting teams are made with Current.
+            </p>
+          </details>
           <div className="settings-row">
             <span className="settings-label">Default author</span>
             <input
@@ -1003,8 +1093,12 @@ function Sim({ db }: { db: UnitDb }) {
             </select>
             <span className="muted small">for units you add, and where the import / generator don't know a build</span>
           </div>
-          <h4>Quick build presets</h4>
-          <PresetEditor presets={presets} potentials={potentialList} onChange={setPresets} onReset={() => setPresets(DEFAULT_PRESETS)} />
+          {/* folded on phones: open, the presets alone are about two screens tall */}
+          <details className="mini preset-fold" open={!isNarrow()}>
+            <summary><h4>Quick build presets</h4> <span className="muted small">the buttons that set a unit's whole build at once</span></summary>
+            <PresetEditor presets={presets} potentials={potentialList} onChange={setPresets} onReset={() => setPresets(DEFAULT_PRESETS)} />
+          </details>
+          <div className="settings-close-foot"><button className="settings-btn on" onClick={() => { setShowSettings(false); window.scrollTo({ top: 0 }); }}>Close Global Site Settings ▴</button></div>
         </section>
       )}
 
@@ -1031,7 +1125,7 @@ function Sim({ db }: { db: UnitDb }) {
         </div>
       )}
       </div>
-      {(view === "boxes" || boxesHeld) && (
+      {(view === "boxes" || boxesHeld) && (<Suspense fallback={view === "boxes" ? <p className="muted">Loading…</p> : null}>
         <BoxesPage
           hidden={view !== "boxes"}
           onBusy={setBoxBusy}
@@ -1054,7 +1148,7 @@ function Sim({ db }: { db: UnitDb }) {
             },
           }}
         />
-      )}
+      </Suspense>)}
       {view !== "boxes" && (<>
       {mode === "assault" && (
         <section className="card mode-card assault-top">
@@ -1113,8 +1207,8 @@ function Sim({ db }: { db: UnitDb }) {
             <AccountCc value={def.maxCc} onChange={(cc) => setDef({ ...def, maxCc: cc })} />
           </div>
           <h4>Rules</h4>
-          <GpRuleSetPanel db={db} file={gpFile} season={gpSeasonData} state={gpRuleSet} onState={setGpRuleSet} owned={boxIds} onNotice={setNotice}
-            gameView={<GpSettings file={gpFile} error={gpFileError} seasonId={gp.season} season={gpSeasonData} onSeason={(season) => setGp({ ...gp, season })} />} />
+          <Suspense fallback={<p className="muted small">Loading…</p>}><GpRuleSetPanel db={db} file={gpFile} season={gpSeasonData} state={gpRuleSet} onState={setGpRuleSet} owned={boxIds} onNotice={setNotice}
+            gameView={<GpSettings file={gpFile} error={gpFileError} seasonId={gp.season} season={gpSeasonData} onSeason={(season) => setGp({ ...gp, season })} />} /></Suspense>
           {gpMine && (
             <>
               <h4>Your own rules</h4>
@@ -1124,14 +1218,14 @@ function Sim({ db }: { db: UnitDb }) {
           )}
         </ModeCard>
       )}
-      {mode === "gp" && gpSetup && (
+      {mode === "gp" && gpSetup && (<Suspense fallback={<p className="muted">Loading…</p>}>
         <GpPartyPanel
           db={db} setup={gpSetup} onSetup={applyGpSetup} run={gpRun} runKey={gpRunKey} runOpts={gpRunOpts} onRunOpts={setGpRunOpts}
           onRun={() => void runGp()} onStop={stopGpRun} speed={winSpeed()}
           onUseCharge={(st) => setGpRerun({ ...gp, start: { atk: Math.min(100, st.atk), def: Math.min(100, st.def) } })}
           saved={gpParties} onSaved={setGpParties} onNotice={setNotice}
         />
-      )}
+      </Suspense>)}
       <SearchOptions.Provider value={searchOptions}>
       <div className={`teams ${gpBadge ? "gp-teams" : ""}`}>
         <TeamEditor
@@ -1182,7 +1276,7 @@ function Sim({ db }: { db: UnitDb }) {
           }}
         />
       </Suspense>)}
-      {bossEdit && (
+      {bossEdit && (<Suspense fallback={null}>
         <BossEditor
           db={db}
           boss={bossEdit.boss}
@@ -1193,7 +1287,7 @@ function Sim({ db }: { db: UnitDb }) {
             setBossEdit(undefined);
           }}
         />
-      )}
+      </Suspense>)}
 
       <RunTabs
         panel={panel} onPanel={setPanel} assault={mode === "assault"} genRunning={genRunning}
@@ -1209,7 +1303,7 @@ function Sim({ db }: { db: UnitDb }) {
             Seed
             <input type="number" value={seed} min={1} onChange={(e) => setSeed(Math.max(1, Number(e.target.value) || 1))} />
           </label>
-          <button className="primary big" disabled={!valid} onClick={() => runOne()}>▶ Run battle</button>
+          <button className="primary big" disabled={!valid} onClick={() => runOne()}>{singleBusy ? "Running…" : "▶ Run battle"}</button>
           <button disabled={!valid} onClick={() => { setSeed(seed + 1); runOne(seed + 1); }} title="Go to the next seed and run it">Next seed ▸</button>
           <button
             disabled={!valid}
@@ -1275,6 +1369,12 @@ function Sim({ db }: { db: UnitDb }) {
               <Unsupported data={summary.unsupported} />
             </>
           )}
+          {summary && !progress && mode !== "gp" && (
+            <p className="invest-link small">
+              <button className="small-btn" onClick={() => checkInvest({ atk, def, rules: modeRules, modeOpts: modeOpts(), seed, title: mode === "assault" ? "the scores" : "the win rate" })}>Check investments</button>
+              <span className="muted"> which of these units are worth building further (opens the Investment Test)</span>
+            </p>
+          )}
         </section>
       )}
 
@@ -1305,7 +1405,7 @@ function Sim({ db }: { db: UnitDb }) {
       <Suspense fallback={<p className="muted">Loading the team generator…</p>}>
       <GeneratorPanel
         mode={mode} onRunning={setGenRunning}
-        db={db} atk={atk} def={def} rules={modeRules} modeOpts={mode === "gp" ? { mode, gp: gpOptions({ ...gp, pins: NO_PINS }) } : genAssumesBreak ? { ...modeOpts(), assault: { zeroTakenPct: assault.zeroTakenPct, immortal: true } } : modeOpts()} assault={mode === "assault"} seed={seed}
+        db={db} atk={atk} def={def} rules={modeRules} rulesInfo={rulesInfo()} modeOpts={mode === "gp" ? { mode, gp: gpOptions({ ...gp, pins: NO_PINS }) } : genAssumesBreak ? { ...modeOpts(), assault: { zeroTakenPct: assault.zeroTakenPct, immortal: true } } : modeOpts()} assault={mode === "assault"} seed={seed}
         note={mode === "gp" ? gpGeneratorNote(gp, !!gpSweepAt) : undefined}
         gpSweepAt={gpSweepAt}
         gpParty={genGp}
@@ -1313,12 +1413,28 @@ function Sim({ db }: { db: UnitDb }) {
         warning={genAssumesBreak ? `Assault Lv ${assault.level} is below the max (10): the team generator still treats the bosses as going into Break at 0 HP (they stay in and all damage keeps counting). That's not how levels under 10 work in the game, where bosses go down like any unit, so its scores are for comparing teams, not what you'll get.` : undefined}
         extra={mode === "gp" ? gpLaunchBox("generator") : undefined}
         presets={presets} saved={savedTeams} recent={recent} box={box} boxName={boxName} onEditBox={() => { setView("boxes"); window.scrollTo(0, 0); }}
+        onTiers={() => setTiers("atk")}
+        onInvest={(m) => checkInvest(m)}
         onUse={(t, title) => loadTeam({ title, authors: ["Team generator"], team: { ...t, maxCc: atk.maxCc, leader: atk.leader } }, "atk")}
         onSave={(t, title, vs) => {
           const entry: SavedTeam = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, authors: ["Team generator"], team: teamOnly({ ...t, maxCc: atk.maxCc }), savedAt: Date.now(), ...(vs ? { vs: teamOnly(vs), vsTitle: vs.meta?.title } : {}) };
           setSavedTeams((l) => [entry, ...l].slice(0, SAVED_TEAMS_MAX));
           setNotice(`Saved “${title}” to Saved teams.`);
         }}
+      />
+      </Suspense>
+      </div>
+      )}
+
+      {investSeen && (
+      <div className="run-panel" role="tabpanel" id="run-panel-invest" aria-labelledby="run-tab-invest" hidden={view === "boxes" || panel !== "invest"}>
+      <Suspense fallback={<p className="muted">Loading the Investment Test…</p>}>
+      <InvestTab
+        db={db}
+        matchup={investFrom && investFrom.mode === mode ? investFrom : { atk, def, rules: modeRules, modeOpts: modeOpts(), seed, title: "the teams above", mode }}
+        loaded={!!investFrom && investFrom.mode === mode}
+        onUseAbove={() => setInvestFrom(undefined)}
+        unavailable={mode === "gp" ? "The Investment Test isn't available in Grand Party yet: switch to Rumble or Assault." : undefined}
       />
       </Suspense>
       </div>
@@ -1387,9 +1503,10 @@ function RunTabs(props: {
   battle?: string; winRate?: { running: boolean; text: string };
 }) {
   const tabs: [RunPanel, string, string, React.ReactNode][] = [
-    ["battle", "Battle", props.assault ? "Run one battle and watch it, or many for the score" : "Run one battle and watch it, or many for the win rate",
+    ["battle", "Battle Simulator", props.assault ? "Run one battle and watch it, or many for the score" : "Run one battle and watch it, or many for the win rate",
       props.winRate ? <span className={`tab-badge ${props.winRate.running ? "running" : ""}`}>{props.winRate.text}</span> : props.battle && <span className="tab-badge">{props.battle}</span>],
-    ["gen", "Generator", "The team generator: find good teams from your box or every unit", props.genRunning && <span className="tab-badge running dot-narrow" aria-label="running">running</span>],
+    ["gen", "Team Generator", "The team generator: find good teams from your box or every unit", props.genRunning && <span className="tab-badge running dot-narrow" aria-label="running">running</span>],
+    ["invest", "Investment Test", "Which units of a team are worth building further (LLB, Rumble key, gold key, the rest)", null],
   ];
   const keys = (e: React.KeyboardEvent) => {
     const i = tabs.findIndex((t) => t[0] === props.panel);

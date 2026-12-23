@@ -22,6 +22,13 @@ const dataDates = {
 /** The site's version (package.json) and build day, for the footer's version line (App.tsx). */
 const appVersion: string = readJson("./package.json")?.version ?? "0.0.0";
 const buildDate = new Date().toISOString().slice(0, 10);
+/** Each build's own id, also written to build.json: an open tab compares the two to see a newer deploy (UpdateNotice). */
+const buildId = `${appVersion}-${Date.now().toString(36)}`;
+const buildJson = (): Plugin => ({
+  name: "build-json",
+  apply: "build",
+  generateBundle() { this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ id: buildId, version: appVersion }) }); },
+});
 
 /** The built page starts downloading the unit index at once, alongside the app code (src/data/unitDb.ts fetches it). */
 const preloadUnitIndex = (): Plugin => ({
@@ -55,10 +62,10 @@ const devSave = (): Plugin => ({
 // base "./" so the build works from any folder or subpath.
 export default defineConfig({
   base: "./",
-  plugins: [react(), preloadUnitIndex(), devSave()],
+  plugins: [react(), preloadUnitIndex(), buildJson(), devSave()],
   define: {
     __DATA_VERSION__: JSON.stringify(dataVersion), __DATA_DATES__: JSON.stringify(dataDates),
-    __APP_VERSION__: JSON.stringify(appVersion), __BUILD_DATE__: JSON.stringify(buildDate),
+    __APP_VERSION__: JSON.stringify(appVersion), __BUILD_DATE__: JSON.stringify(buildDate), __BUILD_ID__: JSON.stringify(buildId),
   },
   // hidden folders can hold other branches' checkouts (worktrees): their tests aren't this branch's
   test: { exclude: ["**/node_modules/**", ".*/**"] },

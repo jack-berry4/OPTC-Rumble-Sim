@@ -17,17 +17,17 @@ export interface PhaseText {
 
 export const PHASES: PhaseText[] = [
   { id: "units", name: "Units", how: "Picks the units it may use and their builds (plus low-level death-special copies and support recruits, if ticked)." },
-  { id: "starts", name: "Starting teams", how: "Tries the site's base teams (missing units replaced by subs), your teams, teams generated before (from your box for a box search, else from every unit), and a team around each group your units boost. The best 4 go on." },
+  { id: "starts", name: "Starting teams", how: "Tries the site's base teams (missing units replaced by subs), your teams, teams generated before (from your box for a box search, else from every unit), and a team around each group your units boost. The best 4 go on, other kinds of team first." },
   { id: "singles", name: "Single changes", how: "Swaps one unit in, or swaps two places (order, bench). A change that beats the team replaces it; repeat. With bench fillers on, rarely used bench places become fillers at the start of each round." },
   { id: "pairs", name: "Two-unit changes", how: "Only when no single change helps: two changes at once, for units that only work together." },
-  { id: "final", name: "Final check", how: "The 5 best teams play many more battles, so the ranking is solid. A team that reaches your target is checked the same way. Then the top 3 play again with slightly changed builds on both sides (potentials, Limit Break, special level, cotton candy; level, LLB, sockets, Rumble keys and level-1 units stay as entered, and with My box your own builds can stay too): the range shows next to each team, red when it falls a lot." },
-  { id: "kicks", name: "Bigger changes", how: "If it keeps going: rebuilds part of the best team, then improves again. The best team found stays on top." },
+  { id: "final", name: "Final check", how: "The 3 best teams and the best team of each other kind (up to 6) play many more battles, so the ranking is solid. It runs after the first climb (a first result soon), then after the climbs from the other starting teams. A team that reaches your target is checked the same way. Then the top 3 play again with slightly changed builds on both sides (potentials, Limit Break, special level, cotton candy; level, LLB, sockets, Rumble keys and level-1 units stay as entered, and with My box your own builds can stay too): the range shows next to each team, red when it falls a lot." },
+  { id: "kicks", name: "Bigger changes", how: "If it keeps going: rebuilds part of the best team (every third time the best team of another kind), then improves again, until the set number of these rounds in a row find nothing better. The best team found stays on top." },
 ];
 
 export const phaseName = (id: StepId) => PHASES.find((p) => p.id === id)?.name ?? id;
 
 /** The one-paragraph summary above the steps in "How does this work?". */
-export const HOW_INTRO = "Every team plays the same simulated battles against this opponent, so differences come from the teams, not luck. Many teams play a few battles; after each step the weaker two thirds drop out and the rest play 3× as many. No team plays the same setup (units, builds, opponent, rules) more than the max runs per battle (5,000 by default), over every search: past that its result is reused.";
+export const HOW_INTRO = "Each round, many teams play a few simulated battles against this opponent. After each step, teams whose whole 95% range is below the leader's drop out, and of the rest the best third (set under Search depth) play 3× as many battles, up to 500 each: a few battles say little, so a team still close to the leader keeps its chance, and a team at your target always stays. By default a third of the battles use the builds as entered and the rest builds a little off on both sides, so teams that only win with exact builds rank lower. Results are grouped by kind of team (teams sharing 6 of 8 units), each with a bar showing how sure it is. No team plays the same setup (units, builds, opponent, rules) more than the max runs per battle (5,000 by default), over every search: past that its result is reused.";
 
 /**
  * "How does this work?" per game mode (user 2026-12-01: a separate section for Assault Rumble and Grand Party): what

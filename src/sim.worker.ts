@@ -4,6 +4,7 @@ import { mergeSummaries, simulateGpMany, simulateMany, type RunModeOptions, type
 import type { GpRunSetup } from "./sim/gpRun";
 import type { GlobalRule } from "./engine/rules";
 import type { TeamConfig } from "./engine/types";
+import { loadEngine, setEngine, type EngineId } from "./sim/engine";
 
 /** One worker's share of a win-rate run: battles start, start + step, start + 2 x step, ... (several workers in parallel). */
 export type WorkerRequest = {
@@ -15,6 +16,10 @@ export type WorkerRequest = {
   units: UnitRecord[];
   /** Full Grand Party runs instead of battles (`battles` = GP runs; atk / def unused). */
   gpRun?: GpRunSetup;
+  /** The Battle engine setting (src/sim/engine.ts); current when left out. */
+  engine?: EngineId;
+  /** Send progress messages (false: nobody shows this job's progress, so it only sends the result). Default true. */
+  progress?: boolean;
 };
 export type WorkerResponse =
   | { id: number; type: "progress"; done: number; summary: WinRateSummary }
@@ -24,10 +29,12 @@ export type WorkerResponse =
 /** Progress goes out at most every UPDATE_MS, so the page shows the win rate live. */
 const UPDATE_MS = 100;
 
-self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
-  const { id, atk, def, battles, seed, rules, vary, start, step, units, modeOpts, gpRun } = ev.data;
+self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
+  const { id, atk, def, battles, seed, rules, vary, start, step, units, modeOpts, gpRun, engine, progress = true } = ev.data;
   const db = { byId: new Map(units.map((u) => [u.id, u])) };
   try {
+    await loadEngine(engine);
+    setEngine(engine); // the battles below run without a break, so no other request can switch it meanwhile
     let merged: WinRateSummary | undefined;
     let last = 0;
     let done = 0;
@@ -35,6 +42,7 @@ self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
       const s = gpRun ? simulateGpMany(db, gpRun, rules, seed, [i]) : simulateMany(db, atk, def, 1, i, rules, seed, vary, modeOpts);
       merged = merged ? mergeSummaries(merged, s) : s;
       done++;
+      if (!progress) continue;
       const now = performance.now();
       if (now - last >= UPDATE_MS) {
         last = now;

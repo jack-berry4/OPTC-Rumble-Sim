@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { UnitSnapshot } from "../engine/types";
 import { useInspectHover, type InspectWhat } from "./BuffPopup";
 import { evadeEntries, evadeShort, isEvade, layoutCells } from "./statusText";
@@ -128,8 +129,14 @@ const ICON = BADGE.h - 1;
 /** Panel height for this many cells (0 when there are none). */
 export const panelHeight = (n: number) => (n ? Math.ceil(Math.min(MAX_ROWS * 2, n) / 2) * (BADGE.h + BADGE.gap) + BADGE.gap : 0);
 
-/** The badges, drawn with their top-left corner at (x, y). */
-export function StatusPanel(props: { badges: Badge[]; x: number; y: number; side?: "atk" | "def"; /** the unit: hovering a badge opens its breakdown */ uid?: string }) {
+interface StatusPanelProps {
+  badges: Badge[]; x: number; y: number; side?: "atk" | "def";
+  /** the unit: hovering a badge opens its breakdown */
+  uid?: string;
+}
+
+/** The badges, drawn with their top-left corner at (x, y). Drawn again only when something in it changed. */
+export const StatusPanel = memo(function StatusPanel(props: StatusPanelProps) {
   const main = props.badges.filter((b) => b.section !== "evade");
   const evade = props.badges.filter((b) => b.section === "evade");
   const { cells, more } = layoutCells(main, evade, MAX_ROWS * 2);
@@ -189,4 +196,4 @@ export function StatusPanel(props: { badges: Badge[]; x: number; y: number; side
       })}
     </g>
   );
-}
+}, (a, b) => a.x === b.x && a.y === b.y && a.side === b.side && a.uid === b.uid && JSON.stringify(a.badges) === JSON.stringify(b.badges));

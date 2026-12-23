@@ -49,6 +49,8 @@ export interface RunSetup {
   /** The bench fillers (the "?" tiles list them) and the bench rate they're for. */
   fillerPool: MemberConfig[];
   fillerMaxRate: number;
+  /** Measured with builds a little off (src/engine/genStable.ts ROBUST_SLOTS). */
+  robust?: boolean;
 }
 
 export interface RunState {
@@ -80,6 +82,8 @@ export interface RunState {
   fillerMaxRate: number;
   /** The aim the results were ranked by (Assault Rumble). */
   aim?: Aim;
+  /** The run measured with builds a little off. */
+  robust?: boolean;
 }
 
 let state: RunState = { running: false, stopping: false, history: [], battlesBefore: 0, saved: false, variantKeys: [], fillerKeys: [], fillerPool: [], fillerMaxRate: Infinity };
@@ -92,10 +96,12 @@ export const useGenRun = () => useSyncExternalStore(subscribe, getRunState, getR
 let pool: Lane | undefined;
 let signal = { stopped: false };
 let runId = 0;
+/** The current run's setup (what a paused run adds to the generated teams). */
+let lastSetup: RunSetup | undefined;
 let lastSave = 0;
 const SAVE_EVERY_MS = 8000;
 /** The current run's live measurements and identity (for saving). */
-let live: { mode: string; cache: Map<string, import("../engine/generator").BenchEntry>; evalKey: string; builds: Record<string, string>; variantKeys: string[]; fillerKeys: string[]; fillerPool: MemberConfig[]; fillerMaxRate: number; bench: () => number; generated: TeamConfig[] } | undefined;
+let live: { mode: string; cache: Map<string, import("../engine/generator").BenchEntry>; evalKey: string; builds: Record<string, string>; variantKeys: string[]; fillerKeys: string[]; fillerPool: MemberConfig[]; fillerMaxRate: number; bench: () => number; generated: TeamConfig[]; seed?: number } | undefined;
 
 /** The battle setups measured so far (see the module docs), loaded from the browser before the first run. */
 const matchups = new Matchups();
@@ -148,7 +154,7 @@ async function persist(final: boolean, stopReason?: StopReason) {
     entries: packEntries(live.cache, SAVE_BUDGET, keep),
     results, battles: state.battlesBefore + live.bench(), ...(stopReason ? { stopReason } : {}),
     variantKeys: live.variantKeys, fillerKeys: live.fillerKeys, fillerPool: live.fillerPool, fillerMaxRate: Number.isFinite(live.fillerMaxRate) ? live.fillerMaxRate : undefined,
-    generated: live.generated,
+    generated: live.generated, ...(live.seed != null ? { seed: live.seed } : {}),
     ui: { history: state.history, progress: state.progress ? { ...state.progress, best: [] } : undefined, aim: state.aim },
   };
   try {
@@ -171,11 +177,15 @@ export async function showSaved(mode: string): Promise<void> {
   });
 }
 
-/** Stops the run (keeps what it found; it can be resumed). */
+/**
+ * Pauses the run at once (user 2026-12-12: no waiting for the battles being played): the battles in progress are
+ * dropped (their workers stop), everything measured before them is kept, and Resume plays them again.
+ */
 export function stopRun() {
   if (!state.running) return;
   signal.stopped = true;
   set({ stopping: true });
+  pool?.stop();
 }
 
 /** Stops a run of another mode at once (the app switched game mode): saved as it is, then shows `mode`'s search. */
@@ -205,25 +215,30 @@ const fmtN = (n: number) => n.toLocaleString();
  * Runs a search. "resume": reuses the saved search's measurements as far as they are still valid (see
  * src/engine/genState.ts); "fresh": forgets it first.
  */
-export async function startRun(prepare: (setPrep: (s: string | undefined) => void) => Promise<RunSetup>, how: "fresh" | "resume", mode: string, aim?: Aim) {
+export async function startRun(prepare: (setPrep: (s: string | undefined) => void, seed?: number) => Promise<RunSetup>, how: "fresh" | "resume", mode: string, aim?: Aim, randomSeed = false) {
   if (state.running) return;
   const id = ++runId;
   signal = { stopped: false };
   set({ mode, running: true, stopping: false, error: undefined, prep: "Getting units ready…", resumeNote: undefined, ended: undefined, ...(aim ? { aim } : { aim: undefined }) });
   window.addEventListener("beforeunload", askBeforeLeaving);
   try {
-    const setup = await prepare((p) => { if (id === runId) set({ prep: p }); });
+    // the battles' seed: a new one for each new search (user 2026-12-12, unless turned off: then the app's), the saved
+    // search's own when resuming
+    const before = how === "resume" ? await loadSearch(mode).catch(() => undefined) : undefined;
+    const seed = before?.seed ?? (randomSeed && !before ? (Math.random() * 2 ** 31) >>> 0 : undefined);
+    const setup = await prepare((p) => { if (id === runId) set({ prep: p }); }, seed);
     await loadShared();
     if (id !== runId) return;
     const o = setup.options;
-    const builds = buildHashes([...o.pool, ...(o.variants ?? []), ...(o.fillers ?? [])]);
+    lastSetup = setup;
+    const builds = buildHashes([...o.pool, ...(o.variants ?? []), ...(o.builds ?? []), ...(o.fillers ?? [])]);
     let cache = new Map<string, import("../engine/generator").BenchEntry>();
     let teams = o.teams;
     let battlesBefore = 0;
     let history: GenPoint[] = [];
     let resumeNote: string | undefined;
     if (how === "resume") {
-      const saved = await loadSearch(mode).catch(() => undefined);
+      const saved = before;
       if (saved) {
         const plan = planResume(saved, setup.evalKey, builds);
         cache = plan.cache;
@@ -248,8 +263,8 @@ export async function startRun(prepare: (setPrep: (s: string | undefined) => voi
       await clearSearch(mode).catch(() => undefined);
     }
     if (id !== runId) return;
-    live = { mode, cache, evalKey: setup.evalKey, builds, variantKeys: setup.variantKeys, fillerKeys: setup.fillerKeys, fillerPool: setup.fillerPool, fillerMaxRate: setup.fillerMaxRate, bench: () => 0, generated: teams.filter((t) => t.kind === "generated").map((t) => t.team) };
-    set({ prep: undefined, results: undefined, progress: undefined, history, battlesBefore, resumeNote, variantKeys: setup.variantKeys, fillerKeys: setup.fillerKeys, fillerPool: setup.fillerPool, fillerMaxRate: setup.fillerMaxRate, saved: how === "resume" && state.saved });
+    live = { mode, cache, evalKey: setup.evalKey, builds, variantKeys: setup.variantKeys, fillerKeys: setup.fillerKeys, fillerPool: setup.fillerPool, fillerMaxRate: setup.fillerMaxRate, bench: () => 0, generated: teams.filter((t) => t.kind === "generated").map((t) => t.team), ...(o.seed != null ? { seed: o.seed } : {}) };
+    set({ prep: undefined, results: undefined, progress: undefined, history, battlesBefore, resumeNote, robust: !!setup.robust, variantKeys: setup.variantKeys, fillerKeys: setup.fillerKeys, fillerPool: setup.fillerPool, fillerMaxRate: setup.fillerMaxRate, saved: how === "resume" && state.saved });
     pool?.stop();
     pool = simPool().lane("generator");
     const p = pool;
@@ -278,7 +293,14 @@ export async function startRun(prepare: (setPrep: (s: string | undefined) => voi
     if (res[0] && setup.record && autoAddGenerated()) addGenerated(res[0], { ...setup.record, ended });
     await persist(true, ended);
   } catch (e) {
-    if (id === runId && !signal.stopped) set({ error: String(e instanceof Error ? e.message : e) });
+    if (id === runId && signal.stopped && live) {
+      // paused at once (stopRun): what it found so far is the result, saved as a paused search
+      const results = state.progress?.best ?? [];
+      set({ results: results.length ? results : undefined, ended: "stopped", progress: state.progress ? { ...state.progress, stopReason: "stopped", pausedIn: state.progress.phase === "done" ? undefined : state.progress.phase } : undefined });
+      const rec = lastSetup?.record;
+      if (results[0] && rec && autoAddGenerated()) addGenerated(results[0], { ...rec, ended: "stopped" });
+      await persist(true, "stopped");
+    } else if (id === runId && !signal.stopped) set({ error: String(e instanceof Error ? e.message : e) });
   } finally {
     if (id === runId) {
       pool?.stop();

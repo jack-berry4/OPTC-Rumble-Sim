@@ -5,8 +5,9 @@
  * searches with every unit. Kept in this browser (localStorage), like the saved teams.
  */
 import { useSyncExternalStore } from "react";
-import { UNSTABLE_DROP, type Measured, type Stability, type StopReason } from "../engine/generator";
-import { stableJson } from "../engine/genState";
+import type { Measured, StopReason } from "../engine/generator";
+import { UNSTABLE_DROP, type Stability } from "../engine/stability";
+import { stableJson } from "../engine/stableJson";
 import type { SavedTeam } from "../engine/teamCode";
 import type { TeamConfig } from "../engine/types";
 

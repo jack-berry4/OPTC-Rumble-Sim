@@ -20,7 +20,7 @@ Buffs and debuffs come in **levels**. Each level is worth a fixed amount:
 - **Levels from every source add up**, and buffs and debuffs on the same stat **net out**: ATK up Lv 7 and ATK down
   Lv 3 make ATK +4 levels.
 - **There is no cap and no floor on the level.** DEF down Lv 8 on a unit with no DEF up is DEF -200. Only the stat
-  itself stops at 0.
+  itself stops: at 0 for DEF and RCV, at 1 for ATK and SPD.
 - The **same effect landing again** while the first copy is still running adds its levels for as long as the two
   overlap; each copy ends on its own time.
 - The unit cards in the replay show each unit's current levels, and the buff breakdown lists where every level comes
@@ -29,9 +29,10 @@ Buffs and debuffs come in **levels**. Each level is worth a fixed amount:
 ## How long they last
 
 - **Ability buffs** hold while their owner is on the field, its ability isn't bound, and the ability's condition
-  holds. The simulator checks conditions every 0.5 s and on every KO and entry. A unit that is KO'd, switched out or
+  holds. The simulator checks conditions every {{t:20}} and on every KO and entry. A unit that is KO'd, switched out or
   forced out takes its ability's buffs with it at once.
-- **Special buffs** last their duration in battle seconds; one with no duration lasts the rest of the battle.
+- **Special buffs** last their duration in battle seconds ({{t:40}} a second, counted only while the clock runs); one
+  with no duration lasts the rest of the battle.
 
 ## HP levels
 
@@ -41,7 +42,7 @@ joins at its full max HP with its HP-up abilities on.
 
 ## Half Stats
 
-Half Stats halves ATK, DEF, SPD and RCV (not HP), **buffs included**, for its duration. Half ATK, Half DEF, Half SPD and
+Half Stats halves ATK, DEF, SPD and RCV (not HP), **buffs included**, rounded down, for its duration. Half ATK, Half DEF, Half SPD and
 Half RCV halve only that stat.
 
 ## Battle rules
@@ -50,4 +51,5 @@ A season's rules can give stat levels to a color, class or crew tag ("QCK units:
 percentages to a crew tag, and effects for the last seconds of the battle. They count in battle even where the game's
 text says "Combat Power only". The game's own last-30-seconds rule ("Special CT Speed Up & Damage Up") gives
 everyone, on both teams, {{g:+30%}} special charge speed (Special CT Lv 10) and {{g:DEF -150}} (DEF Lv -6) for the
-last 30 s. Edit the rules for your battle in the rules table.
+last 30 s. Edit the rules for your battle in the rules table, or pick **None** at the top of the list for no season
+rules (the game's last-30-seconds boost still counts).

@@ -45,7 +45,7 @@ export interface Spec {
   what: {
     op:
       | "stat levels" | "shield" | "damage" | "damage over time" | "heal" | "heal over time" | "charge" | "charge delay"
-      | "status" | "immunity" | "haste" | "provoke" | "counter" | "reflect" | "revive" | "on death" | "switch"
+      | "status" | "reduce" | "haste" | "provoke" | "counter" | "reflect" | "revive" | "on death" | "switch"
       | "cleanse" | "evade" | "lose HP" | "unknown";
     attrs: string[];
     /** Signed buff level (debuffs / penalties negative). */
@@ -178,12 +178,12 @@ export function compileEffect(e0: Effect, index: number, source: Source): Spec {
     case "boon": {
       const a = attrs[0] ?? "";
       const map: Record<string, Spec["what"]["op"]> = { Haste: "haste", Provoke: "provoke", Counter: "counter", "Damage Reflect": "reflect", Revive: "revive", "On Death": "on death", Switch: "switch", Shield: "shield" };
-      what.op = map[a] ?? (attrs.every((x) => HINDERANCE_NAMES.has(x)) ? "immunity" : "unknown");
+      what.op = map[a] ?? (attrs.every((x) => HINDERANCE_NAMES.has(x)) ? "reduce" : "unknown");
       if (what.op === "counter") { what.amount = e.amount ?? 1; what.unit = "x the incoming hit (before the target's DEF), then the attacker's DEF [C]"; }
       if (what.op === "reflect") { what.percentage = e.percentage; what.amount = e.amount; what.unit = `${e.percentage ?? 0}% less damage taken, ${e.amount ?? 0}x sent back [C]`; }
       if (what.op === "revive") { what.amount = e.amount; what.unit = "% of max HP, on the first KO"; }
       if (what.op === "haste") lasts = "until its next pick";
-      if (what.op === "immunity") notes.push("immune to the named hinderances for the duration [C]");
+      if (what.op === "reduce") { lasts = "instant"; what.unit = `s off the ${attrs.join("/")} running now`; what.amount = e.duration; notes.push("cuts the time left on those running now; later ones run their full time (user 2026-12-14)"); }
       if (what.op === "revive" || what.op === "on death") lasts = `${e.repeat ?? 1} time(s)`;
       if (ability && when.on === "always" && c?.type === "time") { when.on = "edge"; notes.push("a time-conditioned boon is given once when the condition turns true, and again to units appearing while it holds [C]"); }
       break;
@@ -250,7 +250,8 @@ export function specText(s: Spec): string {
   const x = s.what;
   const val =
     x.op === "stat levels" ? `${x.attrs.join("/")} ${x.level! >= 0 ? "+" : ""}${x.level} levels`
-    : x.op === "status" || x.op === "immunity" || x.op === "evade" || x.op === "cleanse" ? `${x.op} ${x.attrs.join("/")}`
+    : x.op === "cleanse" && x.attrs.includes("all") ? "cleanse all stat downs"
+      : x.op === "status" || x.op === "evade" || x.op === "cleanse" ? `${x.op} ${x.attrs.join("/")}`
     : x.op === "damage over time" ? `Damage over Time lv ${x.level}`
     : `${x.op}${x.amount !== undefined ? ` ${x.amount}` : ""}${x.unit ? ` (${x.unit})` : ""}`;
   const extra = [x.chance !== undefined && x.chance < 100 ? `${x.chance}% chance` : "", x.repeat && x.repeat > 1 ? `${x.repeat} times` : "", x.spread ? "spread" : ""].filter(Boolean).join(", ");

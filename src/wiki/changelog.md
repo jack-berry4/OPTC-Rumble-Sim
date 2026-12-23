@@ -4,6 +4,66 @@
      reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
      Data-only updates need no entry. -->
 
+## Version 1.1.0 (2026-12-23)
+
+The biggest update so far: battles now follow the game's own battle code, and there are new tools for building teams
+and deciding what to invest in.
+
+### Battles
+
+- **Built from the game's own battle code** and recordings of real battles: turn order, timing (40 ticks a second, a
+  turn every 1.525 s), special charge and knock-backs work as in the game.
+- **Specials** stop the battle clock from the moment they're picked; special bars fill on the game's own count, with
+  charge boosts and delays in whole points.
+- **Knock-back** always sends a unit one tile straight back, out of the fight for 40 ticks.
+- **Unit effects checked against the game's data:** "50 s left" effects (Imu, Luffy & Bonney, Loki ...), "after
+  receiving healing", Ace's fixed-damage resistance, Buggy's timings, "reduce" specials, and several range and status
+  rules.
+- **Empty places** fill up when a battle starts, as in the game.
+- **Battle engine** setting (Global Site Settings): Current, or Classic (the engine of version 1.0) for comparison.
+- **Replays:** a unit walks to its spot before its special goes off; the maps' vines, lava, torches and crowd sit and
+  move as in the game.
+
+### Team generator
+
+- **Good teams sooner:** it starts from teams the site's own test runs found strong for each kind of opponent and box.
+- **Kinds of team:** results are grouped by how alike they are (you pick), each kind shown as unit portraits with "?"
+  where its teams differ, with a certainty bar.
+- **Builds** section: hold each build part of your team or the opponent's at max, as entered, or varied, so a team that
+  only wins with exact builds ranks lower.
+- **Search depth** presets (Quick, Normal, Thorough); searches pause at once and can try several builds at once.
+- **Units to search:** the most relevant ones, a wider pool for accounts without the newest, or every unit with a
+  Rumble kit.
+- **What to check first:** each team lists the build parts it depends on most (Rumble key, LLB, special level).
+
+### New tools
+
+- **Investment Test** tab: which of your units are worth building further against an opponent (CC, potentials &
+  skills, gold key, Rumble key, each LLB tier, with the copies it takes), best steps first; open it from a win rate or a
+  generated team.
+- **"What if my box were fully built?"** in the generator: the team better builds would open up, and what it takes.
+- **Tier List:** the relevant units in tiers by how much they add to an account, with who they work best with,
+  low-level picks, how often a unit does better with less invested, and support recruits; filter by where units come from (Super Sugo, Anniversary, Rumble Legend ...) with what their Rumble key gives and costs, hide pre-evolutions, split by cost or style.
+
+### Site
+
+- **Preview units:** the four units announced for December (Super Sugo-Fest: Straw Hat Pirates, St. Shamrock & St.
+  Gunko, Loki; end-of-month legend: St. Killingham & St. Sommers) can be used ahead of release, marked PREVIEW; their kits are read from
+  the announcement and may change when they come out.
+- **Single matches** list the newest first and include Event #001 (INT) and Vs. Skypiea.
+- **Global rules** can be set to None, and the generator shows which rules it uses.
+- **A tidier header:** the wiki, Tier List, New Unit Breakdown and Global Site Settings sit together at the top right,
+  the game modes on their own row below.
+- **How it works** is now the **Rumble Mechanic Wiki**, with battle timings in ticks (hover for seconds).
+- **New Unit Breakdown:** a write-up on the announced units: their artwork, Rumble kits, and how they look in simulated
+  battles, with partners and example teams.
+- **Faster loading** (unit text and rarely used panels load when needed), a note when the site has been updated
+  (with a Reload button), and a new first-visit matchup.
+- **Smoother battles:** Run battle plays in the background, so the page no longer freezes while it runs, and long
+  replays and win rates update with less lag.
+- **Phones:** press and hold a button to see its help text; the Tier List's unit details, the replay's View menu and
+  the unit search fit the screen; long settings fold away; the units panel says it's for putting units on teams.
+
 ## Version 1.0.3 (2026-12-12)
 
 - **Single matches:** the game's single-match teams with their exact stats, in two new tabs of the team list: the 28
