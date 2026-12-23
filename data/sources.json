@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-19T23:30:51.526Z",
+  "builtAt": "2026-12-23T03:31:12.236Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
     "sha": "5f15548c5fd53286a056006af5f78159a46299a5",
@@ -21,8 +21,8 @@
     "sakuraDb": {
       "path": "../decomp/master_db_tool/sakura.db",
       "size": 157159424,
-      "mtime": "2026-12-19T03:30:56.875Z",
-      "sha256": "f0e97af604290a57aa7476d48d77b487ee90547782e246986ed09301b59a501b"
+      "mtime": "2026-12-23T03:30:56.106Z",
+      "sha256": "c4fb25d44e29c79a0485e85967ae0b3e7b8e4110073e5495ae069e98a47ab4ec"
     },
     "dataTimestamp": "2026-12-16T00:37:37.000Z",
     "characters": 6821,
