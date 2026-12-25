@@ -1,20 +1,20 @@
 {
-  "builtAt": "2026-12-25T03:31:14.923Z",
+  "builtAt": "2026-12-25T07:30:52.786Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
-    "sha": "5f15548c5fd53286a056006af5f78159a46299a5",
-    "date": "2026-12-19T23:10:20Z",
-    "message": "Dec Wyper Batch PVP Filters",
+    "sha": "bb83cd95896e4531985d63fbd7e9fc5df3e80c55",
+    "date": "2026-12-25T05:01:20Z",
+    "message": "New Year & Rumble Batches",
     "files": {
       "rumble.json": "f37194927f733566d21a4ce20b5f27fb96542974c96ecf54af9058bcb2cc8bbf",
-      "units.js": "42bfaf06465cdbd6f411832ad0770a9a5d46a02fba4dc2cbe510c5f788058e84",
-      "families.js": "9b0b6cd587356edbc6e9b605b48263caa03dafd13901f92ba084eaa3b3d96574",
-      "tags.js": "4286d456fa9b961c0b3b3155448be6b417b5f369781eed39e7f0d7170b305a3f",
-      "details.js": "11e5afcc8d5ca5689b6f964c6b6b127e7ebd09407a6f4522002167f557dd4ffa",
-      "flags.js": "367c53771dde5f6f38dcadbb36497bae8fdfb83fe78ede891c72a7b9a30ccd08",
-      "cooldowns.js": "ce7c7f7376de6017572fc0f443c00cc509945d7eee8b766209384f36021a62a2",
+      "units.js": "ed286bb84e80ab589af869cece7eeb3cee170af20f94655dd579728580f1370b",
+      "families.js": "a69415af43abea8c7cc2e4fc073ee761390b6bffff97e44874cda28b0168f1e8",
+      "tags.js": "dbf5a1aec1972d4368d72dcb6377eb8e4ab49d9af9c8fd00043cb2245b0bb61f",
+      "details.js": "f19faff230dce1455b9d0fcc13703513622c39123da112e12c80b5532aadeeae",
+      "flags.js": "960e14d33b6ce58a46cb7fa57f3b11244c4c23c29b699bc451ca1b2b26fd7011",
+      "cooldowns.js": "12c13bccfdb1cf7ea625d9c784e9340ae68769f48f5a8c1059d31e63042fba34",
       "aliases.js": "e387f052964747f1c4ba2bcd1535be9b6aa3aa505f5519b2ea95d48056371b87",
-      "evolutions.js": "fd46c14e1c867ddece0ce95ce18f8d8298f7a4d1df0f0fe0da06ab3d63b95866"
+      "evolutions.js": "4b4944b43a2ad03380259bbcfe2afab49e9434d470cd91230afaf566ef055f9d"
     }
   },
   "game": {
