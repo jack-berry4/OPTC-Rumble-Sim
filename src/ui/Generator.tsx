@@ -24,7 +24,7 @@ import { GENERATED_START, generatedStarts, plainTeam, stabilityText } from "./ge
 
 import { metaRank, metaTemplates, newerThanMeta } from "../engine/meta";
 import { baseTemplates } from "../engine/baseTeams";
-import { unitsOfLevel, type UnitLevel } from "../engine/unitLevels";
+import { hasRumbleKit, unitsOfLevel, type UnitLevel } from "../engine/unitLevels";
 import type { GlobalRule } from "../engine/rules";
 import { LOSS_NAME, partLeaders, teamNeeds, type LossPart, type TeamNeed } from "../engine/partLoss";
 import { applyPreset, atLeastPreset, type PresetDef } from "../engine/stats";
@@ -92,6 +92,9 @@ interface GenSettings {
   /** Bench fillers (src/engine/fillers.ts), support recruits (cost 1, no Rumble special) among them: only when ticked
    *  (user, 2026-11-30 / 2026-12-01). */
   supports: boolean;
+  /** Units announced but not in the game yet (src/data/custom previews, their kits read from OPTC-DB's text): tried
+   *  only when ticked (user, 2026-12-24). */
+  previews?: boolean;
   /** Assault Rumble: a bench place gets fillers when its unit came in at most this % of the counted runs; kept per
    *  game mode (user, 2026-12-01: default ~20%). */
   fillerRates: Record<string, number>;
@@ -282,7 +285,12 @@ export function GeneratorPanel(props: {
   const available = useMemo(() => (st.available === "box"
     ? [...new Set(box.filter((m) => !m.boss).map((m) => m.unitId))]
     : db.all.filter((u) => !u.name.startsWith("[") && u.id < 5013).map((u) => u.id)), [st.available, box, db]);
-  const inLevel = useMemo(() => ({ core: available.filter((id) => levels.core.has(id)), wide: available.filter((id) => levels.wide.has(id)), all: available.filter((id) => levels.all.has(id)) }), [available, levels]);
+  /** Preview units among the available ones (announced, not in the game yet): in every pool when ticked, else in none. */
+  const previewIds = useMemo(() => available.filter((id) => { const u = db.byId.get(id); return !!u?.preview && hasRumbleKit(u); }), [available, db]);
+  const inLevel = useMemo(() => {
+    const pick = (lv: Set<number>) => [...available.filter((id) => lv.has(id) && !db.byId.get(id)?.preview), ...(st.previews ? previewIds : [])];
+    return { core: pick(levels.core), wide: pick(levels.wide), all: pick(levels.all) };
+  }, [available, levels, db, previewIds, st.previews]);
   const baseCandidates = inLevel[st.search];
   // left out / also used units (whatever the filters above say)
   // the full GP: units of your other teams are left out unless kept (their own list, user 2026-12-01)
@@ -325,9 +333,12 @@ export function GeneratorPanel(props: {
   const depthId: DepthId = st.depth ?? FROM_EFFORT[st.effort ?? "more"] ?? "normal";
   // steady teams and held parts: the Builds grid
   // (the Builds grid: each part of each side at max, as entered or varied; unset: from the older settings)
-  const grid: BuildGrid = st.builds && st.buildsV === GRID_VERSION ? st.builds : defaultGrid();
-  const setCell = (side: "atk" | "def", p: ShiftPart, c: BuildChoice) => setSt({ buildsV: GRID_VERSION, builds: { ...grid, [side]: { ...grid[side], [p]: c } } });
-  const setColumn = (side: "atk" | "def", c: BuildChoice) => setSt({ buildsV: GRID_VERSION, builds: { ...grid, [side]: Object.fromEntries(ALL_PARTS.map((p) => [p, c])) } });
+  // Assault Rumble: the bosses' stats are the game's (or the boss team's as built), so they're never maxed or varied
+  const grid0: BuildGrid = st.builds && st.buildsV === GRID_VERSION ? st.builds : defaultGrid();
+  const grid: BuildGrid = props.assault ? { ...grid0, def: Object.fromEntries(ALL_PARTS.map((p) => [p, "entered"])) as BuildGrid["def"] } : grid0;
+  const setCell = (side: "atk" | "def", p: ShiftPart, c: BuildChoice) => setSt({ buildsV: GRID_VERSION, builds: { ...grid0, [side]: { ...grid0[side], [p]: c } } });
+  const setColumn = (side: "atk" | "def", c: BuildChoice) => setSt({ buildsV: GRID_VERSION, builds: { ...grid0, [side]: Object.fromEntries(ALL_PARTS.map((p) => [p, c])) } });
+  const gridSides = props.assault ? (["atk"] as const) : (["atk", "def"] as const);
   const varyAtk = partsWith(grid.atk, "vary"), varyDef = partsWith(grid.def, "vary");
   const maxAtk = partsWith(grid.atk, "max"), maxDef = partsWith(grid.def, "max");
   const D: Depth = depthId === "custom" ? clampDepth({ ...DEPTHS.normal, ...(st.maxRuns ? { maxRuns: st.maxRuns } : {}), ...st.custom }) : DEPTHS[depthId];
@@ -647,6 +658,7 @@ export function GeneratorPanel(props: {
     included.length ? `${included.length} also used` : "",
     st.lowDeath ? "low-level death specials" : "",
     st.supports ? "bench fillers" : "",
+    st.previews && previewIds.length ? "preview units" : "",
   ].filter(Boolean).join(" · ");
   const stopSummary = [
     depthId === "custom" ? "Custom" : DEPTHS[depthId].label,
@@ -733,6 +745,12 @@ export function GeneratorPanel(props: {
           </div>
           {props.onTiers && <button className="link small" title="The units the site rates as useful, in tiers: which are used most in winning teams, what they're played with, and how hard they are to replace" onClick={props.onTiers}>Tier List</button>}
         </div>
+        {db.all.some((u) => u.preview) && (
+          <label className="check-row" title="Units announced but not in the game yet. Their stats come from OPTC-DB and their kits are read from OPTC-DB's text before the game's Rumble data for them is out, so teams with them are a best guess.">
+            <input type="checkbox" checked={!!st.previews} onChange={(e) => setSt({ previews: e.target.checked })} />
+            Include preview units ({previewIds.length}{st.available === "box" ? " in your box" : ""})
+          </label>
+        )}
         {st.available === "box" && st.search === "core" && inLevel.core.length < 40 && inLevel.wide.length > inLevel.core.length && (
           <p className="muted small gen-sub">Only {inLevel.core.length} of your box's units are in this pool. <button className="link small" onClick={() => setSt({ search: "wide" })}>Search the wider one</button></p>
         )}
@@ -857,14 +875,14 @@ export function GeneratorPanel(props: {
         </div>
       </details>
       <details className="gen-more gen-fold gen-builds">
-        <summary>Builds <span className="muted small">{gridSummary(grid)}{varyAtk.length + varyDef.length ? " · steady teams" : ""}</span></summary>
+        <summary>Builds <span className="muted small">{gridSummary(grid, props.assault)}{varyAtk.length + varyDef.length ? " · steady teams" : ""}</span></summary>
         <div className="gen-group gen-more-body">
           <p className="muted small gen-builds-intro" title={`Vary: every team plays a third of its battles with the builds as entered and the rest with the varied parts changed (six seeded mixes: four near what's entered, two anywhere in range), so a team that only wins with the exact builds ranks lower than one that holds up${props.gpSweepAt ? " (not with the GP special timing search)" : ""}. After each final check, the top 3 teams play 6 more sets of 200 battles with changed builds; the range shows next to each team (green steady, yellow falls a bit, red falls a lot). Builds a little off can move win rates far more than the battles' own luck. The Rumble special and ability levels always stay as entered.`}>
             For each part: <b>Max</b> holds it at its maximum, <b>As entered</b> keeps it as the team has it, <b>Vary</b> changes it in about two thirds of the battles: usually near what's entered (a step or two, now and then more), sometimes anywhere in its range.
           </p>
           <table className="gen-build-grid small">
             <thead>
-              <tr><th></th>{(["atk", "def"] as const).map((side) => (
+              <tr><th></th>{gridSides.map((side) => (
                 <th key={side}>
                   {side === "atk" ? "Your team" : "Opponent"}
                   <span className="gen-grid-quick">
@@ -882,7 +900,7 @@ export function GeneratorPanel(props: {
                 return (
                   <tr key={p}>
                     <th scope="row" title={help}>{GRID_NAMES[p]}{PART_EFFECT[p] ? <span className="muted"> ±{PART_EFFECT[p]!.toFixed(1)}</span> : null}</th>
-                    {(["atk", "def"] as const).map((side) => {
+                    {gridSides.map((side) => {
                       const c = grid[side][p] ?? "entered";
                       return (
                         <td key={side}>
@@ -899,7 +917,7 @@ export function GeneratorPanel(props: {
               })}
             </tbody>
           </table>
-          <p className="muted small">Units with stats you typed in, and parts marked confirmed, always stay as entered (so do bosses, bench fillers and level-1 copies).</p>
+          <p className="muted small">{props.assault ? "The bosses keep the stats the game gives them (or the ones you built), so only your team's column is here. " : ""}Units with stats you typed in, and parts marked confirmed, always stay as entered (so do{props.assault ? "" : " bosses,"} bench fillers and level-1 copies).</p>
           {[...varyAtk, ...varyDef].some((p) => (EXTRA_PARTS as readonly string[]).includes(p)) && (
             <p className="warn-text small" role="note">
               ⚠ {[...new Set([...varyAtk, ...varyDef])].filter((p) => (EXTRA_PARTS as readonly string[]).includes(p)).map((p) => GRID_NAMES[p]).join(", ")} vary: players usually enter these, so varying them tests builds the opponent likely doesn't have. Win rates spread more and steady teams get harder to find.

@@ -50,7 +50,8 @@ type Part = (typeof PARTS)[number][0];
 /** Resistances every boss in Nydato's Assault Rumble tab has (2026-11-22): percentage damage reduced by 85%. */
 const BOSS_PCT_RESIST: Resilience = { type: "dmgtype", attribute: "Percentage Damage", percentage: 85 } as unknown as Resilience;
 
-export function BossEditor(props: { db: UnitDb; boss: BossDef; isNew: boolean; onSave: (b: BossDef) => void; onCancel: () => void }) {
+/** `locked`: a boss of the game's boss team (user, 2026-12-24: its stats are the game's): shown, not changed. */
+export function BossEditor(props: { db: UnitDb; boss: BossDef; isNew: boolean; locked?: boolean; onSave: (b: BossDef) => void; onCancel: () => void }) {
   const { db } = props;
   const [b, setB] = useState<BossDef>(() => structuredClone(props.boss));
   const [copying, setCopying] = useState(false);
@@ -99,11 +100,13 @@ export function BossEditor(props: { db: UnitDb; boss: BossDef; isNew: boolean; o
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}>
       <div className="modal boss-modal" role="dialog" aria-modal="true" aria-label="Edit boss">
         <div className="modal-head">
-          <h3>{props.isNew ? "New boss" : "Edit boss"}</h3>
+          <h3>{props.locked ? b.name : props.isNew ? "New boss" : "Edit boss"}</h3>
           {busy && <span className="muted small">{busy}</span>}
           <button className="icon" title="Close without saving" onClick={props.onCancel}>✕</button>
         </div>
 
+        {props.locked && <p className="muted small">The game's boss, with the stats and kit the game gives it. To change it, switch the boss team to My own.</p>}
+        <fieldset className="rules-locked-wrap" disabled={props.locked}>
         <div className="boss-top">
           <button ref={baseAnchor} className="unit-icon boss-base" title="The unit whose portrait and animation the boss uses. Click to change." onClick={() => setPickBase(true)}>
             <UnitThumb id={b.baseId} size={72} colorClass={base ? colorClass(base) : undefined} badge={b.color} />
@@ -141,7 +144,7 @@ export function BossEditor(props: { db: UnitDb; boss: BossDef; isNew: boolean; o
             <h4>From the game's data {b.game.subName && <span className="muted small">({b.game.subName})</span>}</h4>
             {b.game.notes.length > 0 && (
               <div className="warn-box small">
-                <b>Not read automatically: add these below by hand.</b>
+                <b>{props.locked ? "Not read automatically: the simulator plays the boss without these (to add them by hand, switch to My own)." : "Not read automatically: add these below by hand."}</b>
                 <ul>{b.game.notes.map((n, i) => <li key={i}><Typed text={n} /></li>)}</ul>
               </div>
             )}
@@ -284,9 +287,13 @@ export function BossEditor(props: { db: UnitDb; boss: BossDef; isNew: boolean; o
           </div>
         </section>
 
+        </fieldset>
+
         <div className="modal-foot">
+          {props.locked ? <button className="primary" onClick={props.onCancel}>Close</button> : <>
           <button className="primary" disabled={!b.name.trim() || b.stats.hp <= 0} onClick={() => props.onSave({ ...b, name: b.name.trim() })}>{props.isNew ? "Add boss" : "Save boss"}</button>
           <button onClick={props.onCancel}>Cancel</button>
+          </>}
         </div>
       </div>
     </div>

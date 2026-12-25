@@ -94,7 +94,7 @@ export function maxParts(db: Db, team: TeamConfig, parts: readonly ShiftPart[]):
 export const partsWith = (side: SideChoices, c: BuildChoice): ShiftPart[] => ALL_PARTS.filter((p) => (side[p] ?? "entered") === c);
 
 /** The grid in a few words: "your team: main special, potentials, CC vary · opponent: LB, potentials, CC vary; …". */
-export function gridSummary(g: BuildGrid): string {
+export function gridSummary(g: BuildGrid, assault = false): string {
   const short: Record<ShiftPart, string> = { key: "key", llb: "LLB", level: "level", lb: "LB", mainSpecial: "main special", sockets: "sockets", potentials: "potentials", cc: "CC" };
   const side = (s: SideChoices, who: string) => {
     const max = GRID_PARTS.filter((p) => s[p] === "max"), vary = GRID_PARTS.filter((p) => s[p] === "vary");
@@ -102,5 +102,5 @@ export function gridSummary(g: BuildGrid): string {
     if (max.length === GRID_PARTS.length) return `${who} at max`;
     return `${who}: ${[vary.length ? `${vary.map((p) => short[p]).join(", ")} vary` : "", max.length ? `${max.map((p) => short[p]).join(", ")} max` : ""].filter(Boolean).join("; ")}`;
   };
-  return `${side(g.atk, "your team")} · ${side(g.def, "opponent")}`;
+  return `${side(g.atk, "your team")} · ${assault ? "bosses as the game sets them" : side(g.def, "opponent")}`;
 }

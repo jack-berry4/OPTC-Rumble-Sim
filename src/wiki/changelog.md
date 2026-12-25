@@ -4,6 +4,17 @@
      reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
      Data-only updates need no entry. -->
 
+## Version 1.1.1 (2026-12-25)
+
+- **Tier List** updated from a longer meta run: more units measured, steadier tiers, and every build-part number from
+  the current battle engine.
+- **Tier List:** a unit's 5★ and 6★ forms are counted together, and "better with less invested" now covers Lv 1 too.
+- **Preview units:** stats and kits now come from OPTC-DB's listing (lower stats, real attack patterns, resistances
+  and Grand Party abilities).
+- **New Unit Breakdown:** the example teams are the best fully built teams for each new unit.
+- **Team generator:** an "Include preview units" checkbox.
+- **Assault:** boss stats are fixed as the game sets them, and Fujitora's after-40-s damage cut works again.
+
 ## Version 1.1.0 (2026-12-23)
 
 The biggest update so far: battles now follow the game's own battle code, and there are new tools for building teams

@@ -335,6 +335,9 @@ function whatOne(x: string, defbypass: boolean): Effect[] | undefined {
 /** A special's text as effects; clauses it can't read come back in `notes`. */
 export function specialEffects(text: string): { effects: Effect[]; notes: string[] } {
   const effects: Effect[] = [], notes: string[] = [];
+  // the last clause's targets: a clause without "targets" hits them (Fujitora 160x since the 2026-12-25 data: "...
+  // for HP 20% reduction; after 40 s of battle, HP 40% reduction", the comma version of 1.1.0's data now a semicolon)
+  let last: ReturnType<typeof targetsFor>;
   for (const raw of text.replace(/<col=\d+>/g, "").split(/;\s*|:\s+(?=ta(?:r)?gets )/i)) {
     const clause = raw.trim().replace(/\.$/, "");
     if (!clause) continue;
@@ -347,8 +350,8 @@ export function specialEffects(text: string): { effects: Effect[]; notes: string
       continue;
     }
     // "Targets <who> [ignoring DEF] for <what>"
-    const one = targetsFor(rest);
-    if (one) { for (const e of one.effects) effects.push(withCond(e)); continue; }
+    const one = targetsFor(rest) ?? (last ? targetsFor(rest, last) : undefined);
+    if (one) { last = one; for (const e of one.effects) effects.push(withCond(e)); continue; }
     // several parts in one clause, each "targets ..." or "<condition>, ..." after a comma (Nusjuro 660xx: "first 40 s of
     // battle, targets all enemies for ..., targets DEF Style enemies for ..."; Fujitora 160x: "first 40 s of battle,
     // targets enemies within large range for HP 25% reduction, after 40 s of battle, HP 50% reduction"). A part without
@@ -365,7 +368,7 @@ export function specialEffects(text: string): { effects: Effect[]; notes: string
         prev = r;
         for (const e of r.effects) got.push(c ? { ...e, condition: c as Condition } : e);
       }
-      if (got.length) { effects.push(...got); continue; }
+      if (got.length) { last = prev; effects.push(...got); continue; }
     }
     notes.push(clause);
   }

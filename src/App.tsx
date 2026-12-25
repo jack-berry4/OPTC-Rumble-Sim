@@ -1281,6 +1281,7 @@ function Sim({ db }: { db: UnitDb }) {
           db={db}
           boss={bossEdit.boss}
           isNew={bossEdit.isNew}
+          locked={bossSource === "game" && !bossEdit.isNew}
           onCancel={() => setBossEdit(undefined)}
           onSave={(b) => {
             setDef((cur) => ({ ...cur, members: cur.members.map((x, i) => (i === bossEdit.index ? bossMember(b) : x)) }));

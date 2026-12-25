@@ -50,9 +50,10 @@ const FILLER = fillerLoss as unknown as Record<MetaSide, ((number | null)[] | nu
  * no longer counts).
  */
 export const LOW = { share: 0.25, min: 2 } as const;
-/** Box value (points of win rate, smaller and bigger boxes averaged; lab run H3) that gives a unit at least this tier. Defense
- * gains run larger (H3: its top 10% start at 9.3 points, attack's at 6.1), so its bar is higher. */
-export const BOX = { atk: { S: 7, A: 4, B: 1.5, C: 0.5 }, def: { S: 7.5, A: 3.5, B: 1.25, C: 0.5 } } as const;
+/** Box value (points of win rate, smaller and bigger boxes averaged; lab run H7) that gives a unit at least this tier.
+ * H7 (2026-12-25) re-measured every gain on fresh battles, which runs lower than the first numbers, so the lines were
+ * placed by rank: as many units at or above each as the H6 lines gave (7 / 4 / 1.5 / 0.5, defense 7.5 / 3.5 / 1.25 / 0.5). */
+export const BOX = { atk: { S: 5.35, A: 2.5, B: 1.2, C: 0.45 }, def: { S: 5.9, A: 3.2, B: 1.5, C: 0.85 } } as const;
 
 export interface TierUnit {
   id: number;

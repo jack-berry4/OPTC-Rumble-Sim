@@ -11,6 +11,7 @@
 .nu-sub { margin-top: 8px; }
 .nu-team { margin-top: 4px; }
 .nu-mini { display: inline-flex; }
+.nu-empty { display: inline-block; width: 30px; height: 30px; border: 1px dashed var(--border, #444); border-radius: 4px; box-sizing: border-box; }
 .nu-kit { margin-top: 10px; }
 .nu-kit summary { cursor: pointer; }
 .nu-kit-part { margin-top: 6px; }

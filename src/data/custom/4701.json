@@ -17,20 +17,9 @@
   "Holy Knights",
   "World Government",
   "Celestial Dragon",
-  "Paramythia-type / Devil Fruit User",
-  "Elbaph Arc"
+  "Elbaph Arc",
+  "Paramythia-type / Devil Fruit User"
  ],
- "preview": "Super Sugo-Fest news 2026-12-23 (optc-ww.channel.or.jp/news/2897)",
- "hp": 6026,
- "atk": 2516,
- "rcv": 357,
- "minStats": {
-  "hp": 3013,
-  "atk": 1258,
-  "rcv": 179
- },
- "maxLevel": 99,
- "growth": null,
  "lb": {
   "steps": [
    [
@@ -189,38 +178,38 @@
     100
    ],
    [
-    600,
-    200,
-    100
-   ],
-   [
-    600,
+    500,
     250,
     100
    ],
    [
-    600,
+    500,
     250,
-    150
+    120
    ],
    [
-    700,
-    250,
-    150
-   ],
-   [
-    700,
+    500,
     300,
-    150
+    120
    ],
    [
-    850,
+    650,
     300,
-    150
+    120
    ],
    [
-    1000,
+    800,
     300,
+    120
+   ],
+   [
+    800,
+    400,
+    120
+   ],
+   [
+    800,
+    400,
     150
    ],
    [
@@ -237,7 +226,7 @@
   "keyAt": 30,
   "potentials": [
    {
-    "name": "Critical Hit",
+    "name": "Special Use Limit",
     "at": 3
    },
    {
@@ -245,7 +234,7 @@
     "at": 14
    },
    {
-    "name": "Rush",
+    "name": "Super Tandem",
     "at": 29
    }
   ],
@@ -254,6 +243,17 @@
  "sockets": 5,
  "specialLevels": 6,
  "keyGroup": "super",
+ "hp": 5526,
+ "atk": 2316,
+ "rcv": 307,
+ "minStats": {
+  "hp": 2763,
+  "atk": 1158,
+  "rcv": 154
+ },
+ "maxLevel": 99,
+ "growth": null,
+ "preview": "Super Sugo-Fest news 2026-12-23 (optc-ww.channel.or.jp/news/2897); stats and kit text from OPTC-DB (2026-12-25)",
  "rumble": {
   "id": 4701,
   "special": [
@@ -265,7 +265,7 @@
       "attributes": [
        "ATK"
       ],
-      "level": 2,
+      "level": 1,
       "duration": 11,
       "targeting": {
        "targets": [
@@ -280,8 +280,359 @@
        "Damage Reflect"
       ],
       "percentage": 70,
-      "amount": 1.5,
+      "amount": 0.78,
       "duration": 6,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 0.5,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Half DEF"
+      ],
+      "duration": 6,
+      "chance": 73,
+      "targeting": {
+       "targets": [
+        "DEF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 3,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 21,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Haste"
+      ],
+      "chance": 73,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 35,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 1,
+      "duration": 12,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 0.86,
+      "duration": 6,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 0.6,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Half DEF"
+      ],
+      "duration": 7,
+      "chance": 76,
+      "targeting": {
+       "targets": [
+        "DEF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 4,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 22,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Haste"
+      ],
+      "chance": 76,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 35,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 2,
+      "duration": 13,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 0.94,
+      "duration": 7,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 0.7,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Half DEF"
+      ],
+      "duration": 8,
+      "chance": 79,
+      "targeting": {
+       "targets": [
+        "DEF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 5,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 23,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Haste"
+      ],
+      "chance": 79,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 35,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 2,
+      "duration": 14,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 1.02,
+      "duration": 7,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -305,125 +656,8 @@
       "attributes": [
        "Half DEF"
       ],
-      "duration": 8,
-      "chance": 70,
-      "targeting": {
-       "targets": [
-        "DEF-Style"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 6.6,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "amount": 30,
-      "effect": "recharge",
-      "type": "Special CT",
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "attributes": [
-       "Haste"
-      ],
-      "effect": "boon",
-      "chance": 100,
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 35,
-    "effects": [
-     {
-      "effect": "buff",
-      "attributes": [
-       "ATK"
-      ],
-      "level": 2,
-      "duration": 12,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "boon",
-      "attributes": [
-       "Damage Reflect"
-      ],
-      "percentage": 70,
-      "amount": 1.5,
-      "duration": 6,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 0.9,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Half DEF"
-      ],
       "duration": 9,
-      "chance": 73,
+      "chance": 82,
       "targeting": {
        "targets": [
         "DEF-Style"
@@ -433,7 +667,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 7.2,
+      "amount": 6,
       "spread": true,
       "targeting": {
        "targets": [
@@ -442,9 +676,9 @@
       }
      },
      {
-      "amount": 30,
       "effect": "recharge",
       "type": "Special CT",
+      "amount": 24,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -465,245 +699,11 @@
       }
      },
      {
+      "effect": "boon",
       "attributes": [
        "Haste"
       ],
-      "effect": "boon",
-      "chance": 100,
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 35,
-    "effects": [
-     {
-      "effect": "buff",
-      "attributes": [
-       "ATK"
-      ],
-      "level": 3,
-      "duration": 13,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "boon",
-      "attributes": [
-       "Damage Reflect"
-      ],
-      "percentage": 70,
-      "amount": 1.5,
-      "duration": 7,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 1,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Half DEF"
-      ],
-      "duration": 10,
-      "chance": 77,
-      "targeting": {
-       "targets": [
-        "DEF-Style"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 7.8,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "amount": 30,
-      "effect": "recharge",
-      "type": "Special CT",
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "attributes": [
-       "Haste"
-      ],
-      "effect": "boon",
-      "chance": 100,
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 35,
-    "effects": [
-     {
-      "effect": "buff",
-      "attributes": [
-       "ATK"
-      ],
-      "level": 3,
-      "duration": 14,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "boon",
-      "attributes": [
-       "Damage Reflect"
-      ],
-      "percentage": 70,
-      "amount": 1.5,
-      "duration": 7,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 1.1,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Half DEF"
-      ],
-      "duration": 11,
-      "chance": 80,
-      "targeting": {
-       "targets": [
-        "DEF-Style"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 8.4,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "amount": 30,
-      "effect": "recharge",
-      "type": "Special CT",
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "attributes": [
-       "Haste"
-      ],
-      "effect": "boon",
-      "chance": 100,
+      "chance": 82,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -748,7 +748,7 @@
        "Damage Reflect"
       ],
       "percentage": 70,
-      "amount": 1.5,
+      "amount": 1.1,
       "duration": 8,
       "targeting": {
        "targets": [
@@ -760,7 +760,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 1.1,
+      "amount": 0.9,
       "defbypass": true,
       "targeting": {
        "targets": [
@@ -773,8 +773,8 @@
       "attributes": [
        "Half DEF"
       ],
-      "duration": 11,
-      "chance": 83,
+      "duration": 10,
+      "chance": 85,
       "targeting": {
        "targets": [
         "DEF-Style"
@@ -784,7 +784,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 9,
+      "amount": 7,
       "spread": true,
       "targeting": {
        "targets": [
@@ -793,9 +793,9 @@
       }
      },
      {
-      "amount": 30,
       "effect": "recharge",
       "type": "Special CT",
+      "amount": 25,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -816,11 +816,128 @@
       }
      },
      {
+      "effect": "boon",
       "attributes": [
        "Haste"
       ],
+      "chance": 85,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 35,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 3,
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
       "effect": "boon",
-      "chance": 100,
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 1.18,
+      "duration": 8,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 1,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Half DEF"
+      ],
+      "duration": 11,
+      "chance": 88,
+      "targeting": {
+       "targets": [
+        "DEF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 8,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 26,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Haste"
+      ],
+      "chance": 88,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -851,7 +968,7 @@
        "ATK"
       ],
       "level": 4,
-      "duration": 16,
+      "duration": 17,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -865,8 +982,125 @@
        "Damage Reflect"
       ],
       "percentage": 70,
-      "amount": 1.5,
-      "duration": 8,
+      "amount": 1.26,
+      "duration": 9,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 1.1,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Half DEF"
+      ],
+      "duration": 12,
+      "chance": 91,
+      "targeting": {
+       "targets": [
+        "DEF-Style"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 9,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "recharge",
+      "type": "Special CT",
+      "amount": 27,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Haste"
+      ],
+      "chance": 91,
+      "targeting": {
+       "targets": [
+        "ATK-Style"
+       ],
+       "team": "enemies",
+       "priority": "above",
+       "stat": "Special CT",
+       "percentage": 70
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[World Government]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 35,
+    "effects": [
+     {
+      "effect": "buff",
+      "attributes": [
+       "ATK"
+      ],
+      "level": 4,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]"
+       ]
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 1.34,
+      "duration": 9,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -890,8 +1124,8 @@
       "attributes": [
        "Half DEF"
       ],
-      "duration": 12,
-      "chance": 87,
+      "duration": 13,
+      "chance": 94,
       "targeting": {
        "targets": [
         "DEF-Style"
@@ -901,7 +1135,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 9.6,
+      "amount": 10,
       "spread": true,
       "targeting": {
        "targets": [
@@ -910,9 +1144,9 @@
       }
      },
      {
-      "amount": 30,
       "effect": "recharge",
       "type": "Special CT",
+      "amount": 28,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -933,11 +1167,11 @@
       }
      },
      {
+      "effect": "boon",
       "attributes": [
        "Haste"
       ],
-      "effect": "boon",
-      "chance": 100,
+      "chance": 94,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -968,7 +1202,7 @@
        "ATK"
       ],
       "level": 5,
-      "duration": 17,
+      "duration": 19,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -982,8 +1216,8 @@
        "Damage Reflect"
       ],
       "percentage": 70,
-      "amount": 1.5,
-      "duration": 9,
+      "amount": 1.42,
+      "duration": 10,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -1007,240 +1241,6 @@
       "attributes": [
        "Half DEF"
       ],
-      "duration": 13,
-      "chance": 90,
-      "targeting": {
-       "targets": [
-        "DEF-Style"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 10.2,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "amount": 30,
-      "effect": "recharge",
-      "type": "Special CT",
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "attributes": [
-       "Haste"
-      ],
-      "effect": "boon",
-      "chance": 100,
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 35,
-    "effects": [
-     {
-      "effect": "buff",
-      "attributes": [
-       "ATK"
-      ],
-      "level": 5,
-      "duration": 18,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "boon",
-      "attributes": [
-       "Damage Reflect"
-      ],
-      "percentage": 70,
-      "amount": 1.5,
-      "duration": 9,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 1.4,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Half DEF"
-      ],
-      "duration": 14,
-      "chance": 93,
-      "targeting": {
-       "targets": [
-        "DEF-Style"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 10.8,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "amount": 30,
-      "effect": "recharge",
-      "type": "Special CT",
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "attributes": [
-       "Haste"
-      ],
-      "effect": "boon",
-      "chance": 100,
-      "targeting": {
-       "targets": [
-        "ATK-Style"
-       ],
-       "team": "enemies",
-       "priority": "above",
-       "stat": "Special CT",
-       "percentage": 70
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[World Government]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 35,
-    "effects": [
-     {
-      "effect": "buff",
-      "attributes": [
-       "ATK"
-      ],
-      "level": 6,
-      "duration": 19,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "boon",
-      "attributes": [
-       "Damage Reflect"
-      ],
-      "percentage": 70,
-      "amount": 1.5,
-      "duration": 10,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 1.4,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     },
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Half DEF"
-      ],
       "duration": 14,
       "chance": 97,
       "targeting": {
@@ -1252,7 +1252,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 11.4,
+      "amount": 11,
       "spread": true,
       "targeting": {
        "targets": [
@@ -1261,9 +1261,9 @@
       }
      },
      {
-      "amount": 30,
       "effect": "recharge",
       "type": "Special CT",
+      "amount": 29,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -1284,11 +1284,11 @@
       }
      },
      {
+      "effect": "boon",
       "attributes": [
        "Haste"
       ],
-      "effect": "boon",
-      "chance": 100,
+      "chance": 97,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -1378,9 +1378,9 @@
       }
      },
      {
-      "amount": 30,
       "effect": "recharge",
       "type": "Special CT",
+      "amount": 30,
       "targeting": {
        "targets": [
         "ATK-Style"
@@ -1401,10 +1401,10 @@
       }
      },
      {
+      "effect": "boon",
       "attributes": [
        "Haste"
       ],
-      "effect": "boon",
       "chance": 100,
       "targeting": {
        "targets": [
@@ -1450,7 +1450,7 @@
        "HP"
       ],
       "effect": "buff",
-      "level": 5,
+      "level": 8,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -1459,7 +1459,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 3,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1491,7 +1491,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 3,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1528,7 +1528,7 @@
       ],
       "effect": "boon",
       "repeat": 1,
-      "amount": 100,
+      "amount": 60,
       "targeting": {
        "targets": [
         "[World Government]",
@@ -1559,7 +1559,7 @@
        "HP"
       ],
       "effect": "buff",
-      "level": 7,
+      "level": 9,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -1568,7 +1568,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 3.5,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1600,7 +1600,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 3.5,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1637,7 +1637,7 @@
       ],
       "effect": "boon",
       "repeat": 1,
-      "amount": 100,
+      "amount": 70,
       "targeting": {
        "targets": [
         "[World Government]",
@@ -1668,7 +1668,7 @@
        "HP"
       ],
       "effect": "buff",
-      "level": 8,
+      "level": 10,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -1677,7 +1677,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 4,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1709,7 +1709,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 4,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1746,7 +1746,7 @@
       ],
       "effect": "boon",
       "repeat": 1,
-      "amount": 100,
+      "amount": 80,
       "targeting": {
        "targets": [
         "[World Government]",
@@ -1777,7 +1777,7 @@
        "HP"
       ],
       "effect": "buff",
-      "level": 10,
+      "level": 11,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -1786,7 +1786,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 4.5,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1818,7 +1818,7 @@
       }
      },
      {
-      "amount": 5,
+      "amount": 4.5,
       "effect": "recharge",
       "type": "percentage",
       "targeting": {
@@ -1855,7 +1855,7 @@
       ],
       "effect": "boon",
       "repeat": 1,
-      "amount": 100,
+      "amount": 90,
       "targeting": {
        "targets": [
         "[World Government]",
@@ -2013,7 +2013,7 @@
       "attributes": [
        "DEF"
       ],
-      "level": 2,
+      "level": 1,
       "targeting": {
        "targets": [
         "[STR]",
@@ -2049,6 +2049,76 @@
         "Striker/Driven",
         "[World Government]",
         "[Elbaph Arc]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 1,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
        ]
       }
      }
@@ -2129,6 +2199,76 @@
         "[Elbaph Arc]"
        ]
       }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 2,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
      }
     ]
    },
@@ -2207,6 +2347,76 @@
         "[Elbaph Arc]"
        ]
       }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
      }
     ]
    },
@@ -2285,6 +2495,76 @@
         "[Elbaph Arc]"
        ]
       }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 3,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 5,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
      }
     ]
    },
@@ -2361,6 +2641,76 @@
         "Striker/Driven",
         "[World Government]",
         "[Elbaph Arc]"
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "DEF"
+      ],
+      "level": 4,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
+       ]
+      }
+     },
+     {
+      "effect": "buff",
+      "attributes": [
+       "Special CT"
+      ],
+      "level": 6,
+      "targeting": {
+       "targets": [
+        "[STR]",
+        "[QCK]",
+        "Striker",
+        "Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "multi",
+       "conjunction": "or",
+       "conditions": [
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "more",
+         "count": 1
+        },
+        {
+         "type": "crew",
+         "relative": true,
+         "comparator": "less",
+         "count": -1
+        }
        ]
       }
      }
@@ -2369,13 +2719,341 @@
   ],
   "gpspecial": [
    {
-    "uses": 1,
+    "uses": 3,
     "effects": [
      {
+      "effect": "boon",
       "attributes": [
        "Damage Reflect"
       ],
+      "percentage": 70,
+      "amount": 0.3,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "more"
+      }
+     },
+     {
       "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 60,
+      "amount": 0.6,
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "exactly",
+       "count": 0
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 50,
+      "amount": 0.9,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "less",
+       "count": -1
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 1,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 3,
+    "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 0.35,
+      "duration": 19,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "more"
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 60,
+      "amount": 0.7,
+      "duration": 17,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "exactly",
+       "count": 0
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 50,
+      "amount": 1.05,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "less",
+       "count": -1
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 1.25,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 3,
+    "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 0.4,
+      "duration": 21,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "more"
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 60,
+      "amount": 0.8,
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "exactly",
+       "count": 0
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 50,
+      "amount": 1.2,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "less",
+       "count": -1
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 1.5,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 3,
+    "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 70,
+      "amount": 0.45,
+      "duration": 23,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "more"
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 60,
+      "amount": 0.9,
+      "duration": 19,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "exactly",
+       "count": 0
+      }
+     },
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
+      "percentage": 50,
+      "amount": 1.35,
+      "duration": 15,
+      "targeting": {
+       "targets": [
+        "Striker/Driven",
+        "[World Government]",
+        "[Elbaph Arc]"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "relative": true,
+       "comparator": "less",
+       "count": -1
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 1.75,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "uses": 3,
+    "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Damage Reflect"
+      ],
       "percentage": 70,
       "amount": 0.5,
       "duration": 25,
@@ -2393,30 +3071,13 @@
       }
      },
      {
-      "effect": "damage",
-      "type": "atkbase",
-      "amount": 2,
-      "leader": true,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "uses": 1,
-    "effects": [
-     {
+      "effect": "boon",
       "attributes": [
        "Damage Reflect"
       ],
-      "effect": "boon",
-      "percentage": 70,
-      "amount": 0.5,
-      "duration": 25,
+      "percentage": 60,
+      "amount": 1,
+      "duration": 20,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -2427,34 +3088,18 @@
       "condition": {
        "type": "crew",
        "relative": true,
-       "comparator": "more"
+       "comparator": "exactly",
+       "count": 0
       }
      },
      {
-      "effect": "damage",
-      "type": "atkbase",
-      "amount": 2,
-      "leader": true,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "uses": 1,
-    "effects": [
-     {
+      "effect": "boon",
       "attributes": [
        "Damage Reflect"
       ],
-      "effect": "boon",
-      "percentage": 70,
-      "amount": 0.5,
-      "duration": 25,
+      "percentage": 50,
+      "amount": 1.5,
+      "duration": 15,
       "targeting": {
        "targets": [
         "Striker/Driven",
@@ -2465,83 +3110,8 @@
       "condition": {
        "type": "crew",
        "relative": true,
-       "comparator": "more"
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atkbase",
-      "amount": 2,
-      "leader": true,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "uses": 1,
-    "effects": [
-     {
-      "attributes": [
-       "Damage Reflect"
-      ],
-      "effect": "boon",
-      "percentage": 70,
-      "amount": 0.5,
-      "duration": 25,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]",
-        "[Elbaph Arc]"
-       ]
-      },
-      "condition": {
-       "type": "crew",
-       "relative": true,
-       "comparator": "more"
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atkbase",
-      "amount": 2,
-      "leader": true,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "uses": 1,
-    "effects": [
-     {
-      "attributes": [
-       "Damage Reflect"
-      ],
-      "effect": "boon",
-      "percentage": 70,
-      "amount": 0.5,
-      "duration": 25,
-      "targeting": {
-       "targets": [
-        "Striker/Driven",
-        "[World Government]",
-        "[Elbaph Arc]"
-       ]
-      },
-      "condition": {
-       "type": "crew",
-       "relative": true,
-       "comparator": "more"
+       "comparator": "less",
+       "count": -1
       }
      },
      {
@@ -2575,6 +3145,16 @@
     "attribute": "Forced Out",
     "chance": 100,
     "type": "debuff"
+   },
+   {
+    "attribute": "Slasher",
+    "percentage": 30,
+    "type": "damage"
+   },
+   {
+    "attribute": "Powerhouse",
+    "percentage": 30,
+    "type": "damage"
    }
   ],
   "pattern": [

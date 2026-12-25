@@ -35,8 +35,8 @@ export function NewUnits(props: { db: UnitDb; onClose: () => void }) {
     </div>
     <div className="nu">
       <p className="muted small nu-intro">
-        <b>{NEW_UNITS_TITLE}.</b> {NEW_UNITS_SOURCE} They're on the site as previews (marked PREVIEW in the unit search):
-        stats and style from the announcement, the kit read from its text. Not part of the Tier List: these notes come from
+        <b>{NEW_UNITS_TITLE}.</b> {NEW_UNITS_SOURCE} They're on the site as previews (marked PREVIEW in the unit search)
+        until OPTC-DB adds their Rumble data, with each kit read from OPTC-DB's text. Not part of the Tier List: these notes come from
         simulated battles of each unit at full build on many sample accounts and against today's strongest teams.
       </p>
       {shown.length === 0 && <p className="muted">No announced units right now.</p>}
@@ -120,17 +120,17 @@ function Card(props: { db: UnitDb; w: NewUnitWriteup; ready: boolean }) {
         )}
         {w.teams.length > 0 && (
           <div className="nu-sub">
-            <div className="muted small">Example teams <span title="From the simulated battles: the first five start, the rest wait on the bench">(first five start, the rest on the bench)</span></div>
+            <div className="muted small">Example teams <span title="Each side's best team with this unit when every unit on both sides is fully built (death-special units also tried at level 1). The first five start, the rest wait on the bench.">(all units maxed; first five start, the rest on the bench)</span></div>
             {w.teams.map((t, i) => (
               <div key={i} className="nu-team">
                 <div className="small"><b>{t.title}</b>{t.note && <span className="muted"> · {t.note}</span>}</div>
-                <div className="tl-minis">{t.units.map((id, k) => <Mini key={k} db={db} id={id} size={30} />)}</div>
+                <div className="tl-minis">{t.units.map((id, k) => (id == null ? <span key={k} className="nu-empty" title="Empty place (cost limit)" /> : <Mini key={k} db={db} id={id} size={30} />))}</div>
               </div>
             ))}
           </div>
         )}
         <details className="nu-kit small">
-          <summary>Rumble kit (from the announcement)</summary>
+          <summary>Rumble kit (read from OPTC-DB's text)</summary>
           {ready && r.stats && <Info r={r} />}
           {w.kit.map((p) => (
             <div key={p.title} className="nu-kit-part">

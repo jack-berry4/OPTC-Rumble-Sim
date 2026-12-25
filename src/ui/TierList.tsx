@@ -386,7 +386,9 @@ function UnitCardInfo(props: { db: UnitDb; u: TierUnit; side: MetaSide; byId: Ma
   const less = props.side === "assault" ? undefined : lowBuild(props.side, [u.id, ...u.same]);
   // user 2026-12-23: a share of its teams, only where it's at least 15% (lowBuilds)
   const p5 = (x: number) => `${Math.round(x * 100)}%`;
-  const lessParts = [less?.bare != null ? `at Lv 99 with nothing invested (${p5(less.bare)})` : "", less?.nokey != null ? `without its key (${p5(less.nokey)})` : ""].filter(Boolean);
+  // (Lv 1 from the H7 ladder; a death-special unit's Lv 1 has its own line above)
+  const lessParts = [less?.bare != null ? `at Lv 99 with nothing invested (${p5(less.bare)})` : "", less?.lv1 != null && !death ? `at Lv 1 (${p5(less.lv1)})` : "", less?.nokey != null ? `without its key (${p5(less.nokey)})` : ""].filter(Boolean);
+  const orList = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} or ${a.at(-1)}` : a[0] ?? "with less invested");
   const best = syn ? merged(syn.partners.map((p) => ({ id: p.id, v: p.lift }))).map((p) => ({ id: p.id, note: plus(p.v) })) : [];
   const played = merged(u.partners.map((p) => ({ id: p.id }))).map((p) => ({ id: p.id }));
   const subs = u.reliance ? merged(u.reliance.subs.map((x) => ({ id: x.id }))).map((p) => ({ id: p.id })) : [];
@@ -411,7 +413,7 @@ function UnitCardInfo(props: { db: UnitDb; u: TierUnit; side: MetaSide; byId: Ma
         {lowNote && <li><b>Good at a low level</b>: its teams often play it at {lowNote}</li>}
         {less?.any != null && (
           <li>
-            <b>{less.any >= 0.5 ? "Often" : "Sometimes"} better with less invested</b>: in about {p5(less.any)} of its teams it wins more {lessParts.length > 1 ? `${lessParts[0]} or ${lessParts[1]}` : lessParts[0] ?? "with less invested"}. Lower stats, speed most of all, change when it acts. {less.any >= 0.5 ? "Worth keeping a low copy, or holding off on investing in it." : "A low copy can be worth keeping for those teams."}
+            <b>{less.any >= 0.5 ? "Often" : "Sometimes"} better with less invested</b>: in about {p5(less.any)} of its teams it wins more {orList(lessParts)}. Lower stats, speed most of all, change when it acts. {less.any >= 0.5 ? "Worth keeping a low copy, or holding off on investing in it." : "A low copy can be worth keeping for those teams."}
           </li>
         )}
         {props.owned != null && <li className={props.owned ? "" : "muted"}>{props.owned ? "In your box" : "Not in your box"}</li>}

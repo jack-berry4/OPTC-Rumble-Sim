@@ -1091,7 +1091,7 @@ export function UnitSearch(props: {
                 <UnitThumb id={u.id} size={36} colorClass={colorClass(u)} />
                 <span className="res-text">
                   <span className="unit-main">{shortName(u.name)}</span>
-                  <span className="unit-sub">{u.preview && <span className="preview-tag" title="Announced but not in the game yet: stats and style from the announcement's screenshots, the kit read from its text, lower special and ability levels estimated">preview</span>}{why ? `Can't add: ${why}` : u.name.includes(" - ") ? u.name.split(" - ").slice(1).join(" - ") : ""}</span>
+                  <span className="unit-sub">{u.preview && <span className="preview-tag" title="Announced but not in the game yet: stats from OPTC-DB, the kit read from OPTC-DB's text">preview</span>}{why ? `Can't add: ${why}` : u.name.includes(" - ") ? u.name.split(" - ").slice(1).join(" - ") : ""}</span>
                 </span>
                 <span className={`style-badge style-${u.style}`}>{u.style}</span>
                 <span className="meta">{u.cost}c · #{u.id}</span>

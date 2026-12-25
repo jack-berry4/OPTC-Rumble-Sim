@@ -43,8 +43,8 @@ export interface CustomUnitFile {
   keyGroup?: KeyGroup;
   /** Free to play (farmed: Co-op, PKA, raids, story...). */
   farmable?: boolean;
-  /** A unit announced but not in OPTC-DB yet, written from the announcement (docs/PREVIEW_UNITS.md): used only while
-   *  OPTC-DB lacks its id, then the real unit replaces it by itself. Value: where it came from. */
+  /** A unit announced but not in OPTC-DB's Rumble data yet, written by hand (docs/PREVIEW_UNITS.md): used only while
+   *  OPTC-DB's rumble.json lacks its id, then the real unit replaces it by itself. Value: where it came from. */
   preview?: string;
   rumble: RawRumbleUnit;
   /** The game's own data and captured values (data/units.json; docs/DATABASE.md). */

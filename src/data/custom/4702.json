@@ -16,26 +16,20 @@
   "Giant",
   "Elbaph Arc"
  ],
- "preview": "Super Sugo-Fest news 2026-12-23 (optc-ww.channel.or.jp/news/2897)",
- "hp": 5060,
- "atk": 2146,
- "rcv": 270,
- "minStats": {
-  "hp": 2530,
-  "atk": 1073,
-  "rcv": 135
- },
- "maxLevel": 99,
- "growth": null,
  "lb": {
   "steps": [
    [
     0,
-    0,
-    10
+    10,
+    0
    ],
    [
-    0,
+    20,
+    10,
+    0
+   ],
+   [
+    20,
     10,
     10
    ],
@@ -45,39 +39,34 @@
     10
    ],
    [
-    20,
+    40,
     10,
     10
    ],
    [
+    40,
     20,
-    20,
-    10
-   ],
-   [
-    20,
-    30,
     10
    ],
    [
     40,
     30,
-    10
-   ],
-   [
-    40,
-    40,
     10
    ],
    [
     60,
-    40,
+    30,
     10
    ],
    [
+    60,
+    30,
+    30
+   ],
+   [
     90,
-    40,
-    10
+    30,
+    30
    ],
    [
     90,
@@ -85,8 +74,8 @@
     30
    ],
    [
-    120,
-    40,
+    90,
+    50,
     30
    ],
    [
@@ -110,23 +99,23 @@
     30
    ],
    [
+    120,
+    70,
+    60
+   ],
+   [
     170,
     70,
-    30
-   ],
-   [
-    170,
-    100,
-    30
-   ],
-   [
-    170,
-    100,
     60
    ],
    [
     220,
-    100,
+    70,
+    60
+   ],
+   [
+    280,
+    70,
     60
    ],
    [
@@ -155,9 +144,9 @@
     60
    ],
    [
-    340,
+    420,
     160,
-    100
+    60
    ],
    [
     420,
@@ -165,8 +154,8 @@
     100
    ],
    [
-    420,
-    200,
+    500,
+    160,
     100
    ],
    [
@@ -185,38 +174,38 @@
     100
    ],
    [
-    600,
+    650,
     200,
     100
    ],
    [
-    600,
+    650,
     250,
     100
    ],
    [
-    600,
+    650,
     250,
     150
    ],
    [
-    700,
+    800,
     250,
     150
    ],
    [
-    700,
+    800,
     300,
     150
    ],
    [
-    850,
-    300,
+    800,
+    350,
     150
    ],
    [
-    1000,
-    300,
+    800,
+    400,
     150
    ],
    [
@@ -233,15 +222,15 @@
   "keyAt": 30,
   "potentials": [
    {
-    "name": "Critical Hit",
+    "name": "Special Use Limit",
     "at": 3
    },
    {
-    "name": "Damage Limit Break: Class",
+    "name": "Damage Limit Break: Type",
     "at": 14
    },
    {
-    "name": "Rush",
+    "name": "Last Tap",
     "at": 29
    }
   ],
@@ -250,109 +239,20 @@
  "sockets": 5,
  "specialLevels": 6,
  "keyGroup": "super",
+ "hp": 4560,
+ "atk": 1946,
+ "rcv": 220,
+ "minStats": {
+  "hp": 2280,
+  "atk": 973,
+  "rcv": 110
+ },
+ "maxLevel": 99,
+ "growth": null,
+ "preview": "Super Sugo-Fest news 2026-12-23 (optc-ww.channel.or.jp/news/2897); stats and kit text from OPTC-DB (2026-12-25)",
  "rumble": {
   "id": 4702,
   "special": [
-   {
-    "cooldown": 32,
-    "effects": [
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Forced Out"
-      ],
-      "duration": 6,
-      "chance": 70,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 1,
-       "priority": "highest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "cut",
-      "amount": 19,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "range": {
-       "direction": "radial",
-       "size": "large"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 3,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 1.4,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 2,
-       "priority": "lowest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 8.3,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     }
-    ]
-   },
    {
     "cooldown": 32,
     "effects": [
@@ -385,7 +285,7 @@
      {
       "effect": "damage",
       "type": "cut",
-      "amount": 21,
+      "amount": 26,
       "targeting": {
        "targets": [
         "enemies"
@@ -410,6 +310,306 @@
       "effect": "damage",
       "type": "atk",
       "amount": 1.5,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 6,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 32,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Forced Out"
+      ],
+      "duration": 6,
+      "chance": 76,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1,
+       "priority": "highest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "cut",
+      "amount": 27,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "direction": "radial",
+       "size": "large"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 3,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 1.6,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 7,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 32,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Forced Out"
+      ],
+      "duration": 7,
+      "chance": 79,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1,
+       "priority": "highest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "cut",
+      "amount": 28,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "direction": "radial",
+       "size": "large"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 3,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 1.7,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 8,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 32,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Forced Out"
+      ],
+      "duration": 7,
+      "chance": 82,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1,
+       "priority": "highest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "cut",
+      "amount": 29,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "direction": "radial",
+       "size": "large"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 3,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 1.8,
       "defbypass": true,
       "targeting": {
        "targets": [
@@ -461,208 +661,8 @@
       "attributes": [
        "Forced Out"
       ],
-      "duration": 7,
-      "chance": 77,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 1,
-       "priority": "highest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "cut",
-      "amount": 23,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "range": {
-       "direction": "radial",
-       "size": "large"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 3,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 1.6,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 2,
-       "priority": "lowest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 9.8,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 32,
-    "effects": [
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Forced Out"
-      ],
-      "duration": 7,
-      "chance": 80,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 1,
-       "priority": "highest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "cut",
-      "amount": 25,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "range": {
-       "direction": "radial",
-       "size": "large"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 3,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 1.8,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 2,
-       "priority": "lowest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 10.5,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 32,
-    "effects": [
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Forced Out"
-      ],
       "duration": 8,
-      "chance": 83,
+      "chance": 85,
       "targeting": {
        "targets": [
         "enemies"
@@ -685,7 +685,7 @@
      {
       "effect": "damage",
       "type": "cut",
-      "amount": 26,
+      "amount": 30,
       "targeting": {
        "targets": [
         "enemies"
@@ -733,7 +733,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 11.3,
+      "amount": 10,
       "spread": true,
       "targeting": {
        "targets": [
@@ -762,7 +762,7 @@
        "Forced Out"
       ],
       "duration": 8,
-      "chance": 87,
+      "chance": 88,
       "targeting": {
        "targets": [
         "enemies"
@@ -785,7 +785,7 @@
      {
       "effect": "damage",
       "type": "cut",
-      "amount": 28,
+      "amount": 31,
       "targeting": {
        "targets": [
         "enemies"
@@ -810,6 +810,106 @@
       "effect": "damage",
       "type": "atk",
       "amount": 2,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 2,
+       "priority": "lowest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 11,
+      "spread": true,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 2,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "cooldown": 32,
+    "effects": [
+     {
+      "effect": "hinderance",
+      "attributes": [
+       "Forced Out"
+      ],
+      "duration": 9,
+      "chance": 91,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ],
+       "count": 1,
+       "priority": "highest",
+       "stat": "HP"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 4,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "cut",
+      "amount": 32,
+      "targeting": {
+       "targets": [
+        "enemies"
+       ]
+      },
+      "range": {
+       "direction": "radial",
+       "size": "large"
+      },
+      "condition": {
+       "type": "crew",
+       "composition": true,
+       "comparator": "more",
+       "count": 3,
+       "targets": [
+        "[Elbaph Arc]",
+        "[Giant]"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atk",
+      "amount": 2.1,
       "defbypass": true,
       "targeting": {
        "targets": [
@@ -862,7 +962,7 @@
        "Forced Out"
       ],
       "duration": 9,
-      "chance": 90,
+      "chance": 94,
       "targeting": {
        "targets": [
         "enemies"
@@ -885,7 +985,7 @@
      {
       "effect": "damage",
       "type": "cut",
-      "amount": 30,
+      "amount": 33,
       "targeting": {
        "targets": [
         "enemies"
@@ -909,7 +1009,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 2.1,
+      "amount": 2.2,
       "defbypass": true,
       "targeting": {
        "targets": [
@@ -933,107 +1033,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 12.8,
-      "spread": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     }
-    ]
-   },
-   {
-    "cooldown": 32,
-    "effects": [
-     {
-      "effect": "hinderance",
-      "attributes": [
-       "Forced Out"
-      ],
-      "duration": 9,
-      "chance": 93,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 1,
-       "priority": "highest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 4,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "cut",
-      "amount": 32,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ]
-      },
-      "range": {
-       "direction": "radial",
-       "size": "large"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 3,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 2.3,
-      "defbypass": true,
-      "targeting": {
-       "targets": [
-        "enemies"
-       ],
-       "count": 2,
-       "priority": "lowest",
-       "stat": "HP"
-      },
-      "condition": {
-       "type": "crew",
-       "composition": true,
-       "comparator": "more",
-       "count": 2,
-       "targets": [
-        "[Elbaph Arc]",
-        "[Giant]"
-       ]
-      }
-     },
-     {
-      "effect": "damage",
-      "type": "atk",
-      "amount": 13.5,
+      "amount": 13,
       "spread": true,
       "targeting": {
        "targets": [
@@ -1085,7 +1085,7 @@
      {
       "effect": "damage",
       "type": "cut",
-      "amount": 33,
+      "amount": 34,
       "targeting": {
        "targets": [
         "enemies"
@@ -1109,7 +1109,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 2.4,
+      "amount": 2.3,
       "defbypass": true,
       "targeting": {
        "targets": [
@@ -1133,7 +1133,7 @@
      {
       "effect": "damage",
       "type": "atk",
-      "amount": 14.3,
+      "amount": 14,
       "spread": true,
       "targeting": {
        "targets": [
@@ -1279,7 +1279,7 @@
        "DEF"
       ],
       "effect": "buff",
-      "level": 4,
+      "level": 6,
       "targeting": {
        "targets": [
         "self"
@@ -1301,7 +1301,7 @@
        "ATK"
       ],
       "effect": "buff",
-      "level": 2,
+      "level": 1,
       "targeting": {
        "targets": [
         "self"
@@ -1348,7 +1348,7 @@
       }
      },
      {
-      "amount": 10,
+      "amount": 6,
       "effect": "recharge",
       "type": "Special CT",
       "targeting": {
@@ -1367,7 +1367,7 @@
        "Haste"
       ],
       "effect": "boon",
-      "chance": 100,
+      "chance": 60,
       "repeat": 1,
       "targeting": {
        "targets": [
@@ -1408,7 +1408,7 @@
        "DEF"
       ],
       "effect": "buff",
-      "level": 6,
+      "level": 7,
       "targeting": {
        "targets": [
         "self"
@@ -1430,7 +1430,7 @@
        "ATK"
       ],
       "effect": "buff",
-      "level": 2,
+      "level": 1,
       "targeting": {
        "targets": [
         "self"
@@ -1477,7 +1477,7 @@
       }
      },
      {
-      "amount": 10,
+      "amount": 7,
       "effect": "recharge",
       "type": "Special CT",
       "targeting": {
@@ -1496,7 +1496,7 @@
        "Haste"
       ],
       "effect": "boon",
-      "chance": 100,
+      "chance": 70,
       "repeat": 1,
       "targeting": {
        "targets": [
@@ -1537,7 +1537,7 @@
        "DEF"
       ],
       "effect": "buff",
-      "level": 7,
+      "level": 8,
       "targeting": {
        "targets": [
         "self"
@@ -1559,7 +1559,7 @@
        "ATK"
       ],
       "effect": "buff",
-      "level": 2,
+      "level": 1,
       "targeting": {
        "targets": [
         "self"
@@ -1606,7 +1606,7 @@
       }
      },
      {
-      "amount": 10,
+      "amount": 8,
       "effect": "recharge",
       "type": "Special CT",
       "targeting": {
@@ -1625,7 +1625,7 @@
        "Haste"
       ],
       "effect": "boon",
-      "chance": 100,
+      "chance": 80,
       "repeat": 1,
       "targeting": {
        "targets": [
@@ -1688,7 +1688,7 @@
        "ATK"
       ],
       "effect": "buff",
-      "level": 2,
+      "level": 1,
       "targeting": {
        "targets": [
         "self"
@@ -1735,7 +1735,7 @@
       }
      },
      {
-      "amount": 10,
+      "amount": 9,
       "effect": "recharge",
       "type": "Special CT",
       "targeting": {
@@ -1754,7 +1754,7 @@
        "Haste"
       ],
       "effect": "boon",
-      "chance": 100,
+      "chance": 90,
       "repeat": 1,
       "targeting": {
        "targets": [
@@ -1937,7 +1937,7 @@
       "attributes": [
        "DEF"
       ],
-      "level": 2,
+      "level": 1,
       "targeting": {
        "targets": [
         "[PSY]",
@@ -1976,7 +1976,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 10,
+      "amount": 2,
       "targeting": {
        "targets": [
         "[Giant]"
@@ -1991,7 +1991,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 15,
+      "amount": 7,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2007,7 +2007,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 20,
+      "amount": 12,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2096,7 +2096,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 10,
+      "amount": 4,
       "targeting": {
        "targets": [
         "[Giant]"
@@ -2111,7 +2111,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 15,
+      "amount": 9,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2127,7 +2127,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 20,
+      "amount": 14,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2216,7 +2216,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 10,
+      "amount": 6,
       "targeting": {
        "targets": [
         "[Giant]"
@@ -2231,7 +2231,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 15,
+      "amount": 11,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2247,7 +2247,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 20,
+      "amount": 16,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2336,7 +2336,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 10,
+      "amount": 8,
       "targeting": {
        "targets": [
         "[Giant]"
@@ -2351,7 +2351,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 15,
+      "amount": 13,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2367,7 +2367,7 @@
      {
       "effect": "recharge",
       "type": "Special CT",
-      "amount": 20,
+      "amount": 18,
       "targeting": {
        "targets": [
         "[Elbaph Arc]",
@@ -2505,17 +2505,18 @@
   ],
   "gpspecial": [
    {
-    "uses": 1,
+    "uses": 3,
     "effects": [
      {
-      "effect": "damage",
-      "type": "atkbase",
-      "amount": 2.5,
-      "leader": true,
-      "defbypass": true,
+      "effect": "boon",
+      "attributes": [
+       "Action Bind",
+       "Confusion"
+      ],
+      "duration": 12,
       "targeting": {
        "targets": [
-        "enemies"
+        "crew"
        ]
       }
      },
@@ -2527,12 +2528,24 @@
       "defbypass": true,
       "targeting": {
        "targets": [
+        "enemies"
+       ]
+      }
+     },
+     {
+      "effect": "damage",
+      "type": "atkbase",
+      "amount": 0.5,
+      "leader": true,
+      "defbypass": true,
+      "targeting": {
+       "targets": [
         "[World Government]"
        ]
       }
      },
      {
-      "amount": 15,
+      "amount": 9,
       "effect": "damage",
       "type": "atkbase",
       "leader": true,
@@ -2546,12 +2559,25 @@
     ]
    },
    {
-    "uses": 1,
+    "uses": 3,
     "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Action Bind",
+       "Confusion"
+      ],
+      "duration": 14,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
      {
       "effect": "damage",
       "type": "atkbase",
-      "amount": 2.5,
+      "amount": 1.75,
       "leader": true,
       "defbypass": true,
       "targeting": {
@@ -2563,7 +2589,7 @@
      {
       "effect": "damage",
       "type": "atkbase",
-      "amount": 1.5,
+      "amount": 0.75,
       "leader": true,
       "defbypass": true,
       "targeting": {
@@ -2573,7 +2599,7 @@
       }
      },
      {
-      "amount": 15,
+      "amount": 10.5,
       "effect": "damage",
       "type": "atkbase",
       "leader": true,
@@ -2587,12 +2613,25 @@
     ]
    },
    {
-    "uses": 1,
+    "uses": 3,
     "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Action Bind",
+       "Confusion"
+      ],
+      "duration": 16,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
      {
       "effect": "damage",
       "type": "atkbase",
-      "amount": 2.5,
+      "amount": 2,
       "leader": true,
       "defbypass": true,
       "targeting": {
@@ -2604,7 +2643,7 @@
      {
       "effect": "damage",
       "type": "atkbase",
-      "amount": 1.5,
+      "amount": 1,
       "leader": true,
       "defbypass": true,
       "targeting": {
@@ -2614,7 +2653,7 @@
       }
      },
      {
-      "amount": 15,
+      "amount": 12,
       "effect": "damage",
       "type": "atkbase",
       "leader": true,
@@ -2628,12 +2667,25 @@
     ]
    },
    {
-    "uses": 1,
+    "uses": 3,
     "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Action Bind",
+       "Confusion"
+      ],
+      "duration": 18,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
      {
       "effect": "damage",
       "type": "atkbase",
-      "amount": 2.5,
+      "amount": 2.25,
       "leader": true,
       "defbypass": true,
       "targeting": {
@@ -2645,7 +2697,7 @@
      {
       "effect": "damage",
       "type": "atkbase",
-      "amount": 1.5,
+      "amount": 1.25,
       "leader": true,
       "defbypass": true,
       "targeting": {
@@ -2655,7 +2707,7 @@
       }
      },
      {
-      "amount": 15,
+      "amount": 13.5,
       "effect": "damage",
       "type": "atkbase",
       "leader": true,
@@ -2669,8 +2721,21 @@
     ]
    },
    {
-    "uses": 1,
+    "uses": 3,
     "effects": [
+     {
+      "effect": "boon",
+      "attributes": [
+       "Action Bind",
+       "Confusion"
+      ],
+      "duration": 20,
+      "targeting": {
+       "targets": [
+        "crew"
+       ]
+      }
+     },
      {
       "effect": "damage",
       "type": "atkbase",
@@ -2726,6 +2791,11 @@
     "attribute": "Confusion",
     "chance": 100,
     "type": "debuff"
+   },
+   {
+    "attribute": "[INT]",
+    "percentage": 30,
+    "type": "damage"
    }
   ],
   "pattern": [
@@ -2735,6 +2805,10 @@
    },
    {
     "type": "Normal",
+    "action": "attack"
+   },
+   {
+    "type": "Full",
     "action": "attack"
    },
    {
