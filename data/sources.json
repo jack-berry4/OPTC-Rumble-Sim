@@ -1,16 +1,16 @@
 {
-  "builtAt": "2026-12-25T07:30:52.786Z",
+  "builtAt": "2026-12-27T23:30:53.604Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
-    "sha": "bb83cd95896e4531985d63fbd7e9fc5df3e80c55",
-    "date": "2026-12-25T05:01:20Z",
-    "message": "New Year & Rumble Batches",
+    "sha": "bda847c0d113cf9bd0143668f1bbee8e1520a00d",
+    "date": "2026-12-27T23:27:46Z",
+    "message": "New Year Batch PVE Filters",
     "files": {
       "rumble.json": "f37194927f733566d21a4ce20b5f27fb96542974c96ecf54af9058bcb2cc8bbf",
       "units.js": "ed286bb84e80ab589af869cece7eeb3cee170af20f94655dd579728580f1370b",
       "families.js": "a69415af43abea8c7cc2e4fc073ee761390b6bffff97e44874cda28b0168f1e8",
       "tags.js": "dbf5a1aec1972d4368d72dcb6377eb8e4ab49d9af9c8fd00043cb2245b0bb61f",
-      "details.js": "f19faff230dce1455b9d0fcc13703513622c39123da112e12c80b5532aadeeae",
+      "details.js": "6373f89d385a173e7b164798573dcfc428052dda7339b5515b50f53680005014",
       "flags.js": "960e14d33b6ce58a46cb7fa57f3b11244c4c23c29b699bc451ca1b2b26fd7011",
       "cooldowns.js": "12c13bccfdb1cf7ea625d9c784e9340ae68769f48f5a8c1059d31e63042fba34",
       "aliases.js": "e387f052964747f1c4ba2bcd1535be9b6aa3aa505f5519b2ea95d48056371b87",
@@ -21,7 +21,7 @@
     "sakuraDb": {
       "path": "../decomp/master_db_tool/sakura.db",
       "size": 158359552,
-      "mtime": "2026-12-25T03:30:57.084Z",
+      "mtime": "2026-12-27T03:30:57.059Z",
       "sha256": "cfc1e635de83a116e92a90dc6559499c517b37e741abec6916bc242379ed7cd8"
     },
     "dataTimestamp": "2026-12-23T11:10:16.000Z",
