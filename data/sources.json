@@ -1,10 +1,10 @@
 {
-  "builtAt": "2026-12-27T23:30:53.604Z",
+  "builtAt": "2026-12-28T03:31:17.987Z",
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
-    "sha": "bda847c0d113cf9bd0143668f1bbee8e1520a00d",
-    "date": "2026-12-27T23:27:46Z",
-    "message": "New Year Batch PVE Filters",
+    "sha": "39acb2d2b627f55bb7c1157d1229d5e9dc712779",
+    "date": "2026-12-27T23:36:19Z",
+    "message": "descriptions.js data",
     "files": {
       "rumble.json": "f37194927f733566d21a4ce20b5f27fb96542974c96ecf54af9058bcb2cc8bbf",
       "units.js": "ed286bb84e80ab589af869cece7eeb3cee170af20f94655dd579728580f1370b",
@@ -21,7 +21,7 @@
     "sakuraDb": {
       "path": "../decomp/master_db_tool/sakura.db",
       "size": 158359552,
-      "mtime": "2026-12-27T03:30:57.059Z",
+      "mtime": "2026-12-28T03:30:57.317Z",
       "sha256": "cfc1e635de83a116e92a90dc6559499c517b37e741abec6916bc242379ed7cd8"
     },
     "dataTimestamp": "2026-12-23T11:10:16.000Z",
