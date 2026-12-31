@@ -66,8 +66,8 @@ new teams.
 
 ## The phases
 
-1. **Units.** Picks the units it may use and their builds (plus low-level death-special copies and support recruits,
-   if ticked). With your box it uses each unit's strongest copy; for death-special units it can also use a low-level
+1. **Units.** Picks the units it may use and their builds (plus low-level death-special copies, if
+   ticked). With your box it uses each unit's strongest copy; for death-special units it can also use a low-level
    extra copy (or the 5★ form) from your box, shown with a **Lv** badge.
 2. **Starting teams.** Tries the site's base teams (a unit you don't have is replaced by a listed substitute or a
    similar unit), your teams, teams generated before (from your box for a box search, else from every unit), and a
@@ -175,7 +175,7 @@ team as your box is. Its **Check investments** loads that team, at your real bui
 
 ## Bench fillers
 
-With **Also try support recruits and bench fillers** ticked, a bench place that comes in **15% of the time or less**
+With **Also try bench fillers** ticked, a bench place that comes in **15% of the time or less**
 (adjustable right under it), or an empty one, can become a **filler**: a place there for its HP (Assault Rumble's life
 score) and for the team conditions it keeps, not for what it does in the battle.
 
@@ -188,8 +188,7 @@ score) and for the team conditions it keeps, not for what it does in the battle.
   conditions the other units no longer meet (a teammate's "3 or more [STR] crew members", "when Shanks is on your
   crew") are handed to the fillers, so a unit that was only there for a condition can be swapped for a stronger one.
 - Each filler is the unit with the most HP that keeps the most of those, fits the cost the rest of the team leaves,
-  keeps the one-per-character rule and breaks no condition that holds (such as "no [INT] crew members"). Support
-  recruits (cost 1) are among the units tried.
+  keeps the one-per-character rule and breaks no condition that holds (such as "no [INT] crew members").
 - In the results a filler is a **?** with the conditions it was given; hover it (or tap it) for the units that fit,
   with their HP and cost. Using or saving the team puts in the first one, the one simulated.
 

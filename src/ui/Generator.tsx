@@ -15,7 +15,8 @@ import type { UnitDb } from "../data/unitDb";
 import { vsHalves } from "../data/vs";
 import { aimQuantile, memberKey, quantileStats, type Aim, type GenOptions, type Measured } from "../engine/generator";
 import { mergeSweeps } from "../engine/gpSweep";
-import { deathSpecialVariants, isSupportRecruit, mainCopies, maybeSupportRecruit, pickFillers } from "../engine/genPool";
+import { isSupportOnly } from "../data/supportOnly";
+import { deathSpecialVariants, mainCopies, pickFillers } from "../engine/genPool";
 import { evalKeyOf } from "../engine/genState";
 import { engineChoice } from "./engineChoice";
 import { ALL_PARTS, EXTRA_PARTS, PART_EFFECT, robustTeams, ROBUST_SLOTS, variantTeams, type PartsArg, type ShiftPart } from "../engine/genStable";
@@ -106,7 +107,7 @@ interface GenSettings {
   depth?: DepthId;
   /** The numbers of the Custom depth. */
   custom?: Partial<Depth>;
-  /** Bench fillers (src/engine/fillers.ts), support recruits (cost 1, no Rumble special) among them: only when ticked
+  /** Bench fillers (src/engine/fillers.ts): only when ticked
    *  (user, 2026-11-30 / 2026-12-01). */
   supports: boolean;
   /** Units announced but not in the game yet (src/data/custom previews, their kits read from OPTC-DB's text): tried
@@ -206,7 +207,7 @@ const DEFAULT_GEN: GenSettings = {
 const TRIES = [1, 2, 3, 5, 10];
 /** Chances shown next to each result (the team's score at each, for the chosen match count). */
 const SURE_SHOWN = [0.9, 0.5, 0.2];
-/** Assault Rumble: the pool's highest-HP units that may fill a bench place (with the support recruits, if ticked):
+/** Assault Rumble: the pool's highest-HP units that may fill a bench place:
  *  enough that some keep each place's team conditions; the search tries the top 3 that do per place. */
 const POOL_FILLERS = 24;
 const pctOf = (p: number) => `${Math.round(p * 100)}%`;
@@ -311,7 +312,7 @@ export function GeneratorPanel(props: {
   const levels = useMemo(() => ({ core: unitsOfLevel(db, "core", side), wide: unitsOfLevel(db, "wide", side), all: unitsOfLevel(db, "all", side) }), [db, side]);
   /** The available units; those the chosen level holds are tried. */
   const available = useMemo(() => (st.available === "box"
-    ? [...new Set(box.filter((m) => !m.boss).map((m) => m.unitId))]
+    ? [...new Set(box.filter((m) => !m.boss && !isSupportOnly(db.byId.get(m.unitId))).map((m) => m.unitId))]
     : db.all.filter((u) => !u.name.startsWith("[") && u.id < 5013).map((u) => u.id)), [st.available, box, db]);
   /** Preview units among the available ones (announced, not in the game yet): in every pool when ticked, else in none. */
   const previewIds = useMemo(() => available.filter((id) => { const u = db.byId.get(id); return !!u?.preview && hasRumbleKit(u); }), [available, db]);
@@ -327,25 +328,21 @@ export function GeneratorPanel(props: {
   const excluded = useMemo(() => new Set([...(st.exclude ?? []), ...(gpOthers ?? []).filter((o) => !gpKeep.has(o.m.unitId)).map((o) => o.m.unitId)]), [st.exclude, gpOthers, gpKeep]);
   const gpWhole = !!props.gpParty?.teams && st.gpWhole !== false;
   const [gpCtx, setGpCtx] = useState<GpMatchContext>();
-  const included = st.include ?? [];
+  /** A unit saved in the settings that can still be on a team. */
+  const canPlay = (id: number) => db.byId.has(id) && !isSupportOnly(db.byId.get(id));
+  const included = (st.include ?? []).filter((x) => canPlay(x.m.unitId));
   const marks: UnitMarks = useMemo(() => ({ exclude: st.exclude ?? [], must: st.must ?? [], builds: st.unitBuild ?? {}, without: st.without ?? [], skip: st.skip ?? [], months: st.months, add: st.add ?? [], bulkOut: st.bulkOut ?? [] }), [st.add, st.bulkOut, st.exclude, st.must, st.unitBuild, st.without, st.skip, st.months]);
   const setMarks = (m: UnitMarks) => setSt({ exclude: m.exclude, must: m.must, unitBuild: m.builds, without: m.without, skip: m.skip, months: m.months, add: m.add, bulkOut: m.bulkOut });
   const candidates = useMemo(() => {
     // units added by hand, whatever the filters say: Also use, added single units, Must use
     const added = new Set([...included.filter((x) => x.mode === "replace").map((x) => x.m.unitId), ...marks.must, ...(marks.add ?? [])]);
-    return [...baseCandidates.filter((id) => !excluded.has(id) && (added.has(id) || mayUse(db, marks, id))), ...[...added].filter((id) => !baseCandidates.includes(id) && !excluded.has(id) && db.byId.has(id))];
+    return [...baseCandidates.filter((id) => !excluded.has(id) && (added.has(id) || mayUse(db, marks, id))), ...[...added].filter((id) => !baseCandidates.includes(id) && !excluded.has(id) && canPlay(id))];
   }, [db, baseCandidates, excluded, included, marks]);
   /** The units every team must have; why they can't be one team, if they can't. */
-  const mustIds = marks.must.filter((id) => !excluded.has(id) && db.byId.has(id));
+  const mustIds = marks.must.filter((id) => !excluded.has(id) && canPlay(id));
   const mustWhy = mustProblem(db, [...(props.gpParty?.must ? [props.gpParty.must] : []), ...mustIds.filter((id) => id !== props.gpParty?.must?.unitId).map((unitId) => ({ unitId }))]);
-  /** Support recruits it may use (light records; confirmed once their details are loaded). */
   /** Assault Rumble's bench-filler threshold for this game mode (%). */
   const fillerRate = st.fillerRates?.[props.mode] ?? 15;
-  const supportIds = useMemo(() => {
-    if (!st.supports) return [];
-    const ids = st.available === "box" ? [...new Set(box.filter((m) => !m.boss).map((m) => m.unitId))] : db.all.map((u) => u.id);
-    return ids.filter((id) => { const r = db.byId.get(id); return !!r && maybeSupportRecruit(r) && !excluded.has(id); });
-  }, [st.supports, st.available, box, db, excluded]);
   const total = candidates.length;
   // illegal units cost 0 (and skip the family rule): teams with them can go over the game's cost limit (a 2026-12-09
   // report: six 55-cost units and Shanks marked illegal). Warned about, with a choice to count their real cost
@@ -386,7 +383,7 @@ export function GeneratorPanel(props: {
     const ids = candidates;
     const boxDs = st.available === "box" && (st.lowDeath || st.lowInclude?.length) ? box.filter((m) => !m.boss).map((m) => m.unitId) : [];
     setPrep(`Loading ${ids.length} units' details…`);
-    await db.ensure([...ids, ...supportIds, ...boxDs, ...(st.lowInclude ?? []), ...props.def.members.filter((m) => m && !m.boss).map((m) => m!.unitId), ...(props.atk.leader ? [props.atk.leader.member.unitId] : []), ...(props.def.leader ? [props.def.leader.member.unitId] : [])], (done, n) => { if (done % 10 === 0 || done === n) setPrep(`Loading units' details… ${done} of ${n}`); });
+    await db.ensure([...ids, ...boxDs, ...(st.lowInclude ?? []), ...props.def.members.filter((m) => m && !m.boss).map((m) => m!.unitId), ...(props.atk.leader ? [props.atk.leader.member.unitId] : []), ...(props.def.leader ? [props.def.leader.member.unitId] : [])], (done, n) => { if (done % 10 === 0 || done === n) setPrep(`Loading units' details… ${done} of ${n}`); });
     setPrep("Picking units and builds…");
     // a box unit's known build is used (its strongest copy); every other unit gets the chosen build
     const main = mainCopies(box);
@@ -437,9 +434,8 @@ export function GeneratorPanel(props: {
       ...deathSpecialVariants(db, lowForce, { ...lowOpts, force: new Set(lowForce) }),
     ].filter((m, i, a) => a.findIndex((x) => memberKey(x) === memberKey(m)) === i);
     const variants = [...lowCopies, ...included.filter((x) => x.mode === "extra" && !excluded.has(x.m.unitId)).map((x) => x.m)].map(costed);
-    const supports = supportIds.filter((id) => isSupportRecruit(db.byId.get(id))).map((id) => buildOf(id)).map(costed);
-    // bench fillers only with "support recruits and bench fillers" ticked (user 2026-12-01)
-    const fillers = st.supports ? pickFillers(db, members, supports, POOL_FILLERS, props.atk.maxCc) : [];
+    // bench fillers only when ticked (user 2026-12-01)
+    const fillers = st.supports ? pickFillers(db, members, POOL_FILLERS, props.atk.maxCc) : [];
     // the opponent's and both leaders' records go to every job; each team adds its own
     const fixedRecs = [...props.def.members.filter((m): m is MemberConfig => !!m).map((m) => m.unitId), ...(props.atk.leader ? [props.atk.leader.member.unitId] : []), ...(props.def.leader ? [props.def.leader.member.unitId] : [])]
       .map((id) => db.byId.get(id)).filter((r) => !!r);
@@ -784,9 +780,9 @@ export function GeneratorPanel(props: {
             )}
           </>}
         />
-        <label className="check-row" title={`Bench fillers: a bench place that rarely comes in can become a "?" filler, there for its HP${props.assault ? " (the life score)" : ""} and the team conditions it keeps (any unit with high HP that fits). Support recruits (cost-1 units with no Rumble special: Biblo, Fuga, Ronja...; ${supportIds.length} available) are among the fillers tried.`}>
+        <label className="check-row" title={`Bench fillers: a bench place that rarely comes in can become a "?" filler, there for its HP${props.assault ? " (the life score)" : ""} and the team conditions it keeps (any unit with high HP that fits).`}>
           <input type="checkbox" checked={st.supports} onChange={(e) => setSt({ supports: e.target.checked })} />
-          Also try support recruits and bench fillers
+          Also try bench fillers
         </label>
         {st.supports && (
           <label className="ed-row gen-sub" title="A bench place whose unit comes in this often or less (in the runs that count) becomes a filler: any high-HP unit that keeps the team's conditions">

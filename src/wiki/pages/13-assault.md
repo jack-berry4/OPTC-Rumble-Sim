@@ -26,6 +26,8 @@ this page lists what is different.
 
 - **At the max Assault level (10)** a boss at 0 HP shows **Break!** instead of its HP bar, stays on the field and
   keeps acting. It can't be healed back above 0.
+- **Percentage damage** ("HP 30% reduction") does 0 to a boss in Break: it goes by the HP the boss has left. Use
+  it before the Break. Other hits, fixed damage and Damage over Time still count.
 - **Whether a boss in Break takes more damage is unknown.** The simulator adds none by default (x1 by default;
   adjustable in the score settings). What's been checked points to no increase: Damage over Time on broken bosses is
   {{m:exactly the usual amount}}, and the one hit compared before and after Break fits no increase too.

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { PREVIEW_PORTRAITS } from "./data/previewUnits";
 import { loadUnitDb, type UnitDb } from "./data/unitDb";
+import { noSupporters, teamWithoutSupporters } from "./data/supportOnly";
 import type { WinRateSummary } from "./sim/simulate";
 import type { SimOptions, SimResult } from "./sim/types";
 import { latestChallenge, singleSavedOf } from "./engine/singleMatches";
@@ -373,6 +374,12 @@ function Sim({ db }: { db: UnitDb }) {
   const gpMine = gpRuleSet.use === "mine" && !!gpRuleSet.set;
   const gpExtraRules = useMemo(() => (gpMine ? gpRules : []), [gpMine, gpRules]);
   const [assaultRules, setAssaultRules] = useState<GlobalRule[]>(() => loadJson<GlobalRule[]>(ASSAULT_RULES_KEY) ?? (loadJson<GlobalRule[]>(RULES_KEY) ?? []).filter((r) => r.source?.startsWith("assault:")));
+  // supporters can't be on a Rumble team (user 2026-12-30): out of teams and boxes, whatever way they got there (an
+  // older save, a link, a screenshot); src/data/supportOnly.ts
+  useEffect(() => { setAtkRaw((t) => teamWithoutSupporters(db, t)); setDefRaw((t) => teamWithoutSupporters(db, t)); }, [db, atk, def]);
+  useEffect(() => setBoxes((all) => (all.list.some((b) => noSupporters(db, b.units) !== b.units) ? { ...all, list: all.list.map((b) => ({ ...b, units: noSupporters(db, b.units) })) } : all)), [db, boxes]);
+  useEffect(() => setSavedTeams((l) => (l.some((e) => teamWithoutSupporters(db, e.team) !== e.team) ? l.map((e) => ({ ...e, team: teamWithoutSupporters(db, e.team) })) : l)), [db, savedTeams]);
+  useEffect(() => setRecent((l) => noSupporters(db, l)), [db, recent]);
   const [savedBossTeams, setSavedBossTeams] = useState<SavedBossTeam[]>(() => loadJson<SavedBossTeam[]>(BOSS_TEAMS_KEY) ?? []);
   const [bossLibrary, setBossLibrary] = useState(false);
   const [panelWidths, setPanelWidths] = useState(() => ({ ...PANEL_DEFAULTS, ...loadJson<typeof PANEL_DEFAULTS>(PANEL_KEY) }));
@@ -475,6 +482,12 @@ function Sim({ db }: { db: UnitDb }) {
     setDefRaw(pad(next.def.teams[next.match]!));
     if (moved) { setSingle(undefined); clearWin(); }
   };
+  useEffect(() => setGpSetup((cur) => {
+    if (!cur) return cur;
+    const side = (p: GpSetup["atk"]) => { const teams = p.teams.map((t) => teamWithoutSupporters(db, t)); return teams.some((t, i) => t !== p.teams[i]) ? { ...p, teams } : p; };
+    const a = side(cur.atk), d = side(cur.def);
+    return a === cur.atk && d === cur.def ? cur : { ...cur, atk: a, def: d };
+  }), [db, gpSetup]);
   const [gpParties, setGpParties] = useState<SavedGpParty[]>(() => loadJson<SavedGpParty[]>(GP_PARTIES_KEY) ?? []);
   useEffect(() => saveJson(GP_PARTIES_KEY, gpParties), [gpParties]);
   const [gpRunOpts, setGpRunOpts] = useState<GpRunOptions>(() => ({ ...DEFAULT_GP_RUN, ...loadJson<GpRunOptions>(GP_RUN_KEY) }));

@@ -242,7 +242,7 @@ export interface GameUnitData {
   motionType: number;
   /** The row has a Rumble special (piratesActiveSkillId_ > 0). Without it style/def/spd are the game's defaults. */
   hasRumble: boolean;
-  /** MstCharacter_.isSupportOnly_: a support-only character (support rare recruits: Biblo, Fuga, ...). */
+  /** MstCharacter_.isSupportOnly_: a support-only character (Biblo, Fuga, ...): never on a Rumble team (supportOnly.ts). */
   supportOnly?: boolean;
   /** piratesStyle_ / piratesDefense_ / piratesSpeed_ / piratesDeckCost_. */
   style: RumbleType | null;

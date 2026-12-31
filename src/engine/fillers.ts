@@ -1,5 +1,5 @@
 /**
- * Bench fillers (user 2026-12-01). With "support recruits and bench fillers" ticked in the team generator, a bench place
+ * Bench fillers (user 2026-12-01). With "bench fillers" ticked in the team generator, a bench place
  * whose unit rarely comes in (at most the set share of the counted runs, 15% by default) can become a filler: a place
  * there for its HP (Assault Rumble's life score) and for the team conditions it keeps, not for what it does in the
  * battle. Fillers stay at the back of the bench (the real bench units come in first) and the search doesn't swap or

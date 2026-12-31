@@ -1,6 +1,15 @@
 # Changelog
 <!-- Newest first. Version 1.0.0 is the first public version (history before it was reset 2026-12-01). Player-facing
-     changes go under an "## Version 1.1.2 (2026-12-30)
+     changes go under an "## Unreleased" heading in plain words, briefly (main changes only, one line each) while they build up on the private version; code
+     reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
+     Data-only updates need no entry. -->
+
+## Version 1.1.3 (2026-12-30)
+
+- **Supporters** (Ronja, Biblo, the 12th Anniversary Dragon and Garling ...) can't be on Rumble teams, so they're gone
+  from searches, boxes, teams, the generator and the Tier List. They still count as Assault trusty characters.
+
+## Version 1.1.2 (2026-12-30)
 
 - **Easier to start:** a "What do you want to do?" card with a short guide, and **?** marks that explain terms such as
   LLB or Rumble key. Hide it all in one tap; **Help** brings it back.

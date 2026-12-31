@@ -20,7 +20,6 @@ import { groupKey } from "../engine/keyTiers";
 import { shortName } from "../engine/team";
 import type { SavedTeam } from "../engine/teamCode";
 import type { MemberConfig } from "../engine/types";
-import { isSupportRecruit } from "../engine/genPool";
 import { sameUnit } from "../engine/twins";
 import { ORIGINS, originOf } from "../engine/unitMarks";
 import { colorClass } from "./TeamEditor";
@@ -87,9 +86,6 @@ const STYLES: RumbleType[] = ["ATK", "DEF", "SPT", "DBF", "RCV", "BAL"];
  * full ones on hover.
  */
 const RELY: Record<"key" | "some" | "easy", string> = { key: "Hard to replace", some: "Some subs", easy: "Easy to swap" };
-
-/** The game's support-only characters (bench fillers): interchangeable, so they show as one. */
-const isSupport = (u: unknown) => !!u && (!!(u as { supportOnly?: boolean }).supportOnly || isSupportRecruit(u as Parameters<typeof isSupportRecruit>[0]));
 
 /**
  * The tiers are fixed: they come only from the site's meta run (shipped with the site, changed when we run it again),
@@ -168,9 +164,6 @@ export function TierList(props: { db: UnitDb; side?: MetaSide; saved?: SavedTeam
     for (const t of savedTeams) for (const id of new Set(t.team.members.map((x) => (x ? same(x.unitId) : undefined)).filter((x): x is number => x != null))) m.set(id, (m.get(id) ?? 0) + 1);
     return m;
   }, [savedTeams, same]);
-  // support recruits (the game's support-only characters): bench fillers, one place for all of them
-  // (the unit index carries the game's flag; full records are checked directly), newest first
-  const supports = useMemo(() => db.all.filter(isSupport).sort((a, b) => b.id - a.id), [db]);
   const newer = useMemo(() => db.all.filter((u) => newerThanMeta(u) && u.cost > 0), [db]);
   const pick = (id: number | undefined) => {
     setPinned(id);
@@ -303,23 +296,6 @@ export function TierList(props: { db: UnitDb; side?: MetaSide; saved?: SavedTeam
             )}
           </aside>
         </div>
-        {supports.length > 0 && (
-          <section className="tl-game tl-supports">
-            <h4>Support recruits <span className="muted small">— any of them can fill a bench place that rarely comes in (the generator's "Also try support recruits"); newest first, the letter is this list's tier</span></h4>
-            <div className="tl-game-row">
-              {supports.map((r) => {
-                const u = byId.get(same(r.id));
-                return (
-                  <button key={r.id} className="tl-game-unit" title={`${shortName(r.name)}: support recruit${u ? `; tier ${u.tier} here` : ""}${savedUse.get(same(r.id)) ? `; in ${savedUse.get(same(r.id))} of your saved teams` : ""}`}
-                    onClick={() => u && pick(u.id)} onMouseEnter={() => u && setHover(u.id)} onMouseLeave={() => setHover(undefined)}>
-                    <UnitThumb id={r.id} size={34} colorClass={colorClass(r)} />
-                    <span className={`tl-letter tl-${u?.tier ?? "none"}`}>{u?.tier ?? "–"}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
         {newer.length > 0 && (
           <p className="muted small">Not rated yet (released after the run): {newer.slice(0, 12).map((u) => shortName(u.name)).join(", ")}{newer.length > 12 ? ` and ${newer.length - 12} more` : ""}.</p>
         )}
@@ -334,30 +310,12 @@ function UnitCardInfo(props: { db: UnitDb; u: TierUnit; side: MetaSide; byId: Ma
   const mini = ({ id, note }: { id: number; note?: string }) => {
     const x = db.byId.get(id);
     if (!x) return null;
-    if (isSupport(x)) return (
-      <span key="support" className="tl-mini" title="Any support recruit: they're interchangeable here">
-        <UnitThumb id={id} size={30} colorClass={colorClass(x)} />
-        <span className="small">Support{note ? ` ${note}` : ""}</span>
-      </span>
-    );
     return (
       <button key={id} className="tl-mini" title={`${shortName(x.name)}${props.byId.has(id) ? ` (tier ${props.byId.get(id)!.tier})` : ""}`} onClick={() => props.onPick(id)}>
         <UnitThumb id={id} size={30} colorClass={colorClass(x)} />
         {note && <span className="small">{note}</span>}
       </button>
     );
-  };
-  /** Units in order, support recruits merged into one entry (where the first of them stood, with their best number). */
-  const merged = (xs: { id: number; v?: number }[]) => {
-    const sup = xs.filter((x) => isSupport(db.byId.get(x.id)));
-    const top = sup.length ? Math.max(...sup.map((x) => x.v ?? -Infinity)) : undefined;
-    let seen = false;
-    return xs.flatMap((x) => {
-      if (!isSupport(db.byId.get(x.id))) return [x];
-      if (seen) return [];
-      seen = true;
-      return [{ id: x.id, v: top != null && Number.isFinite(top) ? top : undefined }];
-    });
   };
   const plus = (v: number | undefined) => (v == null ? undefined : `+${Math.max(0, Math.round(v))}`);
   const syn = props.side === "assault" ? undefined : synergy(props.side, u.id);
@@ -372,13 +330,13 @@ function UnitCardInfo(props: { db: UnitDb; u: TierUnit; side: MetaSide; byId: Ma
   // (Lv 1 from the H7 ladder; a death-special unit's Lv 1 has its own line above)
   const lessParts = [less?.bare != null ? `at Lv 99 with nothing invested (${p5(less.bare)})` : "", less?.lv1 != null && !death ? `at Lv 1 (${p5(less.lv1)})` : "", less?.nokey != null ? `without its key (${p5(less.nokey)})` : ""].filter(Boolean);
   const orList = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} or ${a.at(-1)}` : a[0] ?? "with less invested");
-  const best = syn ? merged(syn.partners.map((p) => ({ id: p.id, v: p.lift }))).map((p) => ({ id: p.id, note: plus(p.v) })) : [];
-  const played = merged(u.partners.map((p) => ({ id: p.id }))).map((p) => ({ id: p.id }));
-  const subs = u.reliance ? merged(u.reliance.subs.map((x) => ({ id: x.id }))).map((p) => ({ id: p.id })) : [];
+  const best = syn ? syn.partners.map((p) => ({ id: p.id, note: plus(p.lift) })) : [];
+  const played = u.partners.map((p) => ({ id: p.id }));
+  const subs = u.reliance ? u.reliance.subs.map((x) => ({ id: x.id })) : [];
   // what it adds to a typical account's best team (rounded; lab run H3)
   const bv = props.side === "assault" ? undefined : boxValue(props.side, u.id);
   const adds = bv ? Math.round((bv.small + bv.big) / 2) : undefined;
-  const relies = syn?.relies && !isSupport(db.byId.get(syn.relies.id)) ? syn.relies.id : undefined;
+  const relies = syn?.relies?.id;
   return (
     <div className="tl-info">
       <div className="tl-info-head">

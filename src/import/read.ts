@@ -3,6 +3,7 @@
  * best matches, a crop for the review and the numbers read off it; GP leader and hidden teams; the unit of a
  * Character Details page). Everything runs in the browser; nothing is uploaded. docs/IMPORT_PLAN.md.
  */
+import { isSupportOnly } from "../data/supportOnly";
 import type { UnitDb } from "../data/unitDb";
 import type { KeyState, Seen } from "./infer";
 import { keyState, voteKey } from "./keyIcon";
@@ -250,6 +251,8 @@ export async function readCanvas(idx: PortraitIndex, db: UnitDb | undefined, c: 
   const tiles: ReadTile[] = readPlaces(idx, c, ps).map((t) => ({ ...t, crop: cropUrl(c, t.match) }));
   // an empty place's frame matches Bellamy (431) more than anything: taken as empty (user 2026-12-09)
   for (const t of tiles) if (t.match.id === EMPTY_LOOKALIKE) t.empty = true;
+  // supporters (a box screenshot shows them) can't be on a Rumble team: left out (src/data/supportOnly.ts)
+  for (const t of tiles) if (isSupportOnly(db?.byId.get(t.match.id))) t.empty = true;
   // Empty and hidden places all look alike: the same "unit" matched weakly at two or more places is a placeholder
   // (a team never has the same unit twice)
   const weak = new Map<number, number>();
@@ -323,7 +326,7 @@ export async function readImages(files: File[], db: UnitDb | undefined, onProgre
  * (every copy of it: boxTrack.ts) is kept once, from the frame where it matched best, and its numbers are read from that frame afterwards. A unit
  * can be a stricter match than on a still (0.8): frames can be mid-scroll.
  */
-export async function readVideo(file: File, opts: { step?: number; onProgress?: (text: string) => void; signal?: { stopped: boolean } } = {}): Promise<ReadShot> {
+export async function readVideo(file: File, opts: { db?: UnitDb; step?: number; onProgress?: (text: string) => void; signal?: { stopped: boolean } } = {}): Promise<ReadShot> {
   const idx = await loadPortraits();
   const url = URL.createObjectURL(file);
   const v = document.createElement("video");
@@ -423,7 +426,7 @@ export async function readVideo(file: File, opts: { step?: number; onProgress?: 
     const kept = realCopies([...best.entries()].map(([key, x]) => ({ key, x, segment: x.segment, id: x.t.match.id, score: x.t.match.score, frames: x.frames })));
     const list = kept.map((k) => ({ ...k.x, key: k.key })).sort((a, b) => b.t.match.id - a.t.match.id || (a.key < b.key ? -1 : 1));
     const tiles: ReadTile[] = [];
-    for (const [i, { t, tile, key: iid }] of list.entries()) {
+    for (const [i, { t, tile, key: iid }] of list.filter((x) => !isSupportOnly(opts.db?.byId.get(x.t.match.id))).entries()) {
       if (opts.signal?.stopped) break;
       const seen = await readTile(tile, { x: 0, y: 0, size: tile.width, group: "box", index: i }, { kind: "box", mine: true, fast: true });
       // the badge from all the frames: a gold badge never looks white, so white seen twice wins (a fading star can

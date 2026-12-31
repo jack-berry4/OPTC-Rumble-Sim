@@ -1,15 +1,12 @@
 /**
  * The team generator's units (docs/PLAN_MODES.md section 3, user 2026-11-30): which copy of a box unit it uses, the
- * low-level copies of death-special units it also tries, support recruits, and bench fillers.
+ * low-level copies of death-special units it also tries, and bench fillers.
  *
  * - A box can hold several copies of a unit (each scan entry is its own box entry, with its own build). The search uses
  *   the strongest copy whose build is known as the unit's build.
  * - Death-special units go down early on purpose (their special fires on death), so a low-level copy can beat the
  *   built one. With all units: the unit at level 1 everything with its Rumble special / ability maxed. With your box:
  *   an extra copy at a lower level, or a copy of its 5★ form (`sixStarForm`), with that copy's real level and build.
- * - Support recruits: the game's support-only characters (MstCharacter_.isSupportOnly_ -> `game.supportOnly`: Biblo,
- *   Fuga, Ronja... 12 units in 2026-11). They don't do much in battle, but cost 1 and bring their full HP to Assault
- *   Rumble's life score while on the bench. Units without game data: cost 1, 5★ and up, no Rumble special.
  */
 import type { UnitRecord } from "../data/schema";
 import { fillerHp, memberKey } from "./generator";
@@ -82,26 +79,17 @@ export function deathSpecialVariants(db: Db, ids: number[], o: { available: "all
   return out;
 }
 
-/** A support recruit (see the module docs) by its light record: cost 1, 5★ and up. Confirm with `isSupportRecruit`. */
-export const maybeSupportRecruit = (r: Pick<UnitRecord, "cost" | "stars" | "name">) => r.cost === 1 && parseInt(String(r.stars), 10) >= 5 && !r.name.startsWith("[");
-/** A support recruit, with its details loaded: no Rumble special in the game's data (or in its kit). */
-export function isSupportRecruit(r: UnitRecord | undefined): boolean {
-  if (!r || !maybeSupportRecruit(r)) return false;
-  if (r.game) return !!r.game.supportOnly; // the game's own flag (MstCharacter_.isSupportOnly_: 12 units in 2026-11)
-  return !!r.kit && r.kit.specials.length === 0;
-}
-
 /**
- * Bench fillers for the search: the support recruits given, and (Assault Rumble) the pool's highest-HP units in each
+ * Bench fillers for the search: the pool's highest-HP units in each
  * cost band (any cost, FILLER_BANDS): a team that spends its cost on the field places can only fit cheap ones on the
  * bench, so each budget has some (`fromPool` in all), highest HP first.
  */
 export const FILLER_BANDS = [Infinity, 25, 10, 3];
-export function pickFillers(db: Db, pool: MemberConfig[], supports: MemberConfig[], fromPool: number, maxCc?: TeamConfig["maxCc"]): MemberConfig[] {
+export function pickFillers(db: Db, pool: MemberConfig[], fromPool: number, maxCc?: TeamConfig["maxCc"]): MemberConfig[] {
   const hp = (m: MemberConfig) => fillerHp(db, m, maxCc);
   const byHp = [...pool].sort((a, b) => hp(b) - hp(a));
   const each = Math.ceil(fromPool / FILLER_BANDS.length);
   const top = fromPool > 0 ? FILLER_BANDS.flatMap((max) => byHp.filter((m) => memberCost(db.byId.get(m.unitId), m) <= max).slice(0, each)) : [];
   const keys = new Set<string>();
-  return [...supports, ...top].filter((m) => { const k = memberKey(m); if (keys.has(k)) return false; keys.add(k); return true; }).sort((a, b) => hp(b) - hp(a));
+  return top.filter((m) => { const k = memberKey(m); if (keys.has(k)) return false; keys.add(k); return true; }).sort((a, b) => hp(b) - hp(a));
 }

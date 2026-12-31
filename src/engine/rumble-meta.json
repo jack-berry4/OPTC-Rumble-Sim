@@ -228,7 +228,6 @@
       "4652": ["MAX","MAX no key","Lv 120"],
       "4655": ["Lv 120"],
       "4657": ["MAX"],
-      "4660": ["MAX"],
       "4663": ["Lv 120","MAX","MAX no key","Lv 99","Lv 1"],
       "4664": ["MAX","Lv 120","MAX no key"],
       "4665": ["Lv 120","MAX","MAX no key"],
@@ -241,7 +240,6 @@
       "4682": ["MAX","MAX no key","Lv 120"],
       "4687": ["Lv 120","MAX","MAX no key","Lv 1"],
       "4688": ["MAX","MAX no key","Lv 120","Lv 99"],
-      "4693": ["Lv 120"],
       "4695": ["MAX","Lv 120","MAX no key","Lv 99"],
       "4697": ["MAX","Lv 120","MAX no key","Lv 99"],
       "4211.1": ["MAX","Lv 120","MAX no key"],
@@ -1110,7 +1108,6 @@
       "4655": -0.0306,
       "4656": -0.0436,
       "4657": -0.0115,
-      "4660": -0.0251,
       "4663": 0.1924,
       "4664": 0.0943,
       "4665": 0.0723,
@@ -1118,7 +1115,6 @@
       "4670": -0.059,
       "4673": 0.0337,
       "4675": 0.0941,
-      "4678": -0.0337,
       "4679": 0.1909,
       "4680": 0.1116,
       "4681": 0.1172,
@@ -1126,7 +1122,6 @@
       "4687": 0.0363,
       "4688": 0.1373,
       "4691": -0.0729,
-      "4693": -0.0096,
       "4695": 0.1817,
       "4697": 0.0848,
       "4211.1": 0.2071,
@@ -1780,7 +1775,6 @@
       "4539": -0.0866,
       "4540": -0.1277,
       "4541": 0.1987,
-      "4542": -0.0937,
       "4543": 0.3961,
       "4549": 0.1635,
       "4550": 0.595,
@@ -2339,7 +2333,7 @@
         "origin": "league",
         "weight": 0.108,
         "vsMix": 0.299,
-        "units": ["4268@MAX","4664@MAX","4522@MAX","4663@MAX","4640@MAX","4490@MAX","4693@Lv 120","4660@MAX"],
+        "units": ["4268@MAX","4664@MAX","4522@MAX","4663@MAX","4640@MAX","4490@MAX",null,null],
         "subs": [
           [
             {
@@ -2477,7 +2471,7 @@
         "origin": "league",
         "weight": 0.086,
         "vsMix": 0.299,
-        "units": ["4268@MAX","4664@MAX","4629@MAX","4663@MAX","4640@MAX","4490@MAX","4660@MAX","4693@Lv 120"],
+        "units": ["4268@MAX","4664@MAX","4629@MAX","4663@MAX","4640@MAX","4490@MAX",null,null],
         "subs": [
           [
             {
@@ -2606,7 +2600,7 @@
         "origin": "league",
         "weight": 0.078,
         "vsMix": 0.299,
-        "units": ["4664@MAX","4663@MAX","4522@MAX","4268@MAX","4490@MAX","4640@MAX","4660@MAX","4693@Lv 120"],
+        "units": ["4664@MAX","4663@MAX","4522@MAX","4268@MAX","4490@MAX","4640@MAX",null,null],
         "subs": [
           [],
           [],
@@ -2949,7 +2943,7 @@
         "origin": "league",
         "weight": 0.036,
         "vsMix": 0.299,
-        "units": ["4268@MAX","4664@MAX","4628@MAX","4663@MAX","4695@MAX","4490@MAX","4693@Lv 120","4660@MAX"],
+        "units": ["4268@MAX","4664@MAX","4628@MAX","4663@MAX","4695@MAX","4490@MAX",null,null],
         "subs": [
           [
             {
@@ -3325,7 +3319,7 @@
         "origin": "league",
         "weight": 0.016,
         "vsMix": 0.299,
-        "units": ["4663@MAX","4268@MAX","4628@MAX","4664@MAX","4490@MAX","4640@MAX","4660@MAX","4693@Lv 120"]
+        "units": ["4663@MAX","4268@MAX","4628@MAX","4664@MAX","4490@MAX","4640@MAX",null,null]
       },
       {
         "title": "Mixed: St. Mars & St. Saturn / St. Shepherd Ju Peter / Imu",
@@ -3450,7 +3444,7 @@
         "title": "QCK: Saintess Gunko (Imu Possessed) / Big Mom & Katakuri / Vinsmoke Reiju",
         "origin": "league",
         "vsMix": 0.261,
-        "units": ["4663@MAX","4268@MAX","4628@MAX","4664@MAX","4321@MAX","4490@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4663@MAX","4268@MAX","4628@MAX","4664@MAX","4321@MAX","4490@MAX",null,null]
       },
       {
         "title": "Mixed: Devil Oars / Big Mom & Katakuri / Wyper",
@@ -3468,7 +3462,7 @@
         "title": "Mixed: Big Mom & Katakuri / Dorry / Loki",
         "origin": "league",
         "vsMix": 0.227,
-        "units": ["4268@MAX","4664@MAX","4629@MAX","4663@Lv 120","4640@MAX","4490@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4268@MAX","4664@MAX","4629@MAX","4663@Lv 120","4640@MAX","4490@MAX",null,null]
       },
       {
         "title": "Mixed: Master Caesar Clown / Devil Oars / St. Shepherd Ju Peter",
@@ -3492,7 +3486,7 @@
         "title": "QCK: Vinsmoke Reiju / Dorry / Loki",
         "origin": "league",
         "vsMix": 0.211,
-        "units": ["4628@MAX","4664@MAX","4629@MAX","4663@MAX","4640@Lv 120","4490@MAX","4660@MAX","4693@Lv 120"]
+        "units": ["4628@MAX","4664@MAX","4629@MAX","4663@MAX","4640@Lv 120","4490@MAX",null,null]
       },
       {
         "title": "Mixed: St. Sommers / St. Mars & St. Saturn / Master Caesar Clown",
@@ -3546,7 +3540,7 @@
         "title": "QCK: Vinsmoke Reiju / Loki / Saintess Gunko (Imu Possessed)",
         "origin": "league",
         "vsMix": 0.147,
-        "units": ["4628@MAX","4629@MAX","4663@Lv 120","4664@MAX","4268@MAX","4695@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4628@MAX","4629@MAX","4663@Lv 120","4664@MAX","4268@MAX","4695@MAX",null,null]
       },
       {
         "title": "Mixed: Big Mom & Katakuri / Blackbeard & Kuzan / St. Shepherd Ju Peter",
@@ -3564,7 +3558,7 @@
         "title": "Mixed: Blackbeard & Kuzan / Dorry / Saintess Gunko (Imu Possessed)",
         "origin": "league",
         "vsMix": 0.177,
-        "units": ["4522@MAX","4664@MAX","4663@Lv 120","4629@MAX","4268@MAX","4695@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4664@MAX","4663@Lv 120","4629@MAX","4268@MAX","4695@MAX",null,null]
       },
       {
         "title": "Mixed: Devil Oars / Imu / St. Mars & St. Saturn",
@@ -3588,31 +3582,31 @@
         "title": "PSY: Blackbeard & Kuzan / Avalo Pizarro & Vasco Shot & San Juan Wolf / Eustass \"Captain\" Kid",
         "origin": "theme",
         "vsMix": 0.159,
-        "units": ["4522@MAX","4598@MAX","4549@MAX","4460@MAX","4608@MAX","4640@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4598@MAX","4549@MAX","4460@MAX","4608@MAX","4640@MAX",null,null]
       },
       {
         "title": "Giant: San Juan Wolf / Blackbeard & Kuzan / Big Mom & Katakuri",
         "origin": "theme",
         "vsMix": 0.153,
-        "units": ["4466@MAX","4522@MAX","4268@MAX","4460@MAX","4608@MAX","4640@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4466@MAX","4522@MAX","4268@MAX","4460@MAX","4608@MAX","4640@MAX",null,null]
       },
       {
         "title": "Mixed: Blackbeard & Kuzan / Loki / Saintess Gunko (Imu Possessed)",
         "origin": "league",
         "vsMix": 0.151,
-        "units": ["4522@MAX","4629@MAX","4663@MAX","4664@MAX","4322@MAX","4695@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4629@MAX","4663@MAX","4664@MAX","4322@MAX","4695@MAX",null,null]
       },
       {
         "title": "Striker: Lafitte / Avalo Pizarro & Vasco Shot & San Juan Wolf / Blackbeard & Kuzan",
         "origin": "theme",
         "vsMix": 0.144,
-        "units": ["4608@MAX","4598@MAX","4522@MAX","4576@MAX","4460@MAX","4640@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4608@MAX","4598@MAX","4522@MAX","4576@MAX","4460@MAX","4640@MAX",null,null]
       },
       {
         "title": "Roger Pirates: Big Mom & Katakuri / Charlotte Smoothie / Blackbeard",
         "origin": "theme",
         "vsMix": 0.131,
-        "units": ["4268@MAX","3637@MAX","4561@MAX","4490@MAX","4559@MAX","4563@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4268@MAX","3637@MAX","4561@MAX","4490@MAX","4559@MAX","4563@MAX",null,null]
       },
       {
         "title": "Mixed: Big Mom & Katakuri / Imu / St. Shepherd Ju Peter",
@@ -3624,19 +3618,19 @@
         "title": "Mixed: Big Mom & Katakuri / Blackbeard & Kuzan / Red-Haired Shanks",
         "origin": "league",
         "vsMix": 0.09,
-        "units": ["4268@MAX","4522@MAX","4559@MAX","4563@MAX","4490@MAX","4640@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4268@MAX","4522@MAX","4559@MAX","4563@MAX","4490@MAX","4640@MAX",null,null]
       },
       {
         "title": "World Government: St. Marcus Mars / Imu / St. Shamrock",
         "origin": "theme",
         "vsMix": 0.056,
-        "units": ["4453@MAX","4571@MAX","4611@MAX","4451@MAX","4441@MAX","4543@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4453@MAX","4571@MAX","4611@MAX","4451@MAX","4441@MAX","4543@MAX",null,null]
       },
       {
         "title": "Worst Generation: Blackbeard & Kuzan / Roger & Rayleigh & Gaban / Burgess & Shiryu",
         "origin": "theme",
         "vsMix": 0.056,
-        "units": ["4522@MAX","4257@MAX","4551@MAX","4460@MAX","4608@MAX","3859@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4257@MAX","4551@MAX","4460@MAX","4608@MAX","3859@MAX",null,null]
       },
       {
         "title": "QCK: Luffy & Bonney / Devil Oars / Buggy the Genius Jester",
@@ -3648,13 +3642,13 @@
         "title": "Blackbeard Pirates: Blackbeard & Kuzan / San Juan Wolf / Catarina Devon",
         "origin": "theme",
         "vsMix": 0.048,
-        "units": ["4522@MAX","4466@MAX","4459@MAX no key","4460@MAX","4608@MAX","4640@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4466@MAX","4459@MAX no key","4460@MAX","4608@MAX","4640@MAX",null,null]
       },
       {
         "title": "Paramythia-type: Luffy & Bonney / Blackbeard & Kuzan / Big Mom & Katakuri",
         "origin": "theme",
         "vsMix": 0.039,
-        "units": ["4490@MAX","4522@MAX","4268@MAX","4549@MAX","3637@MAX","4563@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4490@MAX","4522@MAX","4268@MAX","4549@MAX","3637@MAX","4563@MAX",null,null]
       },
       {
         "title": "Royalty: Luffy & Bonney / Loki / Nefeltari Vivi from ONE PIECE magazine",
@@ -3666,19 +3660,19 @@
         "title": "INT Free Spirit: Blackbeard & Kuzan / Monkey D. Luffy / Burgess & Shiryu",
         "origin": "theme",
         "vsMix": 0.019,
-        "units": ["4522@MAX","4150@MAX","4551@MAX","4460@MAX","4608@MAX","4640@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4150@MAX","4551@MAX","4460@MAX","4608@MAX","4640@MAX",null,null]
       },
       {
         "title": "Mixed: St. Mars & St. Saturn / Imu / St. Topman Warcury",
         "origin": "league",
         "vsMix": 0.019,
-        "units": ["4576@MAX","4571@Lv 120","4451@MAX","4675@MAX","4322@MAX","4543@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4576@MAX","4571@Lv 120","4451@MAX","4675@MAX","4322@MAX","4543@MAX",null,null]
       },
       {
         "title": "Driven: Blackbeard & Kuzan / Big Mom & Katakuri / Eustass \"Captain\" Kid",
         "origin": "theme",
         "vsMix": 0.016,
-        "units": ["4522@MAX","4268@MAX","4549@MAX","4563@MAX","4343@MAX no key","4663@Lv 120","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4268@MAX","4549@MAX","4563@MAX","4343@MAX no key","4663@Lv 120",null,null]
       },
       {
         "title": "DEX: Big Mom & Katakuri / Devil Oars / Buggy the Genius Jester",
@@ -3690,31 +3684,31 @@
         "title": "Land of Wano Arc: Roger & Rayleigh & Gaban / Beckman & Yasopp / Red-Haired Shanks",
         "origin": "theme",
         "vsMix": 0.013,
-        "units": ["4257@MAX","4547@MAX","4559@MAX","4290@MAX","4556@Lv 120","3430@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4257@MAX","4547@MAX","4559@MAX","4290@MAX","4556@Lv 120","3430@MAX",null,null]
       },
       {
         "title": "ATK-Style: Red-Haired Shanks / Beckman & Yasopp / Luffy & Bonney",
         "origin": "theme",
         "vsMix": 0.012,
-        "units": ["4559@MAX","4547@MAX","4490@MAX","4257@MAX","4109@MAX","4068@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4559@MAX","4547@MAX","4490@MAX","4257@MAX","4109@MAX","4068@MAX",null,null]
       },
       {
         "title": "Shooter: St. Marcus Mars / Blackbeard & Kuzan / St. Shepherd Ju Peter",
         "origin": "theme",
         "vsMix": 0.01,
-        "units": ["4453@MAX","4522@MAX","4441@MAX","4529.2@MAX","4663@Lv 120","4306@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4453@MAX","4522@MAX","4441@MAX","4529.2@MAX","4663@Lv 120","4306@MAX",null,null]
       },
       {
         "title": "Free Spirit: Red-Haired Shanks / Beckman & Yasopp / Monkey D. Luffy",
         "origin": "theme",
         "vsMix": 0.01,
-        "units": ["4559@MAX","4547@MAX","4290@MAX","4257@MAX","4628@MAX","4321@MAX","4660@MAX","4693@Lv 120"]
+        "units": ["4559@MAX","4547@MAX","4290@MAX","4257@MAX","4628@MAX","4321@MAX",null,null]
       },
       {
         "title": "Slasher: Shanks / Beckman & Yasopp / Scopper Gaban",
         "origin": "theme",
         "vsMix": 0.005,
-        "units": ["4152@Lv 120","4547@MAX","4630@MAX","4563@MAX","4631@Lv 120","4109@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4152@Lv 120","4547@MAX","4630@MAX","4563@MAX","4631@Lv 120","4109@MAX",null,null]
       },
       {
         "title": "Powerhouse, Fighter: Imu / Monkey D. Luffy / Devil Oars",
@@ -3732,7 +3726,7 @@
         "title": "Celestial Dragon: St. Mars & St. Saturn / Imu / St. Topman Warcury",
         "origin": "theme",
         "vsMix": 0.003,
-        "units": ["4576@MAX","4571@MAX","4451@MAX","4410@MAX","4675@Lv 120","4640@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4576@MAX","4571@MAX","4451@MAX","4410@MAX","4675@Lv 120","4640@MAX",null,null]
       },
       {
         "title": "Powerhouse: Red-Haired Shanks / Beckman & Yasopp / St. Shepherd Ju Peter",
@@ -3744,7 +3738,7 @@
         "title": "Four Emperors: Blackbeard & Kuzan / Shanks / S-Hawk",
         "origin": "theme",
         "vsMix": 0.003,
-        "units": ["4522@MAX","4231.1@MAX","4109@MAX","4387@MAX","4469.1@MAX","4490@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4231.1@MAX","4109@MAX","4387@MAX","4469.1@MAX","4490@MAX",null,null]
       },
       {
         "title": "Mixed: Brook / Collun / Rodo",
@@ -3756,31 +3750,31 @@
         "title": "Egghead Arc: Blackbeard & Kuzan / Eustass \"Captain\" Kid / Buggy the Genius Jester",
         "origin": "theme",
         "vsMix": 0.002,
-        "units": ["4522@MAX","4549@MAX","4563@MAX","4306@MAX","4559@MAX","4451@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4522@MAX","4549@MAX","4563@MAX","4306@MAX","4559@MAX","4451@MAX",null,null]
       },
       {
         "title": "STR Powerhouse: Imu / St. Shamrock / St. Mars & St. Saturn",
         "origin": "theme",
         "vsMix": 0.001,
-        "units": ["4571@MAX","4611@MAX","4576@MAX","4451@MAX","4401@MAX","4306@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4571@MAX","4611@MAX","4576@MAX","4451@MAX","4401@MAX","4306@MAX",null,null]
       },
       {
         "title": "INT Slasher: Shanks / Beckman & Yasopp / Yamato from ONE PIECE magazine",
         "origin": "theme",
         "vsMix": 0,
-        "units": ["4231.1@MAX","4547@MAX","4212@Lv 120","4109@MAX","4387@MAX","4469.1@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4231.1@MAX","4547@MAX","4212@Lv 120","4109@MAX","4387@MAX","4469.1@MAX",null,null]
       },
       {
         "title": "Red-Haired Pirates: Red-Haired Shanks / Beckman & Yasopp / Monkey D. Luffy",
         "origin": "theme",
         "vsMix": 0,
-        "units": ["4559@MAX","4547@MAX","4290@MAX","4549@MAX","4306@MAX","4401@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4559@MAX","4547@MAX","4290@MAX","4549@MAX","4306@MAX","4401@MAX",null,null]
       },
       {
         "title": "PSY [Straw Hat Pirates: Luffy & Zoro & Sanji / Beckman & Yasopp / Red-Haired Shanks",
         "origin": "theme",
         "vsMix": 0,
-        "units": ["4365@MAX","4547@MAX","4559@MAX","4628@MAX","4431@MAX","4367@MAX","4693@Lv 120","4660@MAX"]
+        "units": ["4365@MAX","4547@MAX","4559@MAX","4628@MAX","4431@MAX","4367@MAX",null,null]
       },
       {
         "title": "INT: Shanks / Beckman & Yasopp / Sabo",

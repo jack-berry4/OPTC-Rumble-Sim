@@ -28,7 +28,7 @@ export type LightUnit = Pick<UnitRecord, Extract<LightField, keyof UnitRecord>> 
   unitSize?: number;
   /** Global release date (YYYY-MM-DD) from the game join: the generator's "newer than Nydato's sheet" units. */
   released?: string;
-  /** The game's support-only flag (support recruits), from the game join. */
+  /** The game's support-only flag, from the game join: can't be on a Rumble team (supportOnly.ts). */
   supportOnly?: boolean;
   /** Has a death special (an "On Death" ability: src/engine/genPool.ts hasDeathSpecial). */
   deathSpecial?: boolean;

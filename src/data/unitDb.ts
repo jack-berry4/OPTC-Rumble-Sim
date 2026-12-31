@@ -4,11 +4,13 @@
 import type { UnitRecord } from "./schema";
 import { dataPaths, type LightUnit, type UnitDetail, type UnitIndexFile } from "./split";
 import { fetchJson } from "./fetchData";
+import { isSupportOnly } from "./supportOnly";
 
 export type { UnitDb };
 
 interface UnitDb {
-  /** Every unit as a light record (search / lists). Heavy fields are filled in once `ensure` has loaded the detail. */
+  /** Every unit a Rumble team can have, as a light record (search / lists; supporters are only in `byId`:
+   *  supportOnly.ts). Heavy fields are filled in once `ensure` has loaded the detail. */
   all: UnitRecord[];
   byId: Map<number, UnitRecord>;
   customCount: number;
@@ -53,8 +55,9 @@ export async function dataVersion(): Promise<string> {
 async function build(): Promise<UnitDb> {
   const paths = dataPaths(await dataVersion());
   const index = await fetchJson<UnitIndexFile>(paths.index);
-  const all = index.units.map(stub);
-  const byId = new Map<number, UnitRecord>(all.map((u) => [u.id, u]));
+  const every = index.units.map(stub);
+  const all = every.filter((u) => !isSupportOnly(u));
+  const byId = new Map<number, UnitRecord>(every.map((u) => [u.id, u]));
   const loaded = new Set<number>();
   const inflight = new Map<number, Promise<void>>();
   const packs = Object.entries(index.packs ?? {});

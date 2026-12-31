@@ -78,7 +78,7 @@ function light(u: UnitRecord): LightUnit {
     if (u.game.comboNum) out.comboNum = u.game.comboNum;
     if (u.game.unitSize) out.unitSize = u.game.unitSize;
     if (u.game.released) out.released = u.game.released;
-    if (u.game.supportOnly) out.supportOnly = true; // support recruits (the tier list's own row)
+    if (u.game.supportOnly) out.supportOnly = true; // never on a Rumble team (src/data/supportOnly.ts)
   }
   if (hasDeathSpecial(dbRef!, u.id)) out.deathSpecial = true; // the tier list's "has a death special"
   if (!u.kit.specials.length && !u.kit.abilities.length) out.noKit = true;
@@ -109,7 +109,8 @@ function main() {
   for (const u of db.all) { const g = twins.get(u.id); if (g && g[0] !== u.id) u.sameAs = g[0]; }
   const units: LightUnit[] = [];
   const details: [number, string][] = [];
-  for (const u of db.all) {
+  // every unit, the supporters too: the app looks them up for Assault's trusty characters
+  for (const u of db.byId.values()) {
     units.push(light(u));
     details.push([u.id, JSON.stringify(detail(u))]);
   }

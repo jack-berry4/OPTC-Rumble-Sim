@@ -196,7 +196,7 @@ export interface GenOptions {
   /** Kicks after the first result (default 0; Infinity: until stopped). See the module docs. */
   kicks?: number;
   /**
-   * Units tried only on the bench, as fillers for a place whose unit rarely comes in (support recruits, the pool's
+   * Units tried only on the bench, as fillers for a place whose unit rarely comes in (the pool's
    * highest-HP units). See the module docs.
    */
   fillers?: MemberConfig[];

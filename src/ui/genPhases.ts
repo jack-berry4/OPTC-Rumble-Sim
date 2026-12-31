@@ -16,7 +16,7 @@ export interface PhaseText {
 }
 
 export const PHASES: PhaseText[] = [
-  { id: "units", name: "Units", how: "Picks the units it may use and their builds (plus low-level death-special copies and support recruits, if ticked)." },
+  { id: "units", name: "Units", how: "Picks the units it may use and their builds (plus low-level death-special copies, if ticked)." },
   { id: "starts", name: "Starting teams", how: "Tries the site's base teams (missing units replaced by subs), your teams, teams generated before (from your box for a box search, else from every unit), and a team around each group your units boost. The best 4 go on, other kinds of team first." },
   { id: "singles", name: "Single changes", how: "Swaps one unit in, or swaps two places (order, bench). A change that beats the team replaces it; repeat. With bench fillers on, rarely used bench places become fillers at the start of each round." },
   { id: "pairs", name: "Two-unit changes", how: "Only when no single change helps: two changes at once, for units that only work together." },

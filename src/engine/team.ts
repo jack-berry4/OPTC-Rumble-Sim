@@ -1,5 +1,6 @@
 /** Team building rules: cost, the duplicate / family rule, a team's problems. */
 import type { UnitRecord } from "../data/schema";
+import { isSupportOnly } from "../data/supportOnly";
 import { memberCost } from "./stats";
 import type { MemberConfig, TeamConfig } from "./types";
 
@@ -68,6 +69,8 @@ export function validateTeam(db: Db, team: TeamConfig, opts: { forBattle?: boole
     }
   });
   for (const m of members) if (!db.byId.has(m.unitId)) problems.push(`Unknown unit ${m.unitId}.`);
+  // whatever way it got there (an old save, a link): the game doesn't let it on a Rumble team
+  for (const m of members) if (isSupportOnly(db.byId.get(m.unitId))) problems.push(`${shortName(db.byId.get(m.unitId)!.name)} is a supporter: it can't be on a Rumble team.`);
   return problems;
 }
 

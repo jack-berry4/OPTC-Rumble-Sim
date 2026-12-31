@@ -1,4 +1,5 @@
 import { KIT_PATCHES } from "./patches";
+import { isSupportOnly } from "./supportOnly";
 import { expandReferences, resolveRumbleUnit } from "./resolve";
 import type { Color, GameUnitData, KeyGroup, KnownUnitData, RawRumbleUnit, UnitClass, UnitRecord } from "./schema";
 
@@ -58,6 +59,7 @@ export interface ImportedFile {
 }
 
 export interface UnitDb {
+  /** The units a Rumble team can have: without the supporters (supportOnly.ts), which only `byId` has. */
   all: UnitRecord[];
   byId: Map<number, UnitRecord>;
   customCount: number;
@@ -119,7 +121,7 @@ export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: C
   });
   all.sort((a, b) => a.id - b.id);
   markVariantSets(all);
-  return { all, byId: new Map(all.map((u) => [u.id, u])), customCount: customUnits.length };
+  return { all: all.filter((u) => !isSupportOnly(u)), byId: new Map(all.map((u) => [u.id, u])), customCount: customUnits.length };
 }
 
 /**

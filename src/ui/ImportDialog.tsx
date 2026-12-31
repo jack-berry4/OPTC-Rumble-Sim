@@ -207,7 +207,7 @@ export function ImportDialog(props: {
       for (const v of vids) {
         stop.current = { stopped: false };
         setBusy(`Reading ${v.name}…`);
-        const shot = await readVideo(v, { signal: stop.current, onProgress: setBusy });
+        const shot = await readVideo(v, { db: props.db, signal: stop.current, onProgress: setBusy });
         add([shot]);
         // more cotton candy on a unit than the account's max: the account has more than it was set to
         const most = Math.max(0, ...shot.tiles.map((t) => t.seen?.ccTotal ?? 0));

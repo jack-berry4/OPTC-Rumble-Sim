@@ -2,7 +2,7 @@
  * Recent batches of recruitable units (user 2026-12-30: "the last ~5-10 or so batches of rare recruits + sugo rares that
  * just came out, and if they didn't summon there they can just have that entire batch crossed off"). A batch is the 5★
  * and 6★ units added to the game on the same day. Checked against the game's own banners over the year to 2026-12-04:
- * every pullable unit is in, and only a support recruit and artwork copies come on top.
+ * every pullable unit is in, and only artwork copies come on top. Supporters are left out (src/data/supportOnly.ts).
  */
 import type { KeyGroup, UnitRecord } from "../data/schema";
 import { releasedOf } from "./defaultTeams";
