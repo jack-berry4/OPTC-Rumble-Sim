@@ -133,7 +133,7 @@ code { font-size: 0.92em; }
 .field-row input[type="range"] { width: 100%; }
 
 .thumb { flex: none; border-radius: 0; object-fit: cover; background: var(--surface-3); display: inline-block; }
-.thumb-missing { opacity: 0.6; }
+.thumb-missing { opacity: 0.6; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; }
 .thumb-missing.color-STR { background: #d9473b; } .thumb-missing.color-DEX { background: #3fa34d; }
 .thumb-missing.color-QCK { background: #3b7fd9; } .thumb-missing.color-PSY { background: #d6b028; }
 .thumb-missing.color-INT { background: #8a4fcf; }
@@ -390,6 +390,7 @@ button.primary.big, button.danger-btn.big { font-size: 15px; font-weight: 700; p
 /* unit icon with in-game style overlays */
 .unit-icon { position: relative; flex: none; width: 64px; height: 64px; padding: 0; border: none; background: none; cursor: pointer; border-radius: 0; }
 .unit-icon .thumb { border-radius: 0; display: block; }
+.unit-icon .thumb-missing { display: flex; }
 .unit-icon:hover .thumb { outline: 2px solid var(--accent); }
 .lv-badge {
   position: absolute; left: 2px; bottom: 1px; font: 800 14px/1 system-ui, sans-serif; letter-spacing: -0.3px;
@@ -591,6 +592,7 @@ details.mini[open] > summary::before { transform: rotate(90deg); }
 .team-btn:hover { border-color: var(--accent); color: var(--accent); }
 .legal-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
 .legal-badge.ok { background: var(--up-bg); color: var(--up-fg); }
+.legal-badge.game { background: var(--surface-2); color: var(--muted); }
 .legal-badge.bad { background: var(--down-bg); color: var(--down-fg); }
 .team-preview { display: inline-flex; gap: 2px; align-items: center; }
 .tp-slot { border-radius: 0; background: var(--surface-3); overflow: hidden; flex: none; display: inline-block; }
@@ -1603,6 +1605,13 @@ details.mini.engine-note summary { font-weight: 500; font-size: 12px; color: var
 .invest-side { display: inline-flex; align-items: center; gap: 6px; }
 .invest-units { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 6px 0; }
 .invest-pick { padding: 1px; border: 2px solid var(--ok); border-radius: 6px; background: none; cursor: pointer; line-height: 0; }
+.invest-pick.same { border-color: var(--border); }
+span.invest-pick { cursor: default; }
+.invest-order { margin: 8px 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
+.invest-order p { margin: 2px 0; }
+.invest-order .invest-units button { margin-left: 8px; }
+.invest-moves { margin: 4px 0; padding-left: 20px; }
+.invest-moves .good-text { color: var(--ok); white-space: nowrap; }
 .invest-pick.off { border-color: var(--border); opacity: 0.4; }
 .invest-pick.bench-start { margin-left: 8px; }
 .invest-vs { margin: 0 6px; }

@@ -137,7 +137,7 @@ either side, or share it as a code (RSG1.).
 
 ## Team generator in the full GP
 
-- **Units on your other GP teams** are left out of the search (its own list, apart from Leave out): click a portrait
+- **Units on your other GP teams** are left out of the search (its own list, apart from the units you marked “Don't have”): click a portrait
   to let the search use it.
 - When your leader is on the team being made, every team tried keeps it.
 - **Rank teams by the chance to win the whole GP:** first it plays your GP as it is, then the later matches starting

@@ -39,8 +39,12 @@ export interface InvestSettings {
   sort: "gain" | "place";
   /** The opponent's unconfirmed build parts at their maximum (src/engine/invest.ts maxUnknown). */
   oppMax: boolean;
+  /** Find the best order of the places first (src/ui/OrderRun.ts); the investments are then tested in that order. */
+  order: boolean;
+  /** Test the investments (off: only the order). */
+  invest: boolean;
 }
-export const DEFAULT_INVEST: InvestSettings = { side: "atk", kinds: [...PATH_KINDS], copies: Infinity, units: "all", leftOut: [], precision: "normal", custom: { first: 300, full: 1000 }, view: "next", sort: "gain", oppMax: false };
+export const DEFAULT_INVEST: InvestSettings = { side: "atk", kinds: [...PATH_KINDS], copies: Infinity, units: "all", leftOut: [], precision: "normal", custom: { first: 300, full: 1000 }, view: "next", sort: "gain", oppMax: false, order: true, invest: true };
 
 export interface InvestJob {
   atk: TeamConfig;

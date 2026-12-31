@@ -6,6 +6,7 @@
 import type { Condition, Effect, Pattern, Resilience, SuperCondition, UnitRecord } from "../data/schema";
 import type { BuffSource, MemberConfig, TeamConfig } from "../engine/types";
 import { GAME_RULES, ruleActive, ruleBuffs, ruleMatches, type GlobalRule } from "../engine/rules";
+import { lifeScore } from "../engine/assault";
 import { keyBonusFor, kitFor, rumbleDefSpd, rumbleStats, type KeyBonus } from "../engine/stats";
 import { cellPos, cellsNear, inField, nearestCell, RADIAL_TILES, TILE, type Cell, type Vec } from "../engine/grid";
 import { collapseMembers, shortName } from "../engine/team";
@@ -662,15 +663,35 @@ export class Battle {
     return standing("atk") > standing("def") ? "atk" : "def";
   }
 
+  /**
+   * A waiting bench unit's full HP with the HP levels it would have on the field: the rules and the abilities of the
+   * units on the field reach the bench too (the levels under the bench portraits; user's Lv 10 videos, 2026-12-30).
+   * Its own ability isn't on. Only read here: nothing is given and no dice are drawn.
+   */
+  benchHp(u: U): number {
+    const was = u.where, aura = u.aura, hp0 = u.hp;
+    const givers = this.abilityUnits().filter((x) => x !== u && this.abilityOn(x));
+    u.where = "field"; u.hp = 1; // a waiting unit has 0 HP: nothing would aim at it
+    u.aura = {};
+    for (const r of this.rulesOf(u)) if (ruleActive(r, this.t, BATTLE_LENGTH)) for (const b of ruleBuffs(r)) addLv(u.aura, b.attr, b.level);
+    for (const g of givers) for (const a of g.abilities) {
+      if (!a.aura || !a.holds || a.e.targeting?.count || !a.e.attributes?.includes("HP")) continue;
+      if (this.targetsOf(g, a.e, undefined, undefined).includes(u)) addLv(u.aura, "HP", (a.e.effect === "buff" ? 1 : -1) * (a.e.level ?? 1));
+    }
+    const hp = this.maxHp(u);
+    u.where = was; u.aura = aura; u.hp = hp0;
+    return hp;
+  }
+
   /** Assault Rumble: the score's parts (src/engine/assault.ts). */
   private assaultOutcome() {
     const bosses = this.sides.def;
     let life = 0;
-    for (const u of this.sides.atk) life += u.where === "dead" ? 0 : u.where === "bench" ? this.maxHp(u) : Math.max(0, Math.floor(u.hp));
+    for (const u of this.sides.atk) life += u.where === "dead" ? 0 : u.where === "bench" ? this.benchHp(u) : Math.max(0, Math.floor(u.hp));
     return {
       // all damage at the max level; below it only down to 0 HP (user's Lv 4 Blackbeard: 46,065 for 42,658 HP + heals)
       damage: bosses.reduce((s, u) => s + (u.scoreDmg ?? 0), 0),
-      life,
+      life: lifeScore(life, this.o.assault?.immortal !== false),
       defeated: bosses.length > 0 && bosses.every((u) => u.zeroAt !== undefined || u.where === "dead"),
       // when the first boss broke (the defeat bonus goes by it: src/engine/assault.ts defeatBonus)
       ...(() => { const ts = bosses.map((u) => u.zeroAt ?? u.koAt).filter((t): t is number => t !== undefined); return ts.length ? { firstBreakAt: Math.min(...ts) } : {}; })(),

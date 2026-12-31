@@ -1,8 +1,20 @@
 # Changelog
 <!-- Newest first. Version 1.0.0 is the first public version (history before it was reset 2026-12-01). Player-facing
-     changes go under an "## Unreleased" heading in plain words, briefly (main changes only, one line each) while they build up on the private version; code
-     reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
-     Data-only updates need no entry. -->
+     changes go under an "## Version 1.1.2 (2026-12-30)
+
+- **Easier to start:** a "What do you want to do?" card with a short guide, and **?** marks that explain terms such as
+  LLB or Rumble key. Hide it all in one tap; **Help** brings it back.
+- **Team generator, which units:** switch whole batches of recent units in or out, then add or leave out single units
+  yourself or keep them on every team. Tap a unit on a found team to search again without it.
+- **Team generator, how they're built:** its own section: from your box, a default build, or set per unit.
+- **Generator settings were reset once** to the new defaults (extras such as low-level death-special units start off).
+  Your teams, boxes and picked units are unchanged.
+- **Battle Simulator:** the win rate in plain words, and the seed and enemy build options under "More options".
+- **Investment Test:** can first find the best order of your units (swaps only), then test investments in that order.
+- **Assault Rumble:** every season rule now counts (crew tags such as [Royalty] or [Holy Knights], and team HP boosts),
+  and the life score at the max Assault level is worth 2.9x the HP left, as in the game.
+- **New units sooner:** units OPTC-DB lists before their full Rumble data is out are now added by themselves, marked
+  PREVIEW.
 
 ## Version 1.1.1 (2026-12-25)
 

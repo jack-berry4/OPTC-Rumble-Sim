@@ -32,7 +32,7 @@ export interface GameBossUnit {
 export interface GameDeck { additionalBehaviors: number; units: GameBossUnit[] }
 export interface GameBossTeam { boss: number; name: string; group: number | null; levels: { level: number; deck: number; hp: number; atk: number; rcv: number }[] }
 export interface GameSeason { id: number; start: number; end: number; rulesText: string; rules: GameEffect[]; teams: GameBossTeam[]; trusty: { unitId: number | null; name: string; coef: number }[] }
-export interface AssaultSeasons { seasons: GameSeason[]; decks: Record<string, GameDeck> }
+export interface AssaultSeasons { /** Names of the tags the rules use (files since 2026-12-30). */ tags?: Record<string, string | null>; seasons: GameSeason[]; decks: Record<string, GameDeck> }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type GameEffect = Record<string, any>;
 
@@ -42,8 +42,17 @@ export const loadAssaultSeasons = (): Promise<AssaultSeasons> =>
 
 const COLOR_IDS: Record<number, string> = { 1: "STR", 2: "DEX", 3: "QCK", 4: "PSY", 5: "INT" };
 const CLASS_IDS: Record<number, UnitClass> = { 1: "Fighter", 2: "Slasher", 3: "Striker", 4: "Shooter", 5: "Free Spirit", 6: "Driven", 7: "Cerebral", 8: "Powerhouse" };
-/** Character tag ids used in the season rules (MstCharacterTag_). */
-const TAG_IDS: Record<number, string> = { 1001: "Straw Hat Pirates", 3003: "Giant" };
+/**
+ * Character tag ids used in the season rules (MstCharacterTag_), named as the units' tags are. The season file brings
+ * the names of the tags it uses (`tags`), so a new season's tag needs no line here; these cover an older file.
+ */
+const TAG_IDS: Record<number, string> = {
+  1001: "Straw Hat Pirates", 1004: "Former / Navy", 1019: "World Government", 1025: "Blackbeard Pirates", 1026: "Revolutionary Army",
+  1037: "Bonney Pirates", 1057: "Former / Roger Pirates", 1066: "Holy Knights", 2002: "Alabasta Arc", 2018: "Land of Wano Arc",
+  2019: "Egghead Arc", 2020: "Elbaph Arc", 3001: "Child", 3003: "Giant", 3004: "Former / Royalty", 3008: "Celestial Dragon",
+  3010: "Scientist", 3011: "Four Emperors", 3015: "Cross Guild", 3028: "Domi Reversi",
+  4002: "Paramythia-type / Devil Fruit User", 4004: "Mythical Zoan-type / Devil Fruit User",
+};
 
 // ---------------------------------------------------------------------------------------------------------------
 // Abilities (game JSON)
@@ -492,23 +501,69 @@ export function gameBossTeam(data: AssaultSeasons, season: GameSeason, team: Gam
  * A season's rules for one boss team, as global rules for your side (a boss team "takes 30% more damage from STR" =
  * your STR units deal 30% more to it). The rule lists boss teams by their leader's character group.
  */
-export function seasonRules(season: GameSeason, team: GameBossTeam): GlobalRule[] {
-  const out: GlobalRule[] = [];
+export function seasonRules(season: GameSeason, team: GameBossTeam, tags?: Record<string, string | null>): GlobalRule[] {
+  return readSeasonRules(season, team, tags).rules;
+}
+
+/**
+ * Season rules saved in the browser before 2026-12-30 miss the tag and team-boost rules: each loaded boss team's
+ * ("assault:<season>:<boss>") are read again, and a rule the user had turned off stays off. Other rules stay as they are.
+ */
+export function refreshSeasonRules(data: AssaultSeasons, rules: GlobalRule[]): GlobalRule[] {
+  const same = (a: GlobalRule, b: GlobalRule) => JSON.stringify([a.target, a.effect]) === JSON.stringify([b.target, b.effect]);
+  const out: GlobalRule[] = [], done = new Set<string>();
+  for (const r of rules) {
+    const [, s, b] = /^assault:(\d+):(\d+)$/.exec(r.source ?? "") ?? [];
+    const season = data.seasons.find((x) => x.id === Number(s)), team = season?.teams.find((t) => t.boss === Number(b));
+    if (!season || !team) { out.push(r); continue; }
+    if (done.has(r.source!)) continue;
+    done.add(r.source!);
+    const old = rules.filter((x) => x.source === r.source);
+    for (const n of seasonRules(season, team, data.tags)) out.push({ ...n, enabled: old.find((x) => same(x, n))?.enabled ?? true, source: r.source });
+  }
+  return out;
+}
+
+/** seasonRules with `notes`: every rule that couldn't be read (a test keeps this empty for all seasons in the file). */
+export function readSeasonRules(season: GameSeason, team: GameBossTeam, tags?: Record<string, string | null>): { rules: GlobalRule[]; notes: string[] } {
+  const out: GlobalRule[] = [], notes: string[] = [];
+  /** One rule for units with any of the tags (a unit with two of them gets it once: it is one effect in the game). */
+  const tagTarget = (ids: number[]): GlobalRule["target"] | undefined => {
+    const names: string[] = [];
+    for (const x of ids) { const n = tags?.[String(x)] ?? TAG_IDS[x]; if (n) names.push(n); else notes.push(`tag ${x}`); }
+    return names.length ? { by: "tag", value: names[0]!, ...(names.length > 1 ? { also: names.slice(1) } : {}) } : undefined;
+  };
   let last30 = false;
   for (const d of season.rules) {
     if (d.trigger?.type === 2 && d.trigger.value_less_than_or_equal_to === 30) { last30 = true; continue; } // the built-in rule
-    if (d.trigger?.type !== 39) continue;
+    if (d.trigger?.type !== 39) { notes.push(`trigger ${d.trigger?.type}`); continue; }
     if (team.group != null && !(d.trigger.group_ids as number[] | undefined)?.includes(team.group)) continue;
     const e = d.ability?.data_json?.data?.[0]?.effect ?? d.effect;
     const name = String(e?.name ?? "");
+    // a stat boost for your own units ("[Elbaph Arc] teammates HP Up Lv.20", season 23): on the rule itself
+    const stat = STAT_EFFECTS[name.replace("RuleEffect::", "")];
+    if (d.target?.team === "ALLY" && stat) {
+      const effect = { kind: "buff" as const, attr: stat[0], level: Math.round(Number(e.value) / stat[1]) };
+      const t = d.target as { character_tags?: number[]; trademarks?: number[]; character_types?: number[] };
+      const to: GlobalRule["target"][] = [
+        ...(t.trademarks ?? []).map((c) => ({ by: "color" as const, value: COLOR_IDS[c]! })),
+        ...(t.character_types ?? []).map((c) => ({ by: "class" as const, value: CLASS_IDS[c]! })),
+      ];
+      const tag = t.character_tags?.length ? tagTarget(t.character_tags) : undefined;
+      if (tag) to.push(tag);
+      if (!to.length && !t.character_tags?.length) to.push({ by: "all", value: "" });
+      for (const target of to) out.push({ enabled: true, side: "atk", target, effect });
+      continue;
+    }
     const pct = name.endsWith("DamageReceivedEnhancement") ? Math.round((Number(e.coefficient) - 1) * 100) : name.endsWith("DamageReduction") ? -Math.round(Number(e.coefficient) * 100) : 0;
-    if (!pct) continue;
+    if (!pct || d.target?.team !== "ENEMY") { notes.push(`${d.target?.team} ${name}`); continue; }
     for (const c of (e.trademarks as number[] | undefined) ?? []) out.push({ enabled: true, side: "atk", target: { by: "color", value: COLOR_IDS[c]! }, effect: { kind: "damage", percent: pct } });
     for (const c of (e.character_types as number[] | undefined) ?? []) out.push({ enabled: true, side: "atk", target: { by: "class", value: CLASS_IDS[c]! }, effect: { kind: "damage", percent: pct } });
-    for (const t of (e.character_tags as number[] | undefined) ?? []) if (TAG_IDS[t]) out.push({ enabled: true, side: "atk", target: { by: "tag", value: TAG_IDS[t] }, effect: { kind: "damage", percent: pct } });
+    const tag = (e.character_tags as number[] | undefined)?.length ? tagTarget(e.character_tags as number[]) : undefined;
+    if (tag) out.push({ enabled: true, side: "atk", target: tag, effect: { kind: "damage", percent: pct } });
   }
   if (last30) out.push(gameRule("last30"));
-  return out;
+  return { rules: out, notes };
 }
 
 /**

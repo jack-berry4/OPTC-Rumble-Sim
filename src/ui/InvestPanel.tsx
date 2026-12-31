@@ -2,7 +2,8 @@
  * The Investment Test tab (user 2026-12-21): which units of a team are worth building further against an opponent.
  * Each unit walks up its investment path (CC, potentials & skills → gold key → Rumble key → each LLB tier), every step played on
  * the same battles, and the tab lists what each step adds: "Best next steps" (all units' steps, best first) or "By
- * unit" (each unit's path). "Check investments" in a win rate or on a generated team loads that matchup here.
+ * unit" (each unit's path). Before that, when ticked, the best order of the places (src/ui/OrderRun.ts): it stays on
+ * screen if the investments are stopped. "Check investments" in a win rate or on a generated team loads that matchup here.
  * Logic: src/engine/invest.ts; runs: src/ui/InvestRun.ts. Also the generator's "fully built box" list (InvestNeeds).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import type { MemberConfig, TeamConfig } from "../engine/types";
 import type { RunModeOptions } from "../sim/simulate";
 import { KIND_NAMES, matters, maxUnknown, MIN_POINTS, PATH_KINDS, REST_HELP, type Delta, type DiffPart, type PathKind } from "../engine/invest";
 import { battlesOf, bestNextSteps, chosenPlaces, clampCustom, CUSTOM_BOUNDS, DEFAULT_INVEST, investBattles, planInvest, PRECISION, runInvest, versionCount, type InvestResult, type InvestSettings, type Precision } from "./InvestRun";
+import { applySwaps, orderBattles, runOrder, swapPairs, type OrderResult } from "./OrderRun";
 import { simPool, STOPPED, type Lane } from "./simPool";
 import { UnitThumb } from "./UnitThumb";
 import { colorClass } from "./TeamEditor";
@@ -53,6 +55,8 @@ export function InvestTab(props: {
   /** A matchup was loaded with "Check investments" (else the teams above are used, as they change). */
   loaded: boolean;
   onUseAbove: () => void;
+  /** Puts a tested team (in its new order) into the team builder above. */
+  onUseTeam: (team: TeamConfig, side: "atk" | "def") => void;
   /** Grand Party: not here. */
   unavailable?: string;
 }) {
@@ -72,26 +76,49 @@ export function InvestTab(props: {
   const own = side === "atk" ? atk : def;
   const rec = (id: number) => db.byId.get(id);
   // what the result is for: a change here marks it out of date
-  const key = JSON.stringify([atk.members, def.members, atk.maxCc ?? null, def.maxCc ?? null, matchup.rules, matchup.modeOpts, { ...settings, view: 0, sort: 0, copies: Number.isFinite(st.copies) ? st.copies : null }]);
+  const keyFor = (mine: TeamConfig["members"]) => JSON.stringify([side === "atk" ? mine : atk.members, side === "def" ? mine : def.members, atk.maxCc ?? null, def.maxCc ?? null, matchup.rules, matchup.modeOpts, { ...settings, view: 0, sort: 0, copies: Number.isFinite(st.copies) ? st.copies : null }]);
+  const key = keyFor(own.members);
   const plan = useMemo(() => planInvest({ atk, def, rec, settings }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const est = investBattles(versionCount(plan.paths), battlesOf(st));
+  const doInvest = st.invest && plan.paths.length > 0;
+  const pairs = swapPairs(own.members).length;
+  const doOrder = st.order && pairs > 0;
+  const est = (() => {
+    const i = doInvest ? investBattles(versionCount(plan.paths), battlesOf(st)) : { low: 0, high: 0 }, o = doOrder ? orderBattles(pairs, battlesOf(st)) : { low: 0, high: 0 };
+    return { low: i.low + o.low, high: i.high + o.high };
+  })();
   const unit = assault ? "%" : " pts";
   const chosen = new Set(chosenPlaces(own, settings));
 
-  const [run, setRun] = useState<{ running: boolean; done: number; total: number; result?: InvestResult; error?: string; key?: string }>({ running: false, done: 0, total: 0 });
+  const [run, setRun] = useState<{ running: boolean; done: number; total: number; phase?: "order" | "invest"; order?: OrderResult; before?: TeamConfig["members"]; result?: InvestResult; error?: string; keys?: string[] }>({ running: false, done: 0, total: 0 });
   const lane = useRef<Lane | undefined>(undefined);
   useEffect(() => () => lane.current?.stop(), []);
   const start = async () => {
     lane.current?.stop();
     const l = simPool().lane("investments");
     lane.current = l;
-    setRun({ running: true, done: 0, total: est.low, key });
+    setRun({ running: true, done: 0, total: est.low, keys: [key], before: own.members, phase: doOrder ? "order" : "invest" });
     try {
       const members = [...atk.members, ...def.members].filter((m): m is MemberConfig => !!m);
       await db.ensure(members.filter((m) => !m.boss).map((m) => m.unitId));
       const units = [...new Set(members.map((m) => m.unitId))].map((id) => db.byId.get(id)).filter((u): u is NonNullable<typeof u> => !!u);
-      const result = await runInvest({ atk, def, rules: matchup.rules, modeOpts: matchup.modeOpts, seed: matchup.seed, units, rec, settings }, (done, total) => setRun((s) => ({ ...s, done, total })), l);
-      setRun({ running: false, done: result.battles, total: result.battles, result, key });
+      const job = { atk, def, rules: matchup.rules, modeOpts: matchup.modeOpts, seed: matchup.seed, units, rec, settings };
+      // a stopped run's last results don't count any more
+      const mine = (f: (s: typeof run) => typeof run) => { if (lane.current === l) setRun(f); };
+      const progress = (done: number, total: number) => mine((s) => ({ ...s, done, total }));
+      if (doOrder) {
+        const found = await runOrder(job, battlesOf(st), progress, (order) => mine((s) => ({ ...s, order, keys: [key, keyFor(order.members)] })), l, simPool().size);
+        // the investments go on in the new order; units left out by hand stay left out
+        const team: TeamConfig = { ...own, members: found.members };
+        if (side === "atk") job.atk = team; else job.def = team;
+        const left = new Set(settings.leftOut.map((i) => own.members[i]));
+        job.settings = { ...settings, leftOut: found.members.map((m, i) => (m && left.has(m) ? i : -1)).filter((i) => i >= 0) };
+      }
+      if (doInvest) {
+        mine((s) => ({ ...s, phase: "invest", done: 0, total: 0 }));
+        const result = await runInvest(job, progress, l);
+        mine((s) => ({ ...s, result }));
+      }
+      mine((s) => ({ ...s, running: false }));
     } catch (e) {
       const msg = String((e as Error)?.message ?? e);
       setRun((s) => ({ ...s, running: false, error: msg === STOPPED ? undefined : msg }));
@@ -109,7 +136,7 @@ export function InvestTab(props: {
 
   if (props.unavailable) return <section className="card invest-tab"><h3>Investment Test</h3><p className="muted">{props.unavailable}</p></section>;
   const r = run.result;
-  const stale = r && run.key !== key;
+  const stale = (r || run.order) && !run.keys?.includes(key);
   const thumb = (id: number, size = 26) => { const u = db.byId.get(id); return u ? <UnitThumb id={u.id} size={size} colorClass={colorClass(u)} /> : null; };
   return (
     <section className="card invest-tab">
@@ -117,7 +144,7 @@ export function InvestTab(props: {
       <p className="muted small invest-intro">
         Which units are worth building further against this opponent. Each unit is built up one step at a time (CC,
         potentials &amp; skills → gold key → Rumble key → each LLB tier), every step on the same battles, and you see what each step adds.
-        It's for this matchup: before you spend, look for units that keep showing up across your matchups.
+        It can also find the best order of your units first (swaps only). It's for this matchup: before you spend, look for units that keep showing up across your matchups.
       </p>
       <div className="invest-matchup small">
         <span>{props.loaded ? <>Loaded from <b>{matchup.title}</b></> : <>The teams above</>}</span>
@@ -141,6 +168,11 @@ export function InvestTab(props: {
         {(side === "atk" ? def : atk).members.map((m, i) => m && <span key={i} className="invest-opp">{thumb(m.unitId, 22)}</span>)}
       </div>
       <div className="invest-settings small">
+        <span className="invest-set" title="What to test. With both, the order comes first and the investments are tested in the best order found.">
+          Test:
+          <label title="Swaps two places at a time (field and bench) and keeps a swap only when it's clearly better, again on new battles"><input type="checkbox" checked={st.order} disabled={run.running} onChange={(e) => setSt({ order: e.target.checked })} />Best order first</label>
+          <label title="What each step of building a unit further adds"><input type="checkbox" checked={st.invest} disabled={run.running} onChange={(e) => setSt({ invest: e.target.checked })} />Investments</label>
+        </span>
         <span className="invest-set" title="The kinds of step each unit may take (untick what you can't or won't spend on)">
           Steps:
           {PATH_KINDS.map((k) => <label key={k} title={k === "rest" ? REST_HELP : undefined}><input type="checkbox" checked={st.kinds.includes(k)} disabled={run.running} onChange={() => toggleKind(k)} />{KIND_NAMES[k]}</label>)}
@@ -172,16 +204,50 @@ export function InvestTab(props: {
       </div>
       <div className="invest-bar">
         {run.running
-          ? <button className="danger-btn" onClick={stop}>Stop</button>
-          : <button className="primary" disabled={!plan.paths.length} onClick={() => void start()}>
-              {plan.paths.length ? `▶ Run the test (about ${roundK(est.low)}-${roundK(est.high)} battles)` : "Nothing left to build with these settings"}
+          ? <button className="danger-btn" onClick={stop}>{run.phase === "invest" && run.order ? "Stop investments (keep the order)" : run.phase === "order" && run.order ? "Stop (keep the order so far)" : "Stop"}</button>
+          : <button className="primary" disabled={!doInvest && !doOrder} onClick={() => void start()}>
+              {doInvest || doOrder ? `▶ Run the test (about ${roundK(est.low)}-${roundK(est.high)} battles)` : (st.invest ? "Nothing left to build with these settings" : "Pick what to test")}
             </button>}
-        {run.running && <span className="muted small">{run.done.toLocaleString()} / {run.total.toLocaleString()} battles</span>}
+        {run.running && <span className="muted small">{doOrder && (run.phase === "order" ? (doInvest ? "1 of 2, best order: " : "Best order: ") : "2 of 2, investments: ")}{run.done.toLocaleString()} / {run.total.toLocaleString()} battles</span>}
+        {!run.running && doOrder && st.invest && !plan.paths.length && <span className="muted small">Only the order: with these settings there's nothing left to build.</span>}
         {stale && !run.running && <span className="small warn-text">The teams or settings changed since: run it again.</span>}
       </div>
       {run.error && <p className="error small">{run.error}</p>}
+      {run.order && run.before && (
+        <OrderResultView db={db} r={run.order} before={run.before} running={run.running && run.phase === "order"} unit={unit}
+          onUse={JSON.stringify(own.members) === JSON.stringify(run.order.members) && !props.loaded ? undefined : () => props.onUseTeam({ ...(side === "atk" ? matchup.atk : matchup.def), members: run.order!.members }, side)} />
+      )}
       {r && <InvestResultView db={db} r={r} st={st} setSt={setSt} unit={unit} />}
     </section>
+  );
+}
+
+/** The placement test's result: the order found, the swaps that led to it and what they add. */
+function OrderResultView(props: { db: UnitDb; r: OrderResult; before: TeamConfig["members"]; running: boolean; unit: string; onUse?: () => void }) {
+  const { db, r, before, unit } = props;
+  const thumb = (m: MemberConfig | null, size: number) => { const u = m && db.byId.get(m.unitId); return u ? <UnitThumb id={u.id} size={size} colorClass={colorClass(u)} /> : null; };
+  // the order at each move, to name the units it swapped
+  const steps = r.moves.map((x, k) => ({ ...x, at: r.moves.slice(0, k).reduce((m, y) => applySwaps(m, y.swaps), before.slice()) }));
+  return (
+    <div className="invest-order small">
+      {r.moves.length ? (
+        <>
+          <p className="invest-team"><b>{props.running ? "Best order so far" : "Best order"}</b>{r.total && <>: <span className={matters(r.total, MIN_POINTS) && r.total.d > 0 ? "good-text" : "muted"}>{fmtD(r.total, unit)}</span> against the order you had</>}</p>
+          <div className="invest-units">
+            {r.members.map((m, i) => m && (
+              <span key={i} className={`invest-pick${m === before[i] ? " same" : ""}${i === 5 ? " bench-start" : ""}`} title={`${nameOf(db, m.unitId)} (${placeName(i)})${m === before[i] ? "" : `, was ${placeName(before.indexOf(m))}`}`}>{thumb(m, 34)}</span>
+            ))}
+            {props.onUse && !props.running && <button className="small" onClick={props.onUse}>Use this order</button>}
+          </div>
+          <ol className="invest-moves">
+            {steps.map((x, k) => (
+              <li key={k}>{x.swaps.map(([a, b]) => `${nameOf(db, x.at[a]!.unitId)} (${placeName(a)}) ⇄ ${nameOf(db, x.at[b]!.unitId)} (${placeName(b)})`).join(", and ")} <span className="good-text">{fmtD(x.delta, unit)}</span></li>
+            ))}
+          </ol>
+          {!props.running && !r.settled && <p className="muted">{r.finished ? "There may be more to gain: use this order and run it again." : "Stopped before it was done: there may be a better order."}</p>}
+        </>
+      ) : <p className="invest-team"><b>Best order:</b> the one you have. No single swap is clearly better.</p>}
+    </div>
   );
 }
 

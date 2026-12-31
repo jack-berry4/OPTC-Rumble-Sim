@@ -26,6 +26,8 @@ export function GenTeam(props: {
   fillerPool?: MemberConfig[]; fillerMaxRate?: number; maxCc?: TeamConfig["maxCc"];
   /** Units to mark (a team type's variant: the units its best team doesn't have). */
   mark?: Set<number>;
+  /** A tap on a unit (the results: "I don't have it" ...). */
+  onUnit?: (id: number) => void;
 }) {
   const { db, m } = props;
   const size = props.size ?? 30;
@@ -75,7 +77,7 @@ export function GenTeam(props: {
         ].filter(Boolean).join("\n") : "empty";
         return (
           <span key={i} className={`gen-unit ${i === 5 ? "bench-start" : ""} ${x && props.mark?.has(x.unitId) ? "gen-unit-diff" : ""}`} title={props.mark?.has(x?.unitId ?? -1) ? `${tip}\nNot in this type's best team` : tip}>
-            {r ? <UnitThumb id={r.id} size={size} colorClass={colorClass(r)} /> : <span className="thumb-missing" style={{ width: size, height: size, display: "inline-block" }} />}
+            {r ? (props.onUnit && x ? <button type="button" className="gen-unit-btn" aria-label={`${r.name}: leave it out, keep it in or change its build`} onClick={() => props.onUnit!(x.unitId)}><UnitThumb id={r.id} size={size} colorClass={colorClass(r)} /></button> : <UnitThumb id={r.id} size={size} colorClass={colorClass(r)} />) : <span className="thumb-missing" style={{ width: size, height: size, display: "inline-block" }} />}
             {low && <span className="gen-badge lv">Lv {x!.level}</span>}
             {rate != null && <span className="gen-badge in">{Math.round(rate * 100)}%</span>}
           </span>

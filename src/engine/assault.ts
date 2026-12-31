@@ -6,7 +6,8 @@
  * unless your team is wiped out (you still get a score then).
  *
  * Score = (damage score + life score) x every modifier that applies, multiplied together. Damage score: all damage
- * dealt to the bosses. Life score: HP left on your units, a bench unit that never came in at its full HP, a KO'd unit 0.
+ * dealt to the bosses. Life score: HP left on your units, a bench unit that never came in at its full HP, a KO'd unit 0;
+ * at the max Assault Lv each HP counts x2.9 (lifeScore).
  */
 
 export interface AssaultModifier {
@@ -36,6 +37,16 @@ export const RECRUIT_BOOSTS: [number, number][] = [[58, 1.05], [61, 1.1], [73, 1
 
 /** The Assault Lv's score multiplier: 1 + 0.125 per level above 1, x2.5 at Lv 10 (the max). */
 export const assaultLevelMult = (level: number) => (level >= 10 ? 2.5 : 1 + 0.125 * (Math.max(1, level) - 1));
+
+/**
+ * What an HP left is worth at the max Assault Lv. Measured on the user's two Lv 10 videos (season 22; 2026-12-30): the
+ * Akainu fight ended with all eight units at full HP, 142,768 with their HP Up levels, for a life score of 414,028 =
+ * x2.9 rounded up; the Blackbeard fight's HP bars add up to ~98,100 for 286,085 (x2.92, as fine as the bars read).
+ */
+export const LIFE_MULT_MAX = 2.9;
+
+/** The life score for the HP left. Below the max Assault Lv it is taken as the HP itself: not measured. */
+export const lifeScore = (hp: number, maxLevel: boolean) => (maxLevel && hp > 0 ? Math.ceil(hp * LIFE_MULT_MAX - 1e-6) : hp);
 
 /** The owned trusty characters of a season (ticked in the game boss loader) and their multipliers multiplied together. */
 export interface TrustyPick {
@@ -149,7 +160,7 @@ export function customFromSelections(s: AssaultSettings): AssaultModifier[] {
 export interface AssaultOutcome {
   /** All damage dealt to the bosses (past 0 HP too). */
   damage: number;
-  /** HP left on your units (bench at full, KO'd 0). */
+  /** The life score: HP left on your units (bench at full, KO'd 0), x2.9 at the max level (lifeScore). */
   life: number;
   /** Every boss is at 0 HP (max level) or KO'd. */
   defeated: boolean;

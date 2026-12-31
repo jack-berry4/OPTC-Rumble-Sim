@@ -14,7 +14,7 @@ fill it when the battle starts, so the generator keeps the filled-up version.
 - **Pirate Rumble:** the team's win rate against the enemy team.
 - **Assault Rumble:** the score you can count on. You say how many tries you have and how sure you want to be; the
   generator ranks teams by the score they reach at least once in that many tries, that often.
-- **Builds** (its own section, after Search depth): for each build part (Rumble key, LLB, level, Limit Break, main
+- **Build differences** (its own section, after Search depth): for each build part (Rumble key, LLB, level, Limit Break, main
   special level, sockets, potentials, cotton candy), on your team and on the opponent's, one of three: **Max** holds it
   at its maximum, **As entered** keeps it as the team has it, **Vary** changes it in about two thirds of the battles.
   Hover a part for what Vary and Max do to it and, where measured, how much a one-step change moved win rates on its
@@ -79,7 +79,7 @@ new teams.
    ranking is solid. It runs after the first climb, so a result shows early, and again after the other kinds of
    team have been improved. A team that reaches your target
    win rate (or score) is checked the same way, then the search stops. Then the top 3 play again with slightly
-   changed builds (the parts set to Vary under Builds; level-1 units and confirmed parts stay as entered). The range of
+   changed builds (the parts set to Vary under Build differences; level-1 units and confirmed parts stay as entered). The range of
    results shows next to each team's Use button, green when it hardly changes, yellow when it falls a bit, red when it
    falls a lot (the team depends on the builds being exactly as set).
 6. **Bigger changes.** If it keeps going: rebuilds part of the best team (every third time the best team of another
@@ -94,11 +94,33 @@ each other kind, so a different team that does nearly as well isn't hidden behin
 **+ N similar teams** opens the rest of a kind; units not in its lead team are marked. The bar next to each result is
 its 95% range: **solid** (within ±4 points), **fair**, or **rough** (still few battles).
 
-## Builds
+## Which units
 
-Next to **Units** you pick the builds units are tried at when your box doesn't have them (or for every unit): tick
-more than one (for example Lv 99 and Lv 120) and each unit is tried at each, which makes rounds longer. Units in
-your box use their box builds, or the ticked builds like any other unit.
+You don't need to load your box. **Which units** counts who is in and who is left out. You set it in three steps:
+
+1. **Start with** a list: every unit, or only those in your box. Then how wide to search it: the most relevant units, a
+   wider pool, or all of them.
+2. **Bulk edit:** units that came out together, newest first. Set a batch you didn't pull from to **Out**, and all of it is
+   left out. Under Advanced, leave out units by origin (for example Anniversary), type, style, class or age.
+3. **Your own changes:** add or leave out any single unit, in a batch or in the full list. Search finds every unit, also
+   ones outside your list. **★ Must use** puts a unit on every team tried (up to 8, as long as they fit one team). Your
+   changes are listed there; tap one to undo it.
+
+Your own changes win over your box and the bulk edit: a unit you added stays in when its batch is out. Switching a batch
+in or out again resets the changes to its units.
+
+On a team it found, tap a unit to say you don't have it, keep it in or change its build: the search goes on from what
+still holds.
+
+## How they're built
+
+This is separate from which units are used:
+
+- **Take builds from** your box, or use a default build for every unit. With your box, units it doesn't have use the
+  default build. For example, you can search every unit and still use your real builds for the ones you own.
+- **The default build:** pick the one closest to most of your units. Tick more than one (for example Lv 99 and Lv 120) and
+  each unit is tried at each, which makes rounds longer.
+- **Single units' builds:** pick a build, then tap the units that have it. This wins over both of the above.
 
 ## Investment Test
 
@@ -106,7 +128,16 @@ The **Investment Test** tab (next to Battle Simulator and Team Generator) shows 
 building further against an opponent. **Check investments**, under a win rate or on the best team the generator
 found, loads that matchup into it; otherwise it tests the teams above.
 
-Each unit walks up one path, cheapest first, each step on top of the ones before it:
+It has two parts, each with its own checkbox:
+
+- **Best order first** keeps the same units and only swaps places (field and bench). It tries every swap of two
+  places, plays the promising ones more, and keeps a swap only if it also wins on battles it wasn't picked on. It
+  repeats that up to four times. **Use this order** puts the result into your team.
+- **Investments** then tests what to build, in the best order found.
+
+You can stop during the investments and still see the order.
+
+For the investments, each unit walks up one path, cheapest first, each step on top of the ones before it:
 
 1. **CC, potentials & skills**: everything but the keys and LLB maxed: level within its LLB tier, Rumble special and
    ability levels, main special level, cotton candy (up to your account's max), potentials, sockets.
@@ -130,7 +161,7 @@ it are skipped), which units to test (all, the field only, or click the portrait
 Quick, Normal, Thorough, or Custom with your own numbers), and whose team it is. Changes under 1 point (Assault: 1% of
 the average score) count as little effect.
 
-**Opponent's unknown stats at maximum** (in the generator: every opponent part set to Max under Builds) counts every part of the
+**Opponent's unknown stats at maximum** (in the generator: every opponent part set to Max under Build differences) counts every part of the
 opponent's builds that isn't confirmed (read from the game or set by hand) as maxed: LLB 5 and its level, the Rumble
 key, the whole Limit Break, cotton candy, potentials, sockets and the main special level (the Rumble special and ability
 stay as entered). Units with stats you typed in, and

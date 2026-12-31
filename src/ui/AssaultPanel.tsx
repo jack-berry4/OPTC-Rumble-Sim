@@ -90,7 +90,7 @@ export function AssaultSettingsEditor(props: { settings: AssaultSettings; onChan
           <button className="link small" onClick={() => props.onChange({ ...s, modifiers: [...s.modifiers, { id: Date.now().toString(36), label: "Modifier", mult: 1.2, enabled: true, when: "always" }] })}>+ modifier</button>
         </>
       )}
-      <p className="muted small">Score = (damage dealt to the bosses + HP left on your team, bench at full) × the multipliers that apply.</p>
+      <p className="muted small">Score = (damage dealt to the bosses + life score) × the multipliers that apply. Life score: the HP left on your team, bench at full{immortal ? ", ×2.9 at the max level" : ""}.</p>
     </div>
   );
 }
@@ -221,7 +221,7 @@ export function GameBossLoader(props: {
     const bosses = gameBossTeam(data, season, team, lv.level, () => { const id = newBossId(taken); taken.add(id); return id; });
     props.onLoad({
       bosses,
-      rules: seasonRules(season, team).map((r) => ({ ...r, source: `assault:${season.id}:${team.boss}` })),
+      rules: seasonRules(season, team, data.tags).map((r) => ({ ...r, source: `assault:${season.id}:${team.boss}` })),
       level: lv.level, title: `${team.name} boss team (Assault Lv ${lv.level}, season ${season.id})`,
     });
   }, [props.autoLoad, autoDone, data, season?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -239,7 +239,7 @@ export function GameBossLoader(props: {
     const bosses = gameBossTeam(data, season, team, level, () => { const id = newBossId(taken); taken.add(id); return id; });
     props.onLoad({
       bosses,
-      rules: seasonRules(season, team).map((r) => ({ ...r, source: `assault:${season.id}:${team.boss}` })),
+      rules: seasonRules(season, team, data.tags).map((r) => ({ ...r, source: `assault:${season.id}:${team.boss}` })),
       level, title: `${team.name} boss team (Assault Lv ${level}, season ${season.id})`,
     });
   };

@@ -149,7 +149,7 @@ export function TeamEditor(props: {
           {team.meta?.title && <span className="team-name" title={team.meta.authors.length ? `by ${team.meta.authors.join(", ")}` : undefined}>{team.meta.title}</span>}
         </h2>
         {!bosses && <><span
-          className={`cost ${cost > TEAM_COST_LIMIT ? "bad" : ""}`}
+          className={`cost ${cost > TEAM_COST_LIMIT && !team.game ? "bad" : ""}`}
           title={`Team cost (limit 300).${illegalCost ? ` Units with special customizations count their custom cost (${illegalCost} less than their real cost, marked *).` : ""}`}
         >
           <span className="cost-bar"><span style={{ width: `${Math.min(100, (cost / TEAM_COST_LIMIT) * 100)}%` }} /></span>
@@ -223,7 +223,7 @@ export function TeamEditor(props: {
       )}
       {problems.length > 0 && (
         <ul className="problems">
-          {problems.map((p) => <li key={p}>{p}</li>)}
+          {!team.game && problems.map((p) => <li key={p}>{p}</li>)}
           {team.game && <li className="muted">The game's own team: the game fields it like this.</li>}
         </ul>
       )}
@@ -1001,7 +1001,7 @@ export function FloatingPop(props: { anchor: RefObject<HTMLElement | null>; offs
  * aliases, so "aokiji" finds every Kuzan.
  */
 const searchCache = new WeakMap<UnitRecord, string>();
-function searchText(u: UnitRecord): string {
+export function searchText(u: UnitRecord): string {
   let t = searchCache.get(u);
   if (t === undefined) {
     t = [u.name, u.style, ...u.families, ...(u.aliases ?? [])].join(" ").toLowerCase();
@@ -1091,7 +1091,7 @@ export function UnitSearch(props: {
                 <UnitThumb id={u.id} size={36} colorClass={colorClass(u)} />
                 <span className="res-text">
                   <span className="unit-main">{shortName(u.name)}</span>
-                  <span className="unit-sub">{u.preview && <span className="preview-tag" title="Announced but not in the game yet: stats from OPTC-DB, the kit read from OPTC-DB's text">preview</span>}{why ? `Can't add: ${why}` : u.name.includes(" - ") ? u.name.split(" - ").slice(1).join(" - ") : ""}</span>
+                  <span className="unit-sub">{u.preview && <span className="preview-tag" title="New unit: the stats are OPTC-DB's, the Rumble kit was read from its text and may still change">preview</span>}{why ? `Can't add: ${why}` : u.name.includes(" - ") ? u.name.split(" - ").slice(1).join(" - ") : ""}</span>
                 </span>
                 <span className={`style-badge style-${u.style}`}>{u.style}</span>
                 <span className="meta">{u.cost}c · #{u.id}</span>

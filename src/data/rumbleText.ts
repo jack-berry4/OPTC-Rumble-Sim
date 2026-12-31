@@ -114,6 +114,7 @@ function targetToString(target: Any): string {
   let retVal = ` to ${target.count ? target.count + " " : ""}${targetStr}${target.families ? " " + arrayToStringOr(target.families) : ""}${
     targets.includes("self") || targets.includes("crew") || targets.includes("enemies") ? "" : target.count == 1 ? " character" : " characters"
   }`;
+  if (target.status) retVal += ` with ${arrayToStringOr(([] as string[]).concat(target.status))}`; // any one of them
   retVal += `${target.excludes ? ", excluding " : ""}${target.excludes ? excludeStr : ""}${
     target.excludes
       ? target.excludes.includes("self") || target.excludes.includes("crew") || target.excludes.includes("enemies")

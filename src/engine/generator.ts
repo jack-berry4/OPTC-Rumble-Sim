@@ -302,15 +302,25 @@ export const baseKeyOf = (t: TeamConfig) => collapseMembers(t.members).map((m) =
 export const keyOf = (t: TeamConfig) => baseKeyOf(t) + (t.gpLaunch !== undefined ? `|L${t.gpLaunch}` : "");
 const memberOf = (pool: Map<number, MemberConfig>, id: number) => pool.get(id);
 
-/** A team with unit `m` on it (GenOptions.must): as it is if it has it; else in place of a unit it clashes with, an
- *  empty place (bench first), or the last bench place. */
-export function withMust(db: Db, t: TeamConfig, m: MemberConfig): TeamConfig {
+/**
+ * A team with unit `m` on it (GenOptions.must): as it is if it has it; else in place of a unit it clashes with, an
+ * empty place (bench first), or the last place it fits the cost limit in. Units in `keep` (the other ones every team
+ * must have) are never replaced. Still over the limit: the last units that may go are left out until it fits.
+ */
+export function withMust(db: Db, t: TeamConfig, m: MemberConfig, keep?: ReadonlySet<number>, maxCc: TeamConfig["maxCc"] = t.maxCc): TeamConfig {
   if (t.members.some((x) => x && !x.filler && x.unitId === m.unitId)) return t;
   const ms = Array.from({ length: 8 }, (_, i) => t.members[i] ?? null);
-  let at = ms.findIndex((x) => !!x && !x.filler && !!clashReason(db, m, x));
-  if (at < 0) at = [5, 6, 7, 0, 1, 2, 3, 4].find((i) => !ms[i] || ms[i]!.filler) ?? 7;
-  ms[at] = { ...m };
-  return { ...t, members: ms };
+  const kept = (x: MemberConfig | null | undefined) => !!x && !x.filler && !!keep?.has(x.unitId);
+  // fillers count as free: they're picked again for the cost that's left (as in `fits`)
+  const cost = (list: (MemberConfig | null)[]) => teamCost(db, { members: list.map((x) => (x?.filler ? null : x)), maxCc });
+  const put = (i: number) => ms.map((x, j) => (j === i ? { ...m } : x));
+  let at = ms.findIndex((x) => !!x && !x.filler && !kept(x) && !!clashReason(db, m, x));
+  if (at < 0) at = [5, 6, 7, 0, 1, 2, 3, 4].find((i) => (!ms[i] || ms[i]!.filler) && cost(put(i)) <= TEAM_COST_LIMIT) ?? -1;
+  const free = [7, 6, 5, 4, 3, 2, 1, 0].filter((i) => !kept(ms[i]));
+  if (at < 0) at = free.find((i) => cost(put(i)) <= TEAM_COST_LIMIT) ?? free[0] ?? 7;
+  const out = put(at);
+  for (const i of free) if (i !== at && cost(out) > TEAM_COST_LIMIT) out[i] = null;
+  return { ...t, members: out };
 }
 
 /** Whether a team keeps the rules (cost, duplicates / families, at least one unit on the field). */
@@ -737,9 +747,10 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   const fillers = o.fillers ?? [];
   /** A changed team's bench fillers picked again for the rest of it (fillers.ts); a team without fillers as it is. */
   const must = o.must ?? [];
+  const mustIds = new Set(must.map((m) => m.unitId));
   const prep: Prep = (t) => {
     let x: TeamConfig = t;
-    for (const m of must) x = withMust(db, x, m);
+    for (const m of must) x = withMust(db, x, m, mustIds, o.maxCc ?? t.maxCc);
     // the team as it plays: teams that only differ in where their empty places are are one team (collapseTeam)
     const r = resolveFillers(db, x, fillers, o.maxCc ?? t.maxCc);
     return r && collapseTeam(r);
@@ -844,7 +855,10 @@ export async function generate(o: GenOptions): Promise<Measured[]> {
   const from = { base: 0, yours: 0, themes: 0, earlier: 0, generated: 0 };
   const push = (start: TeamConfig, origin: string, kind: keyof typeof from) => {
     // special timing search: every team starts launching as soon as its special is full
-    const played = collapseTeam(start);
+    // (with the units every team must have on it from the start, not only once it's changed)
+    let given = start;
+    for (const m of must) given = withMust(db, given, m, mustIds, o.maxCc ?? start.maxCc);
+    const played = collapseTeam(given);
     const team = o.gpSweep ? { ...played, gpLaunch: played.gpLaunch ?? 0 } : played;
     const k = keyOf(team);
     if (seen.has(k) || !legalTeam(db, team)) return;

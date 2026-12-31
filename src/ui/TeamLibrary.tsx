@@ -13,6 +13,8 @@ export const SIDE_NAMES: Record<Side, string> = { atk: "Your team", def: "Oppone
 /** Legal / Illegal pill; hover lists why. */
 export function LegalBadge(props: { db: UnitDb; team: TeamConfig }) {
   const { legal, reasons } = teamLegality(props.db, props.team);
+  // the game's own teams can be over the cost limit: that's how it fields them, nothing for the player to fix
+  if (props.team.game) return <span className="legal-badge game" title="One of the game's own teams: it doesn't have to follow the cost limit or the one-per-character rule">Game's team</span>;
   return (
     <span className={`legal-badge ${legal ? "ok" : "bad"}`} title={legal ? "Fully legal: could be used in the game as is" : `Not legal: ${reasons.join("; ")}`}>
       {legal ? "✓ Legal" : "✕ Illegal"}

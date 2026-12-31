@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { PREVIEW_PORTRAITS } from "./data/previewUnits";
 import { loadUnitDb, type UnitDb } from "./data/unitDb";
 import type { WinRateSummary } from "./sim/simulate";
 import type { SimOptions, SimResult } from "./sim/types";
@@ -24,7 +25,7 @@ import { assaultImmortal, migrateAssault, type AssaultSettings } from "./engine/
 import { burstNeed, gpCondition, gpSeasonRules, launchOptions, leaderBoost, loadGpSeasons, seasonAt, type GpOptions, type GpSeasonsFile, type GpSideOptions } from "./engine/gp";
 import type { Condition } from "./data/schema";
 import { AssaultSettingsEditor, BattleScore, GameBossLoader, ScoreSummary } from "./ui/AssaultPanel";
-import { assaultLevelMult } from "./engine/gameKit";
+import { assaultLevelMult, loadAssaultSeasons, refreshSeasonRules } from "./engine/gameKit";
 import { AccuracyNote, afterAccuracyNote } from "./ui/FirstRunNotice";
 import { cleanRuleSetState, type GpRuleSetState } from "./engine/gpRuleSet";
 import { DEFAULT_OPT, GpLaunchSettings, GpSettings, GpSpecialChart, GpTimingView, LeaderSlot, NO_AUTO, NO_PINS, type GpState } from "./ui/GpPanel";
@@ -42,6 +43,10 @@ import { DEFAULT_GP_RUN, type GpRunOptions } from "./ui/gpRunOptions";
 import { GpSeasonBanner } from "./ui/GpSeasonBanner";
 import { UpdateNotice } from "./ui/UpdateNotice";
 import { TouchTips } from "./ui/TouchTips";
+import { isNewcomer } from "./ui/newcomer";
+import { Guide, StartHere, type Goal } from "./ui/StartHere";
+import { Term } from "./ui/Term";
+import { plainWin } from "./ui/plainWin";
 import { SourceSwitch, type Source } from "./ui/SourceSwitch";
 import { startGpRun, stopGpRun, useGpRun } from "./ui/gpRunStore";
 import { simPool } from "./ui/simPool";
@@ -138,6 +143,8 @@ const RULES_KEY = "rumble-sim-global-rules-v1";
 const RULES_FOLLOW_KEY = "rumble-sim-rules-follow-v1";
 /** Assault Rumble's own rules (they come with the boss team), and the saved boss teams. */
 const ASSAULT_RULES_KEY = "rumble-sim-assault-rules-v1";
+/** Set once the saved season rules have been read again (2026-12-30: they missed the tag and HP rules). */
+const ASSAULT_RULES_READ_KEY = "rumble-sim-assault-rules-read";
 const BOSS_TEAMS_KEY = "rumble-sim-saved-boss-teams-v1";
 /** Your account's cotton candy maximum: a site setting, for every mode's team. */
 const ACCOUNT_CC_KEY = "rumble-sim-account-cc-v1";
@@ -424,9 +431,16 @@ function Sim({ db }: { db: UnitDb }) {
   const [wiki, setWiki] = useState<string | undefined>();
   // the unit tier list (src/ui/TierList.tsx): closed, or the side it opens at
   const [tiers, setTiers] = useState<"atk" | "def" | "assault" | undefined>();
-  // "New Unit Breakdown" (src/ui/NewUnits.tsx): announced units, shown while any preview unit is in the data
+  // "New Unit Breakdown" (src/ui/NewUnits.tsx): announced units, shown while one of the units it covers is still a preview
   const [newUnits, setNewUnits] = useState(false);
-  const hasPreview = useMemo(() => db.all.some((u) => u.preview), [db]);
+  /** The start card (open for first-time visitors, until closed; Help brings it back) and the guide, once asked for. */
+  const [startOpen, setStartOpen] = usePersistedFlag("rumble-sim-start-open", isNewcomer());
+  const [guide, setGuide] = useState<Goal>();
+  /** The "?" marks (src/ui/Term.tsx); off with "Hide all help", on again with Help. */
+  const [tips, setTips] = usePersistedFlag("rumble-sim-tips", true);
+  useEffect(() => { document.documentElement.classList.toggle("no-tips", !tips); }, [tips]);
+  const [runOptions, setRunOptions] = usePersistedFlag("rumble-sim-run-options-open", !isNewcomer());
+  const hasPreview = useMemo(() => [...PREVIEW_PORTRAITS].some((id) => db.byId.get(id)?.preview), [db]);
   const [hideFiveStar, setHideFiveStar] = usePersistedFlag("rumble-sim-search-hide-5star", true);
   const searchOptions = useMemo(() => ({ hideFiveStar }), [hideFiveStar]);
 
@@ -507,6 +521,10 @@ function Sim({ db }: { db: UnitDb }) {
   useEffect(() => saveJson(RULES_KEY, rules), [rules]);
   useEffect(() => saveJson(RULES_FOLLOW_KEY, rulesFollow), [rulesFollow]);
   useEffect(() => saveJson(ASSAULT_RULES_KEY, assaultRules), [assaultRules]);
+  useEffect(() => {
+    if (mode !== "assault" || loadJson<number>(ASSAULT_RULES_READ_KEY) === 1) return;
+    loadAssaultSeasons().then((d) => { setAssaultRules((rs) => refreshSeasonRules(d, rs)); saveJson(ASSAULT_RULES_READ_KEY, 1); }, () => { /* offline: tried again next time */ });
+  }, [mode]);
   useEffect(() => saveJson(BOSS_TEAMS_KEY, savedBossTeams), [savedBossTeams]);
   // following the game: today's stage's rules on every visit
   useEffect(() => {
@@ -993,12 +1011,14 @@ function Sim({ db }: { db: UnitDb }) {
         <div className="top-title">
           <h1>OPTC Rumble Sim</h1>
           <p className="muted">
-            Build both teams (search for units, or <span className="no-touch">drag them in</span><span className="touch-only">add them</span> from
-            Recent units / Saved teams / your box), then run one battle to watch it play out, or run a win rate over many
-            battles. <span className="touch-only">Press and hold a button to see what it does. </span>Made by SMHmyHead.
+            Simulates One Piece Treasure Cruise's Rumble battles: test a team, or let it find one for you.{" "}
+            <span className="touch-only">Press and hold a button to see what it does. </span>Made by SMHmyHead.
           </p>
         </div>
         <nav className="top-links" aria-label="Guides">
+          <button className={`top-link ${startOpen ? "on" : ""}`} aria-expanded={startOpen} title="What you can do here, and a short guide" onClick={() => { if (!startOpen) { window.scrollTo(0, 0); setTips(true); } setStartOpen(!startOpen); }}>
+            Help
+          </button>
           <button className={`top-link ${wiki !== undefined ? "on" : ""}`} aria-expanded={wiki !== undefined} title="How Pirate Rumble works, and how the simulator models it" onClick={() => setWiki(wiki === undefined ? "" : undefined)}>
             Rumble Mechanic Wiki
           </button>
@@ -1023,6 +1043,13 @@ function Sim({ db }: { db: UnitDb }) {
         </div>
         </div>
       </header>
+      {startOpen && (
+        <StartHere
+          onGuide={(g) => { setView("sim"); setPanel(g === "find" ? "gen" : "battle"); setWiki(undefined); setTiers(undefined); setNewUnits(false); setShowSettings(false); setStartOpen(false); setGuide(g); }}
+          onTiers={() => setTiers("atk")} onWiki={() => setWiki("")} onClose={() => setStartOpen(false)} onHideAll={() => { setStartOpen(false); setGuide(undefined); setTips(false); }}
+        />
+      )}
+      {guide && <Guide key={guide} goal={guide} onClose={() => setGuide(undefined)} />}
       {wiki !== undefined && <Suspense fallback={null}><Wiki open page={wiki || undefined} onClose={() => setWiki(undefined)} /></Suspense>}
       {tiers && <Suspense fallback={null}><TierList db={db} side={tiers} saved={savedTeams} box={box} boxName={boxName} onClose={() => setTiers(undefined)} /></Suspense>}
       {newUnits && <Suspense fallback={null}><NewUnits db={db} onClose={() => setNewUnits(false)} /></Suspense>}
@@ -1300,12 +1327,13 @@ function Sim({ db }: { db: UnitDb }) {
       <section className="controls run-bar">
         <div className="run-group" aria-label="One battle">
           <span className="run-title">One battle</span>
+          <button className="primary big" disabled={!valid} onClick={() => runOne()}>{singleBusy ? "Running…" : "▶ Run battle"}</button>
+          <button disabled={!valid} onClick={() => { setSeed(seed + 1); runOne(seed + 1); }} title="Same teams, another battle (the next seed)">Another battle ▸</button>
+          {runOptions && <>
           <label title="Every seed is one particular battle: the same seed and teams always play out the same">
-            Seed
+            Seed<Term k="seed" />
             <input type="number" value={seed} min={1} onChange={(e) => setSeed(Math.max(1, Number(e.target.value) || 1))} />
           </label>
-          <button className="primary big" disabled={!valid} onClick={() => runOne()}>{singleBusy ? "Running…" : "▶ Run battle"}</button>
-          <button disabled={!valid} onClick={() => { setSeed(seed + 1); runOne(seed + 1); }} title="Go to the next seed and run it">Next seed ▸</button>
           <button
             disabled={!valid}
             onClick={() => { const s = 1 + Math.floor(Math.random() * 999_999); setSeed(s); runOne(s); }}
@@ -1313,6 +1341,7 @@ function Sim({ db }: { db: UnitDb }) {
           >
             🎲 Random seed
           </button>
+          </>}
         </div>
         <div className="run-group" aria-label="Win rate">
           <span className="run-title">{mode === "assault" ? "Many battles" : "Win rate"}</span>
@@ -1320,10 +1349,10 @@ function Sim({ db }: { db: UnitDb }) {
             Battles
             <input type="number" value={battles} min={10} step={100} onChange={(e) => setBattles(Math.max(10, Number(e.target.value) || 10))} />
           </label>
-          {mode !== "assault" && (
+          {runOptions && mode !== "assault" && (
             <label className="win-stable" title={`Check how steady the win rate is: this share of the battles is played against their team with slightly changed builds (potentials, Limit Break, special level and cotton candy, a step up or down; parts marked confirmed and level-1 units stay as they are). Your team stays as entered. The range shows next to the win rate.${stableOn ? ` Now: ${stableSplit(battles, stablePct).sets} sets of ${stableSplit(battles, stablePct).n} battles.` : ""}`}>
               <input type="checkbox" checked={stableOn} onChange={(e) => setStableOn(e.target.checked)} />
-              Vary enemy builds
+              Vary enemy builds<Term k="vary" />
               <input type="number" className="num-input" value={stablePct} min={5} max={50} step={5} disabled={!stableOn} aria-label="Share of battles with changed enemy builds (%)" onChange={(e) => setStablePct(Math.max(5, Math.min(50, Math.round(Number(e.target.value) || 20))))} />%
             </label>
           )}
@@ -1333,6 +1362,7 @@ function Sim({ db }: { db: UnitDb }) {
             <button className="primary big" disabled={!valid} onClick={runMany}>▶ {mode === "assault" ? "Run scores" : "Run win rate"}</button>
           )}
         </div>
+        <button className="link small run-options" aria-expanded={runOptions} title={mode === "assault" ? "Pick the battle's seed" : "Pick the battle's seed, and whether some battles use slightly changed enemy builds"} onClick={() => setRunOptions(!runOptions)}>{runOptions ? "Fewer options ▴" : "More options ▾"}</button>
       </section>
       {breaks.length > 0 && (
         <p className="run-warn" role="note" title="These battles run, but the game wouldn't allow this team as it is">
@@ -1352,6 +1382,10 @@ function Sim({ db }: { db: UnitDb }) {
           {summary?.score && <ScoreSummary score={summary.score} onPick={pickSeed} />}
           {summary && !summary.score && (
             <>
+              {!progress && mode === "rumble" && summary.battles > 0 && (() => {
+                const w = plainWin(summary.winRate, summary.margin);
+                return <p className="win-plain">{w.text}{w.better && <> <button className="small-btn" title="Opens the Team Generator, which looks for teams that beat this opponent" onClick={() => setPanel("gen")}>Find a better team</button></>}</p>;
+              })()}
               <WinBar summary={summary} history={history} total={progress?.total ?? stopped?.total ?? summary.battles} running={!!progress} />
               <div className="stats">
                 <Stat label="Attacker win rate" value={`${(summary.winRate * 100).toFixed(1)}%`} sub={`± ${(summary.margin * 100).toFixed(1)}% (95%), SE ${(summary.se * 100).toFixed(2)}%`} />
@@ -1435,6 +1469,12 @@ function Sim({ db }: { db: UnitDb }) {
         matchup={investFrom && investFrom.mode === mode ? investFrom : { atk, def, rules: modeRules, modeOpts: modeOpts(), seed, title: "the teams above", mode }}
         loaded={!!investFrom && investFrom.mode === mode}
         onUseAbove={() => setInvestFrom(undefined)}
+        onUseTeam={(t, side) => {
+          // a matchup loaded from somewhere else comes along whole, so the result still fits the teams above
+          if (investFrom && investFrom.mode === mode) { setTeam(side === "atk" ? "def" : "atk", side === "atk" ? investFrom.def : investFrom.atk); setInvestFrom(undefined); }
+          setTeam(side, t);
+          setNotice(`${SIDE_NAMES[side]} now ${side === "atk" ? "stand" : "stands"} in the best order found.`);
+        }}
         unavailable={mode === "gp" ? "The Investment Test isn't available in Grand Party yet: switch to Rumble or Assault." : undefined}
       />
       </Suspense>

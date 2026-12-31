@@ -46,7 +46,7 @@ function PlainThumb(props: { id: number; size: number; colorClass?: string; titl
   const urls = thumbUrls(props.id);
   const [i, setI] = useState(() => firstTry(props.id));
   const style = { width: props.size, height: props.size };
-  if (i >= urls.length) return <span className={`thumb thumb-missing ${props.colorClass ?? ""}`} style={style} title={props.title} />;
+  if (i >= urls.length) return <span className={`thumb thumb-missing ${props.colorClass ?? ""}`} style={style} title={props.title}>{props.size >= 30 && `#${props.id}`}</span>; // the newest units: no art yet
   return (
     <img
       className="thumb"
@@ -70,7 +70,7 @@ export function SvgThumb(props: { id: number; size: number; x: number; y: number
 function SvgThumbOf(props: { id: number; size: number; x: number; y: number }) {
   const urls = thumbUrls(props.id);
   const [i, setI] = useState(() => firstTry(props.id));
-  if (i >= urls.length) return null;
+  if (i >= urls.length) return <text x={props.x + props.size / 2} y={props.y + props.size / 2} textAnchor="middle" dominantBaseline="central" fontSize={props.size / 4.5} fill="#fff">#{props.id}</text>;
   return (
     <image
       href={urls[i]}

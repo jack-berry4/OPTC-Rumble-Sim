@@ -22,6 +22,7 @@ import type { SavedTeam } from "../engine/teamCode";
 import type { MemberConfig } from "../engine/types";
 import { isSupportRecruit } from "../engine/genPool";
 import { sameUnit } from "../engine/twins";
+import { ORIGINS, originOf } from "../engine/unitMarks";
 import { colorClass } from "./TeamEditor";
 import { UnitThumb } from "./UnitThumb";
 import "./tierList.css";
@@ -44,15 +45,6 @@ const SHOWN = SIDES.filter(([s]) => s !== "assault");
  */
 const UNITS_AS_OF = "2026-12-23";
 const fmtDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-/**
- * A unit's origin group. A 5★ form of a 6★ unit (OPTC-DB evolutions) is its 6★ form's group (user 2026-12-23: the 5★
- * forms of Rumble Legends came out as Rumble RR; they're legends, and get no key or Limit Break until evolved).
- */
-function originOf(db: UnitDb, r: UnitRecord): KeyGroup {
-  const six = r.sixStarForm != null ? db.byId.get(r.sixStarForm) : undefined;
-  return six?.keyGroup ?? r.keyGroup;
-}
 
 /** A 5★ form of a 6★ unit, or a 6★ form of a 6+ unit (the evolved form is in Rumble too). */
 const preEvolution = (db: UnitDb, r: UnitRecord) =>
@@ -94,15 +86,6 @@ const STYLES: RumbleType[] = ["ATK", "DEF", "SPT", "DBF", "RCV", "BAL"];
  * origins ... use the same borders as rumble keys use"); every unit is in exactly one. Short names on the buttons, the
  * full ones on hover.
  */
-const ORIGINS: { g: KeyGroup; short: string; full: string }[] = [
-  { g: "super", short: "Super Sugo", full: "Super Sugo-Fest exclusives" },
-  { g: "anni", short: "Anniversary", full: "Anniversary legends" },
-  { g: "rumbleLegend", short: "Rumble Legend", full: "Rumble Legends: legends from the Rumble Sugo-Fests" },
-  { g: "legend", short: "EOM Legend", full: "End-of-month (EOM) legends" },
-  { g: "tmKizuna", short: "TM / Kizuna", full: "Treasure Map (TM) and Kizuna Clash units" },
-  { g: "rumbleRR", short: "Rumble RR", full: "Rumble rare recruits (RR)" },
-  { g: "rr", short: "RR / F2P", full: "Rare recruits (RR) and free-to-play (F2P) units" },
-];
 const RELY: Record<"key" | "some" | "easy", string> = { key: "Hard to replace", some: "Some subs", easy: "Easy to swap" };
 
 /** The game's support-only characters (bench fillers): interchangeable, so they show as one. */

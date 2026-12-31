@@ -41,6 +41,7 @@ score = (damage score + life score) x every modifier that applies
 
 - **Damage score:** all damage dealt to the bosses (at the max level, also past 0 HP).
 - **Life score:** the HP left on your units. A bench unit that never came in counts its full HP; a KO'd unit counts 0.
+  At the max Assault level each HP is worth {{m:2.9}} points; below it, 1 (not measured).
 - **Modifiers**, multiplied together:
 
 | Modifier | Value |
@@ -50,7 +51,7 @@ score = (damage score + life score) x every modifier that applies
 | Trusty characters you own | per character, from the season {{g:x1.15 to x1.65}}; each one you own multiplies (two x1.4 = x1.96) |
 | OPTC level | {{g:x1.05 to x1.40}} by your account's OPTC level (not your Pirate Level): x1.05 from level 58, x1.10 from 61, x1.15 from 73, x1.20 from 85, x1.40 from 97 (x1.4 by default). **Not shown on the results screen.** |
 
-With these, the score matches the game's results screens exactly for the eight results checked (two accounts:
+With these, the score matches the game's results screens exactly for the 13 results checked (two accounts:
 x1.40 and x1.15 OPTC level bonus). The defeat bonus's
 steps are fitted to two timed results, so they may be a little off. The multipliers come from what you pick:
 the boss team you load (its Assault Lv), the trusty characters you tick (the box ticks them when you pick a season),
