@@ -24,13 +24,13 @@ They are built in four steps.
    no Rumble special get no multiplier.
 4. **Rumble key** (below).
 
-Stats are shown rounded up. In battle each stat is a whole number: the exact value rounded to the nearest, which is
-what reproduces the damage numbers in recordings of gameplay.
+Every stat is a whole number, {{g:rounded up}} after step 3 and again after the key. The exact damage numbers in
+recordings of gameplay come out this way.
 
 ## DEF and SPD
 
 DEF and SPD are **fixed per unit**: level, Limit Break, cotton candy and sockets don't change them. Only the Rumble
-key and buffs do.
+key and buffs do. However many debuffs, DEF never falls below {{g:1}}.
 
 ## Cotton candy
 
@@ -47,7 +47,8 @@ up to level 5 each; some units unlock extra socket slots along their Limit Break
 
 A unit at level 120 (a few units: 99) can take a Rumble key. It multiplies the unit's stats, shortens its special's
 charge time, and makes it take less damage from, and deal more damage to, **one color or class pair** (the one the
-key names). Against everyone else it changes no damage.
+key names). Against everyone else it changes no damage. The charge time is rounded down to whole seconds: 32 s with
+-10% is 28 s.
 
 | Key tier | HP | ATK | RCV | DEF | SPD | Charge time | Damage taken | Damage dealt |
 |---|---|---|---|---|---|---|---|---|

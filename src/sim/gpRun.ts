@@ -104,16 +104,18 @@ export function mergeGpStats(a: GpRunStats | undefined, b: GpRunStats | undefine
 function carryOut(r: SimResult, side: "atk" | "def", prev: Carry): Carry {
   const g = r.gp?.[side];
   if (!g || !g.need) return prev;
+  if (g.byClock) return { pct: 0, uses: Math.max(0, g.uses - g.launches.length) };
   const last = g.trace.at(-1)?.[1] ?? 0;
   return { pct: Math.max(0, Math.min(100, (last / g.need) * 100)), uses: Math.max(0, g.uses - g.launches.length) };
 }
 
-/** Plays one match from a state. */
-function playMatch(db: Db, setup: GpRunSetup, rules: GlobalRule[], seed: number, atk: TeamConfig, def: TeamConfig, st: State, launch?: GpAt): { won: boolean; out: State; launched: boolean; r: SimResult } {
+/** Plays one match from a state. `at`: which match, and your wins less theirs so far (the opponent launches its special
+ *  as the game's does, unless its team has a plan: GpLaunch "game"). */
+function playMatch(db: Db, setup: GpRunSetup, rules: GlobalRule[], seed: number, atk: TeamConfig, def: TeamConfig, st: State, at: { no: number; ahead: number }, launch?: GpAt): { won: boolean; out: State; launched: boolean; r: SimResult } {
   const team = launch === undefined ? atk : { ...atk, gpLaunch: launch };
   const r = simulateBattle(db, team, def, {
     seed, rules, recordEvents: false, recordDraws: false, mode: "gp",
-    gp: { season: setup.gp.season, atk: { startPct: st.atk.pct, ...(st.atk.uses != null ? { usesLeft: st.atk.uses } : {}) }, def: { startPct: st.def.pct, ...(st.def.uses != null ? { usesLeft: st.def.uses } : {}) } },
+    gp: { season: setup.gp.season, atk: { startPct: st.atk.pct, ...(st.atk.uses != null ? { usesLeft: st.atk.uses } : {}) }, def: { launch: { mode: "game", no: at.no, ahead: 0 - at.ahead }, startPct: st.def.pct, ...(st.def.uses != null ? { usesLeft: st.def.uses } : {}) } },
   });
   return { won: r.winner === "atk", out: { atk: carryOut(r, "atk", st.atk), def: carryOut(r, "def", st.def) }, launched: !!r.gp?.atk?.launches.length, r };
 }
@@ -131,7 +133,7 @@ export function simulateGpRuns(db: Db, setup: GpRunSetup, rules: GlobalRule[], b
       x.n++;
       let st = st0, w = 0;
       for (let k = setup.tail.from; k < setup.atk.length; k++) {
-        const m = playMatch(db, setup, rules, baseSeed + 3 * i + k, setup.atk[k]!, setup.def[k]!, st);
+        const m = playMatch(db, setup, rules, baseSeed + 3 * i + k, setup.atk[k]!, setup.def[k]!, st, { no: k, ahead: 2 * w - (k - setup.tail.from) });
         x.sims++;
         if (m.won) { w++; x.wins[k]!++; }
         st = m.out;
@@ -145,13 +147,13 @@ export function simulateGpRuns(db: Db, setup: GpRunSetup, rules: GlobalRule[], b
     x.n++;
     for (const f of firsts) {
       const rest = [0, 1, 2].filter((t) => t !== f);
-      const m1 = playMatch(db, setup, rules, seed(0), setup.atk[f]!, setup.def[0]!, st0);
+      const m1 = playMatch(db, setup, rules, seed(0), setup.atk[f]!, setup.def[0]!, st0, { no: 0, ahead: 0 });
       x.sims++;
       const tails = orders === "fixed" && f === 0 ? [rest] : [rest, [rest[1]!, rest[0]!]];
       const gpWon: boolean[] = [];
       tails.forEach((tail, o) => {
-        const m2 = playMatch(db, setup, rules, seed(1), setup.atk[tail[0]!]!, setup.def[1]!, m1.out);
-        const m3 = playMatch(db, setup, rules, seed(2), setup.atk[tail[1]!]!, setup.def[2]!, m2.out);
+        const m2 = playMatch(db, setup, rules, seed(1), setup.atk[tail[0]!]!, setup.def[1]!, m1.out, { no: 1, ahead: m1.won ? 1 : -1 });
+        const m3 = playMatch(db, setup, rules, seed(2), setup.atk[tail[1]!]!, setup.def[2]!, m2.out, { no: 2, ahead: (m1.won ? 1 : -1) + (m2.won ? 1 : -1) });
         x.sims += 2;
         const w = Number(m1.won) + Number(m2.won) + Number(m3.won);
         gpWon.push(w >= 2);
@@ -172,7 +174,7 @@ export function simulateGpRuns(db: Db, setup: GpRunSetup, rules: GlobalRule[], b
           if (x.noSpecialWins) {
             const order = [0, ...tail];
             ins.forEach((s, k) => {
-              const n = playMatch(db, setup, rules, seed(k), setup.atk[order[k]!]!, setup.def[k]!, s, "never");
+              const n = playMatch(db, setup, rules, seed(k), setup.atk[order[k]!]!, setup.def[k]!, s, { no: k, ahead: (k > 0 ? (m1.won ? 1 : -1) : 0) + (k > 1 ? (m2.won ? 1 : -1) : 0) }, "never");
               x.sims++;
               if (n.won) x.noSpecialWins![k]!++;
             });

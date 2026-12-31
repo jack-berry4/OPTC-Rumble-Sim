@@ -217,18 +217,26 @@ export function withDefaults(rec: UnitRecord, m: MemberConfig, maxCc?: Cc) {
  */
 export function statsAtLevel(rec: UnitRecord, level: number) {
   if (rec.maxLevel >= 99 && level > rec.maxLevel) {
-    const k = 1 + 0.5 * (1 - (150 - Math.min(150, level)) / 51);
-    return { hp: Math.floor(rec.stats.hp * k), atk: Math.floor(rec.stats.atk * k), rcv: Math.floor(rec.stats.rcv * k) };
+    const by = Math.min(51, level - rec.maxLevel), table = rec.game?.llb;
+    const at = (i: number, max: number) => {
+      // the game's own stats at each LLB step where the formula misses them; between two steps in a straight line
+      const n = table ? LLB_EXTRA_LEVELS.findIndex((x) => x >= by) : 0;
+      if (!table || n < 1) return Math.floor(max * (1 + (0.5 * by) / 51));
+      const lo = LLB_EXTRA_LEVELS[n - 1]!, hi = LLB_EXTRA_LEVELS[n]!, a = n > 1 ? table[n - 2]![i]! : max, b = table[n - 1]![i]!;
+      return Math.floor(a + ((b - a) * (by - lo)) / (hi - lo) + 1e-9);
+    };
+    return { hp: at(0, rec.stats.hp), atk: at(1, rec.stats.atk), rcv: at(2, rec.stats.rcv) };
   }
   const span = rec.maxLevel - 1;
   // the growth curve: one for all stats, or one per stat [HP, ATK, RCV] (a few OPTC-DB units, e.g. Lao G.; taking the
   // list as one number made their HP NaN: unkillable in the simulator)
   const g = (i: number) => (Array.isArray(rec.growth) ? rec.growth[i] : rec.growth) || 1;
   const f = (i: number) => (span > 0 ? Math.pow((clamp(level, 1, rec.maxLevel) - 1) / span, g(i)) : 1);
-  // Stats never go below 0 (e.g. Pacifista RCV is negative at low level in OPTC-DB but shows 0 in game).
   // The game's level stats are whole numbers, rounded DOWN (MEASURED: 5 Pacifistas below max level, e.g. PX-4 lv 19
   // curve 2,002.35 HP -> 2,002 in game; rounding up would be 1 off on all 5). Rumble stats built on them stay unrounded.
-  const at = (min: number, max: number, i: number) => Math.max(0, Math.floor(min + (max - min) * f(i)));
+  // A few units' RCV is below 0: it stays so here and stops at 0 in displayedStats, after Limit Break and cotton candy
+  // [C game code 2026-12-31].
+  const at = (min: number, max: number, i: number) => Math.trunc(min + (max - min) * f(i));
   return {
     hp: at(rec.minStats.hp, rec.stats.hp, 0),
     atk: at(rec.minStats.atk, rec.stats.atk, 1),
@@ -243,9 +251,9 @@ export function displayedStats(rec: UnitRecord, m: MemberConfig, maxCc?: Cc) {
   const base = statsAtLevel(rec, d.level);
   const [lhp, latk, lrcv] = (d.lbNodes > 0 && rec.lb?.steps[d.lbNodes - 1]) || [0, 0, 0];
   return {
-    hp: base.hp + lhp + 5 * d.cc.hp,
-    atk: base.atk + latk + 2 * d.cc.atk,
-    rcv: base.rcv + lrcv + d.cc.rcv,
+    hp: Math.max(0, base.hp + lhp + 5 * d.cc.hp),
+    atk: Math.max(0, base.atk + latk + 2 * d.cc.atk),
+    rcv: Math.max(0, base.rcv + lrcv + d.cc.rcv),
   };
 }
 
@@ -254,6 +262,22 @@ export function keyBonusFor(rec: UnitRecord, m: MemberConfig): KeyBonus | undefi
   const d = withDefaults(rec, m);
   return d.rumbleKey && d.keyTier ? d.keyTier.bonus : undefined;
 }
+
+/**
+ * A member's special charge time in seconds, as the battle uses it: at its special level and LLB, with a
+ * special customization's own time, cut by its Rumble key and rounded down [C game code 2026-12-30]. `noKey` is the time without the key. Undefined without a special.
+ */
+export function chargeTimeFor(rec: UnitRecord, m: MemberConfig): { seconds: number; noKey: number } | undefined {
+  const sps = kitFor(rec, m).specials;
+  const sp = sps[clamp(m.specialLevel ?? 10, 1, sps.length) - 1];
+  if (!sp) return undefined;
+  const noKey = m.illegal && m.specialCt != null ? m.specialCt : sp.cooldown;
+  return { seconds: keyedCharge(noKey, keyBonusFor(rec, m)), noKey };
+}
+/** A special's charge time with a Rumble key: whole seconds, rounded down (25 x 0.9 = 22) [C game code 2026-12-30]. */
+export const keyedCharge = (cooldown: number, key?: KeyBonus) => (key?.ct ? Math.floor(cooldown * (1 - key.ct) + 1e-6) : cooldown);
+/** Seconds with at most one decimal: 27, 22.5. */
+export const fmtSeconds = (s: number) => String(Math.round(s * 10 + 1e-6) / 10);
 
 /**
  * Rumble base HP/ATK/RCV from the stats shown on the character screen (SHEET, confirmed current):
@@ -296,6 +320,22 @@ export function rumbleStats(rec: UnitRecord, m: MemberConfig, maxCc?: Cc) {
   return { hp: s.hp * (1 + key.hp), atk: s.atk * (1 + key.atk), rcv: s.rcv * (1 + key.rcv) };
 }
 
+/**
+ * The whole-number stats a unit fights with, as the game works them out [C game code 2026-12-30; run 9's video numbers,
+ * 16,674 / 17,218 / 7,774 / 21,464, need exactly these]: the shown stat with its potentials and sockets rounded UP (in
+ * 32-bit floats), then the Rumble key's part rounded UP again. Typed-in stats stay as typed.
+ */
+export function battleStats(rec: UnitRecord, m: MemberConfig, maxCc?: Cc) {
+  const ds = rumbleDefSpd(rec, m), whole = (v: number) => Math.ceil(v - 1e-9);
+  if (m.exact) return { hp: Math.round(m.exact.hp), atk: Math.round(m.exact.atk), rcv: Math.round(m.exact.rcv), def: Math.round(ds.def), spd: Math.round(ds.spd) };
+  const plain = rumbleStats(rec, { ...m, rumbleKey: false }, maxCc), shown = displayedStats(rec, m, maxCc), key = keyBonusFor(rec, m);
+  const one = (k: "hp" | "atk" | "rcv") => {
+    const up = shown[k] > 0 ? Math.ceil(Math.fround(Math.fround(plain[k] / shown[k]) * shown[k])) : 0;
+    return whole(up * (1 + (key?.[k] ?? 0)));
+  };
+  return { hp: one("hp"), atk: one("atk"), rcv: one("rcv"), def: whole(ds.def), spd: whole(ds.spd) };
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /**
@@ -318,6 +358,8 @@ export function kitFor(rec: UnitRecord, m: MemberConfig): ResolvedRumbleKit {
     resilience: rs ? llb.resilience : rec.kit.resilience,
     specials: sp ? llb.specials : rec.kit.specials,
     superSpecial: ss && llb.superSpecial ? llb.superSpecial : rec.kit.superSpecial,
+    // the GP leader's ability, special and its condition switch with the ability (all 7 such units; game data 2026-12-31)
+    ...(ab ? { gpAbilities: llb.gpAbilities, gpSpecials: llb.gpSpecials, gpConditions: llb.gpConditions } : {}),
   };
 }
 
@@ -337,14 +379,18 @@ export function llbPartsActive(rec: UnitRecord, m: MemberConfig) {
 /** How a stat is shown: always rounded up (calculations keep the unrounded value). Ignores float noise. */
 export const statUp = (v: number) => Math.ceil(v - 1e-6) || 0; // "|| 0": no -0
 
-/** DEF and SPD: fixed per unit, raised by a Rumble key; typed-in stats override them. */
+/**
+ * DEF and SPD: fixed per unit, raised by a Rumble key; typed-in stats override them. The game multiplies in 32-bit
+ * floats before rounding up, so 185 x 1.2 is 223 there, not 222 [C game code 2026-12-31]: those come out one higher here.
+ */
 export function rumbleDefSpd(rec: UnitRecord, m: MemberConfig) {
   const key = keyBonusFor(rec, m);
   const ex = m.exact;
-  return {
-    def: ex?.def ?? rec.stats.def * (1 + (key?.def ?? 0)),
-    spd: ex?.spd ?? rec.stats.spd * (1 + (key?.spd ?? 0)),
+  const up = (v: number, k: number) => {
+    const plain = v * (1 + k), game = Math.ceil(Math.fround(Math.fround(1 + k) * Math.fround(v)));
+    return k && game > Math.ceil(plain - 1e-6) ? game : plain;
   };
+  return { def: ex?.def ?? up(rec.stats.def, key?.def ?? 0), spd: ex?.spd ?? up(rec.stats.spd, key?.spd ?? 0) };
 }
 
 /** Socket slots at a Limit Break progress: the unit's own slots plus any unlocked by Limit Break nodes. */

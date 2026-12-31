@@ -12,7 +12,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { UnitDb } from "../data/buildDb";
 import type { KeyGroup, RumbleType, UnitRecord } from "../data/schema";
 import { META, newerThanMeta, type MetaSide } from "../engine/meta";
-import { TIERS, tierList, type Tier, type TierUnit } from "../engine/metaTiers";
+import { TIERS, tierList, type Tier, type TierUnit, FROM_OLDER_RULES } from "../engine/metaTiers";
 import { synergy } from "../engine/synergy";
 import { boxValue } from "../engine/boxValue";
 import { lowBuild } from "../engine/lowBuilds";
@@ -210,14 +210,14 @@ export function TierList(props: { db: UnitDb; side?: MetaSide; saved?: SavedTeam
           <button className="icon" title="Close" onClick={props.onClose}>✕</button>
         </div>
         <p className="muted small tl-intro">
-          Based on many simulated battles, played with the same battle engine the site uses.{" "}
+          {FROM_OLDER_RULES ? "Based on many simulated battles." : "Based on many simulated battles, played with the same battle engine the site uses."}{" "}
           <b>It may not reflect the real game or your own experience.</b>{" "}
           {side === "assault"
             ? <>Units are ranked by how often they show up in the best teams the simulator found against the bosses. </>
             : <>Units are ranked by how often they show up in the strongest teams and how much they improve a typical account's best team, whichever is higher. </>}
           <span className="no-touch">Hover or click a unit for more.</span><span className="touch-only">Tap a unit for more.</span>
         </p>
-        <p className="small tl-date">Units included: <b>up to {fmtDay(UNITS_AS_OF > META.dataUpTo ? UNITS_AS_OF : META.dataUpTo)}</b></p>
+        <p className="small tl-date">Units included: <b>up to {fmtDay(UNITS_AS_OF > META.dataUpTo ? UNITS_AS_OF : META.dataUpTo)}</b>{FROM_OLDER_RULES && <span className="muted"> · Made before the latest battle rule update: units may move once the list is redone.</span>}</p>
         <div className="tl-filters">
           <div className="seg small">
             <button className={!origin ? "on" : undefined} onClick={() => setOrigin("")}>All</button>

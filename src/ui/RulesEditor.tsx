@@ -97,9 +97,17 @@ export function RulesEditor(props: { db: UnitDb; rules: GlobalRule[]; onChange: 
                     onChange={(t) => set(i, { ...r, target: { by: "tag", value: t[0] ?? "", ...(t.length > 1 ? { also: t.slice(1) } : {}) } })}
                   />
                 ) : r.target.by !== "all" && (
-                  <select value={r.target.value} onChange={(e) => set(i, { ...r, target: { ...r.target, value: e.target.value } })}>
-                    {options(r.target.by).map((o) => <option key={o} value={o}>{o}</option>)}
-                  </select>
+                  <>
+                    <select value={r.target.value} onChange={(e) => set(i, { ...r, target: { ...r.target, value: e.target.value } })}>
+                      {options(r.target.by).map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                    {/* a game rule for two classes: a unit with either gets it once */}
+                    {r.target.by === "class" && r.target.also?.map((c, k) => (
+                      <select key={k} value={c} aria-label="or this class" onChange={(e) => set(i, { ...r, target: { ...r.target, also: r.target.also!.map((x, j) => (j === k ? e.target.value : x)) } })}>
+                        {options("class").map((o) => <option key={o} value={o}>{`or ${o}`}</option>)}
+                      </select>
+                    ))}
+                  </>
                 )}
               </td>
               <td>

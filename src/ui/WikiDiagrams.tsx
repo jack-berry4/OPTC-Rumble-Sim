@@ -2,30 +2,18 @@
  * The wiki's small drawings, named in the pages as `::diagram <name>`. Plain SVG in the site's colors (CSS variables),
  * sized to read at phone width.
  */
-import { GRID_ORIGIN, GRID_U, GRID_W, FIELD_CENTER, RADIAL_TILES } from "../engine/grid";
-
-const START = {
-  atk: [[1, -1], [2, -1], [3, -1], [2, 0], [0, 0]],
-  def: [[3, -1], [2, -1], [1, -1], [0, 0], [2, 0]],
-} as const;
-
-/** A tile's center in game px (src/engine/grid.ts): the enemy's grid is yours turned half a circle. */
-function tile(side: "atk" | "def", i: number, j: number) {
-  const x = GRID_ORIGIN.x + i * GRID_U.x + j * GRID_W.x;
-  const y = GRID_ORIGIN.y + i * GRID_U.y + j * GRID_W.y;
-  return side === "atk" ? { x, y } : { x: 2 * FIELD_CENTER.x - x, y: 2 * FIELD_CENTER.y - y };
-}
+import { cellPos, inField, inRange, rangeDist, START_CELLS } from "../sim/field";
 
 /** Starting tiles of both teams. */
 function Formation() {
-  // game px 100..980 x 540..790, scaled to a 360-wide drawing
-  const x0 = 110, y0 = 545, k = 360 / 860;
+  // replay px, scaled to a 360-wide drawing
+  const x0 = 110, y0 = 560, k = 360 / 860;
   const P = (p: { x: number; y: number }) => ({ x: (p.x - x0) * k, y: (p.y - y0) * k + 18 });
   return (
-    <svg viewBox="0 0 360 128" role="img" aria-label="Starting tiles: your slots 1 to 5 on the left, the opponent's mirrored on the right">
+    <svg viewBox="0 0 360 128" role="img" aria-label="Starting tiles: your slots 1 to 5 on the left, the opponent's on the right">
       <line x1={180} x2={180} y1={22} y2={108} className="wd-grid" strokeDasharray="3 3" />
-      {(["atk", "def"] as const).map((side) => START[side].map(([i, j], s) => {
-        const p = P(tile(side, i, j));
+      {(["atk", "def"] as const).map((side) => START_CELLS[side].map((c, s) => {
+        const p = P(cellPos(c));
         return (
           <g key={side + s}>
             <circle cx={p.x} cy={p.y} r={10} className={side === "atk" ? "wd-atk" : "wd-def"} />
@@ -107,37 +95,33 @@ function DefCurve() {
   );
 }
 
-/** The radial special ranges, drawn around the special's target at the same scale as a tile. */
+/** Who the radial ranges reach, as tiles around the unit that uses the special (damage parts). */
 function Ranges() {
-  const cx = 180, cy = 112, k = 30; // 1 tile = 30 drawing px
-  const rings = [
-    { n: "small", r: RADIAL_TILES.small, cls: "wd-ring wd-ring1" },
-    { n: "medium", r: RADIAL_TILES.medium, cls: "wd-ring wd-ring2" },
-    { n: "large", r: RADIAL_TILES.large, cls: "wd-ring wd-ring3" },
-  ];
+  const me = { i: 7, j: 3 }, k = 0.33, o = cellPos(me);
+  const P = (c: { i: number; j: number }) => { const p = cellPos(c); return { x: 180 + (p.x - o.x) * k, y: 78 + (p.y - o.y) * k }; };
+  const cells = Array.from({ length: 14 * 6 }, (_, n) => ({ i: 1 + (n % 14), j: 1 + Math.floor(n / 14) })).filter((c) => inField(c) && rangeDist(o, cellPos(c)) < 4.6);
+  const size = (c: { i: number; j: number }) => (["small", "medium", "large"] as const).findIndex((z) => inRange("atk", o, cellPos(c), "radial", z, 1.2));
   return (
-    <svg viewBox="0 0 360 232" role="img" aria-label="Radial special ranges around the target: small 1.2 tiles, medium 2.3 tiles, large 3.6 tiles">
-      {[...rings].reverse().map((g) => <circle key={g.n} cx={cx} cy={cy} r={g.r * k} className={g.cls} />)}
-      {rings.map((g, n) => (
-        <g key={g.n}>
-          <line x1={cx} y1={cy} x2={cx + g.r * k * 0.7071} y2={cy - g.r * k * 0.7071} className="wd-tick" strokeDasharray="2 2" />
-          <text x={cx + g.r * k * 0.7071 + 3} y={cy - g.r * k * 0.7071 + (n ? 0 : 10)} className="wd-small">{g.n} {g.r}</text>
-        </g>
-      ))}
-      <circle cx={cx} cy={cy} r={9} className="wd-def" />
-      <text x={cx} y={cy + 4} textAnchor="middle" className="wd-num">T</text>
-      <line x1={8} x2={8 + k} y1={222} y2={222} className="wd-axis" />
-      <text x={8 + k + 6} y={225} className="wd-small">= 1 tile</text>
-      <text x={8} y={12} className="wd-label">T = the special's target</text>
-      <text x={352} y={225} textAnchor="end" className="wd-small">radius in tiles</text>
+    <svg viewBox="0 0 360 192" role="img" aria-label="Tiles a radial special's damage reaches around its user: small the nearest ones, medium and large more">
+      {cells.map((c) => {
+        const p = P(c), n = size(c), self = c.i === me.i && c.j === me.j;
+        return (
+          <g key={`${c.i}-${c.j}`}>
+            <circle cx={p.x} cy={p.y} r={self ? 9 : 7.5} className={self ? "wd-atk" : n < 0 ? "wd-ghost" : `wd-ring wd-ring${n + 1}`} />
+            <text x={p.x} y={p.y + 4} textAnchor="middle" className={self ? "wd-num" : "wd-small"}>{self ? "U" : n < 0 ? "" : "SML"[n]}</text>
+          </g>
+        );
+      })}
+      <text x={8} y={172} className="wd-small">U = the unit using it. Its damage reaches S with any size,</text>
+      <text x={8} y={186} className="wd-small">M with medium or large, L with large only.</text>
     </svg>
   );
 }
 
-/** Knock-back: the target lands one tile straight back. Schematic. */
+/** Knock-back: the target lands two columns straight back. Schematic. */
 function Knockback() {
   return (
-    <svg viewBox="0 0 360 110" role="img" aria-label="A knocked-back unit lands one tile straight back and stays stopped for 40 ticks from the hit">
+    <svg viewBox="0 0 360 110" role="img" aria-label="A knocked-back unit lands two columns straight back and stays stopped for 28 ticks from the last hit">
       <defs>
         <marker id="wd-head2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" className="wd-headfill" />
@@ -151,8 +135,8 @@ function Knockback() {
       <text x={90} y={42} textAnchor="middle" className="wd-small">hit</text>
       <circle cx={240} cy={50} r={11} className="wd-ghost" />
       <path d="M 154 50 L 224 50" className="wd-arrow" markerEnd="url(#wd-head2)" />
-      <text x={240} y={80} textAnchor="middle" className="wd-label">1 tile straight back</text>
-      <text x={240} y={93} textAnchor="middle" className="wd-small">stopped 40 ticks from the hit</text>
+      <text x={240} y={80} textAnchor="middle" className="wd-label">2 columns straight back</text>
+      <text x={240} y={93} textAnchor="middle" className="wd-small">stopped 28 ticks from the last hit</text>
       <text x={8} y={84} className="wd-small">A = attacker, T = target</text>
       <text x={8} y={97} className="wd-small">dashed = where T lands</text>
     </svg>

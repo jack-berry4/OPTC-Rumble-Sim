@@ -7,9 +7,9 @@ import type { UnitRecord } from "../data/schema";
 import type { UnitDb } from "../data/unitDb";
 import { placementProblem, shortName, TEAM_COST_LIMIT, teamCost, validateTeam } from "../engine/team";
 import {
-  accountMaxCc, applyPreset, canLimitBreak, displayedStats, hasLbExpansion, keyAllowedAt, kitFor, lbMaxNodes,
+  accountMaxCc, applyPreset, canLimitBreak, chargeTimeFor, displayedStats, fmtSeconds, hasLbExpansion, keyAllowedAt, kitFor, lbMaxNodes,
   legalize, legalizeChanges, llbPartsActive, llbUpgradesText, statUp, MAX_CC, MAX_CC_TOTAL, MAX_LEVEL_LLB, MAX_POTENTIAL_LEVELS, POTENTIAL_MAX_LEVEL, SOCKET_MAX_LEVEL, LLB_EXTRA_LEVELS,
-  maxLevelFor, memberCost, RUMBLE_KEY_MIN_LEVEL, rumbleDefSpd, rumbleStats, withDefaults, type Cc, type AdvancedPreset, type KeyTier, type PresetDef,
+  maxLevelFor, memberCost, RUMBLE_KEY_MIN_LEVEL, battleStats, withDefaults, type Cc, type AdvancedPreset, type KeyTier, type PresetDef,
 } from "../engine/stats";
 import type { MemberConfig, TeamConfig } from "../engine/types";
 import { BOSS_TEAM_MAX } from "../engine/boss";
@@ -17,6 +17,7 @@ import { boxEdit, sameBuild } from "../engine/buildGroups";
 import { LegalBadge } from "./TeamLibrary";
 import { UnitThumb } from "./UnitThumb";
 import { Typed } from "./Typed";
+import { ChargeTime } from "./ChargeTime";
 import { commonValue, ControlRow, range, Segmented, Stepper, useSegments } from "./controls";
 import { llbOptions } from "./controls/llb";
 
@@ -531,10 +532,10 @@ export function UnitSettings(props: {
   const custom = !!member.illegal;
   const d = withDefaults(unit, member, team.maxCc);
   const set = (patch: Partial<MemberConfig>) => onChange({ ...member, ...patch });
-  const stats = { ...rumbleStats(unit, member, team.maxCc), ...rumbleDefSpd(unit, member) };
+  const stats = battleStats(unit, member, team.maxCc);
   // What the stats go back to when typed-in stats are switched off
   const noExact = { ...member, exact: undefined };
-  const calc = { ...rumbleStats(unit, noExact, team.maxCc), ...rumbleDefSpd(unit, noExact) };
+  const calc = battleStats(unit, noExact, team.maxCc);
   const calcText = `HP ${statUp(calc.hp).toLocaleString()} / ATK ${statUp(calc.atk).toLocaleString()} / RCV ${statUp(calc.rcv).toLocaleString()} / DEF ${statUp(calc.def)} / SPD ${statUp(calc.spd)}`;
   const shown = displayedStats(unit, member, team.maxCc);
   // typed-in stats: an illegal unit's, or a legal one's from the import's check (user 2026-12-12)
@@ -554,6 +555,7 @@ export function UnitSettings(props: {
     </label>
   );
   const llbParts = llbPartsActive(unit, member);
+  const charge = chargeTimeFor(unit, member);
   // The website's own wording when it has the unit (scripts/import-rumble-text.ts); otherwise our port of its filters.
   const site = useSiteText(unit.id);
   const pick = <T,>(base: T | undefined, llb: T | undefined, isLlb: boolean) => (isLlb && llb !== undefined ? llb : base);
@@ -786,7 +788,7 @@ export function UnitSettings(props: {
           {kit.specials.length > 0 && (
             <details className="mini kit-text">
               <summary title="The Rumble special at this level and the current LLB">
-                Special text <span className="muted">lv {d.specialLevel}{llbParts.includes("special") ? " · LLB" : ""} · CT {kit.specials[d.specialLevel - 1]?.cooldown ?? "?"}s</span>
+                Special text <span className="muted">lv {d.specialLevel}{llbParts.includes("special") ? " · LLB" : ""} · <ChargeTime unit={unit} member={member} /></span>
               </summary>
               <ul className="kit-lines">
                 {(siteSpecial ?? effectLines(kit.specials[d.specialLevel - 1]?.effects ?? [])).map((t, i) => <li key={i}><Typed text={t} /></li>)}
@@ -871,7 +873,7 @@ export function UnitSettings(props: {
                   min={1}
                   max={999}
                   noMax
-                  title={`Its Rumble special's charge time in seconds, at any special level (the game's at level ${d.specialLevel}: ${kit.specials[d.specialLevel - 1]?.cooldown ?? "?"}s)`}
+                  title={`Its Rumble special's charge time in seconds, at any special level (the game's at level ${d.specialLevel}: ${kit.specials[d.specialLevel - 1]?.cooldown ?? "?"}s)${charge && charge.seconds !== charge.noKey ? `. This is without the Rumble key; with it: ${fmtSeconds(charge.seconds)}s` : ""}`}
                   onChange={(v) => set({ specialCt: v })}
                 />
               )}

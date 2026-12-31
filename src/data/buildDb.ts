@@ -1,4 +1,5 @@
-import { KIT_PATCHES } from "./patches";
+import { BASE_PATCHES, KIT_PATCHES, LLB_PATCHES, NO_LLB_KIT, patchedTags, patchTarget } from "./patches";
+import { wholeSeconds } from "./wholeSeconds";
 import { isSupportOnly } from "./supportOnly";
 import { expandReferences, resolveRumbleUnit } from "./resolve";
 import type { Color, GameUnitData, KeyGroup, KnownUnitData, RawRumbleUnit, UnitClass, UnitRecord } from "./schema";
@@ -19,6 +20,8 @@ export interface CustomUnitFile {
   ownFamilies?: string[];
   /** Crew / race / arc tags, e.g. "Straw Hat Pirates". */
   tags?: string[];
+  /** Release date (YYYY-MM-DD) of a unit without the game's data (lab runs: scripts/meta/runData.ts). */
+  released?: string;
   /** Other names to search by (OPTC-DB aliases.js), e.g. "Aokiji". */
   aliases?: string[];
   /** 5★ units: the 6★ unit this one evolves into (UnitRecord.sixStarForm). */
@@ -81,10 +84,15 @@ export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: C
   raws.forEach((raw) => {
     const { meta, source } = entries.get(raw.id)!;
     if (!raw.stats) return; // no Rumble data
-    const { kit, llbKit } = resolveRumbleUnit(raw);
+    const { kit, llbKit: llbRaw } = resolveRumbleUnit(raw);
+    const llbKit = NO_LLB_KIT.has(raw.id) ? undefined : llbRaw;
     // corrections from the game (src/data/patches.ts)
     KIT_PATCHES[raw.id]?.(kit);
-    if (llbKit) KIT_PATCHES[raw.id]?.(llbKit);
+    BASE_PATCHES[raw.id]?.(kit);
+    patchTarget(raw.id, kit);
+    if (llbKit) { KIT_PATCHES[raw.id]?.(llbKit); LLB_PATCHES[raw.id]?.(llbKit); }
+    wholeSeconds(raw.id, kit, false);
+    if (llbKit) wholeSeconds(raw.id, llbKit, true);
     const gameCds = opts.gameCooldowns === false ? undefined : meta.game?.special?.cooldowns;
     if (gameCds?.length === kit.specials.length) kit.specials.forEach((sp, i) => { if (gameCds[i]! > 0) sp.cooldown = gameCds[i]!; });
     all.push({
@@ -95,19 +103,21 @@ export function buildUnitDb(importedUnits: ImportedFile["units"], customUnits: C
       stars: meta.stars ?? "",
       families: meta.families ?? [],
       ...(meta.ownFamilies ? { ownFamilies: meta.ownFamilies } : {}),
-      tags: meta.tags ?? [],
+      tags: patchedTags(meta.id, meta.tags ?? []),
       ...(meta.aliases?.length ? { aliases: meta.aliases } : {}),
       ...(meta.sixStarForm ? { sixStarForm: meta.sixStarForm } : {}),
       ...(meta.plusForm ? { plusForm: meta.plusForm } : {}),
       minStats: meta.minStats ?? { hp: meta.hp, atk: meta.atk, rcv: meta.rcv },
       maxLevel: meta.maxLevel && meta.maxLevel > 0 ? meta.maxLevel : 1,
       growth: meta.growth ?? 1,
-      lb: meta.lb ? { ...meta.lb, potentials: meta.lb.potentials ?? [], socketNodes: meta.lb.socketNodes ?? [] } : undefined,
+      // the game's own Limit Break nodes where they differ from OPTC-DB's
+      lb: meta.game?.lb ?? (meta.lb ? { ...meta.lb, potentials: meta.lb.potentials ?? [], socketNodes: meta.lb.socketNodes ?? [] } : undefined),
       sockets: meta.sockets ?? 0,
       specialLevels: Math.max(1, meta.specialLevels ?? 1),
       keyGroup: meta.keyGroup ?? (parseFloat(String(meta.stars)) >= 6 ? "legend" : "rr"),
       ...(meta.farmable ? { farmable: true } : {}),
       ...((meta as CustomUnitFile).preview ? { preview: (meta as CustomUnitFile).preview } : {}),
+      ...((meta as CustomUnitFile).released ? { released: (meta as CustomUnitFile).released } : {}),
       style: raw.stats.rumbleType,
       stats: { hp: meta.hp, atk: meta.atk, rcv: meta.rcv, def: raw.stats.def, spd: raw.stats.spd },
       kit,

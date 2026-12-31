@@ -46,6 +46,8 @@ At the end of the 100 s, the team with **more units standing** wins (equal: the 
 
 - The GP special has a launch requirement ("when 6 crew members are defeated", "after the crew uses specials 5
   times", "after the crew deals 200,000 damage" ...). The simulator counts it for the whole team as the battle goes.
+- **"After N s of battle"** is different: it reads the battle's own clock. The season's -40% doesn't shorten it, every
+  use left is ready from that second on, and nothing carries over to the next match.
 - In the game you choose when to launch it. Run one battle: the chart under it shows each team's GP special charging,
   and it **keeps counting past 100%** until launched.
 - **Click the chart** to place a launch pin, drag a pin to move it, click it to remove it, or press **Launch here** in
@@ -67,11 +69,14 @@ At the end of the 100 s, the team with **more units standing** wins (equal: the 
 
 ## Auto special
 
-**Auto special** (one per team, under the Battle panel's buttons and in the team generator: the same setting) makes that
-team launch its GP special the moment it's full, every use, in every battle. Placing a launch pin on that team's chart
-unticks it.
+**Auto special** (one per team, under the Battle panel's buttons and in the team generator: the same setting) makes a
+team launch its GP special by itself, in every battle. Placing a launch pin on that team's chart unticks it.
 
-That's all it does. The game's opponents decide when to launch theirs with a more complicated algorithm than this.
+- **Yours** goes off the moment it's full, every use.
+- **The opponent's** goes off the way the game's own opponent does it:
+  - in **match 3**, or when they are **behind** in matches won: at once when it's full;
+  - otherwise it waits, and each KO while it's full can set it off. With the matches level: {{g:20%}} when one of your
+    units falls, {{g:30%}} when one of theirs does. When they are ahead: {{g:40%}} when one of theirs falls.
 
 ## Best time to launch your GP special
 
@@ -113,6 +118,7 @@ are for it.
   guess in it to play it.
 - **Your / their GP special** (Full GP only): when that team launches its GP special in its match when you Run the
   GP: as soon as it's full, once full and not before a time, or never (saved: the charge carries to the next match).
+  Theirs is **like the game's opponent** (see Auto special) unless you pick something else.
   For one battle or one match's win rate, the GP specials box under Battle sets it instead. Theirs can also be **the
   time worst for you**: before each GP run, their special is tried at
   every time (10 s steps, never, as soon as full) in that match, from the charge each side had going in, and the time

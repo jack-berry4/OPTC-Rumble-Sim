@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import type { Condition, UnitRecord } from "../data/schema";
 import type { UnitDb } from "../data/unitDb";
 import { effectLines } from "../data/rumbleText";
-import { boostedLeadersText, leaderCondText, burstConditionText, burstNeed, burstUses, chargeText, discreteNeed, gpAbility, gpBurst, gpCondition, launchOptions, launchShort, launchText, leaderBoost, seasonAt, seasonLabel, type GpSeasonRules, type GpSeasonsFile } from "../engine/gp";
+import { boostedLeadersText, leaderCondText, burstConditionText, burstNeed, burstUses, byClock, chargeText, discreteNeed, gpAbility, gpBurst, gpCondition, launchOptions, launchShort, launchText, leaderBoost, seasonAt, seasonLabel, type GpSeasonRules, type GpSeasonsFile } from "../engine/gp";
 import { sweepSummary, type GpSweepStats } from "../engine/gpSweep";
 import { shortName } from "../engine/team";
 import type { GpLeaderConfig, MemberConfig, Side, TeamConfig } from "../engine/types";
@@ -54,7 +54,7 @@ export function LeaderSlot(props: { db: UnitDb; team: TeamConfig; side: Side; se
   const loaded = rec && db.hasDetail(rec.id);
   const hasGp = loaded && !!rec.kit.gpSpecials?.length;
   const lb = leaderBoost(loaded ? rec : undefined, props.season, l?.boost);
-  const c = loaded ? gpCondition(rec) : undefined;
+  const c = loaded ? gpCondition(rec, l) : undefined;
   const need = burstNeed(c, lb.reqCutPct);
   const uses = hasGp ? burstUses(rec, l!, lb.extraUses) : 0;
   // the requirement and uses without the boost (hovering a boosted leader's requirement shows them)
@@ -191,7 +191,7 @@ export function GpSettings(props: { file?: GpSeasonsFile; error?: string; season
           {season.notes.length > 0 && <p className="muted small">Not used: {season.notes.join("; ")}.</p>}
         </>
       )}
-      <p className="muted small">GP specials go off where you pin them (run a battle, then tap or click its GP special chart or use “Launch here” in the replay), or as soon as they're full with auto special (under the Battle panel's buttons).</p>
+      <p className="muted small">GP specials go off where you pin them (run a battle, then tap or click its GP special chart or use “Launch here” in the replay), or by themselves with auto special (under the Battle panel's buttons).</p>
     </div>
   );
 }
@@ -227,7 +227,7 @@ export function GpSpecialChart(props: {
   const [startDrag, setStartDrag] = useState<{ side: Side; f: number }>();
   if (!g || (!g.atk && !g.def)) return null;
   /** A team's GP requirement (its leader's condition), for the charge in its own terms. */
-  const condOf = (side: Side) => { const r = g[side] ? props.db.byId.get(g[side]!.unitId) : undefined; return r && props.db.hasDetail(r.id) ? gpCondition(r) : undefined; };
+  const condOf = (side: Side) => { if (g[side]?.cond) return g[side].cond; const r = g[side] ? props.db.byId.get(g[side]!.unitId) : undefined; return r && props.db.hasDetail(r.id) ? gpCondition(r) : undefined; };
   const sides = (["atk", "def"] as const).filter((s) => g[s]);
   const H = laneTop(sides.length - 1) + CH + 16;
   const end = Math.min(100, props.result.time);
@@ -375,6 +375,8 @@ export function GpSpecialChart(props: {
 export function ChargeInput(props: { c?: Condition; need: number; pct: number; onPct: (pct: number) => void; max?: number }) {
   const k = discreteNeed(props.c, props.need);
   const frac = props.pct / 100;
+  // "after N s of battle" counts from 0 in every battle
+  if (byClock(props.c)) return <span className="muted" title="This GP special counts the battle's own time: nothing carries over between battles">none ({props.need} s into every battle)</span>;
   const tip = `The GP special's charge before the battle: ${chargeText(props.c, props.need, frac)}`;
   if (k) {
     const top = Math.floor(((props.max ?? 100) / 100) * k);
@@ -407,7 +409,7 @@ function GpKits(props: { db: UnitDb; leaders: Record<Side, GpLeaderConfig | unde
         return (
           <div key={s} className={`gp-kit gp-sum-${s}`}>
             <div className="small"><b>{SIDE_LABEL[s]}: {d.name}</b>{d.boosted ? " (boosted)" : ""}</div>
-            <div className="small" title={d.boosted ? `Without the boost: ${burstConditionText(gpCondition(rec), burstNeed(gpCondition(rec), 0))} · ${burstUses(rec, l, 0)} use${burstUses(rec, l, 0) === 1 ? "" : "s"}` : undefined}><b>Charge:</b> <Typed text={burstConditionText(gpCondition(rec), d.need)} /> · {d.uses} use{d.uses === 1 ? "" : "s"}{d.boosted && <span className="muted"> (boosted: hover for the usual)</span>}</div>
+            <div className="small" title={d.boosted ? `Without the boost: ${burstConditionText(gpCondition(rec, l), burstNeed(gpCondition(rec, l), 0))} · ${burstUses(rec, l, 0)} use${burstUses(rec, l, 0) === 1 ? "" : "s"}` : undefined}><b>Charge:</b> <Typed text={burstConditionText(gpCondition(rec), d.need)} /> · {d.uses} use{d.uses === 1 ? "" : "s"}{d.boosted && <span className="muted"> (boosted: hover for the usual)</span>}</div>
             <div className="small"><b>Ability (lv {l.abilityLevel ?? 5}):</b><ul className="kit-lines">{effectLines(gpAbility(rec, l)).map((x, i) => <li key={i}><Typed text={x} /></li>)}</ul></div>
             <div className="small"><b>Special (lv {l.burstLevel ?? 5}):</b><ul className="kit-lines">{effectLines(gpBurst(rec, l)?.effects).map((x, i) => <li key={i}><Typed text={x} /></li>)}</ul></div>
           </div>
@@ -438,7 +440,7 @@ export function GpLaunchSettings(props: {
           return (
             <span key={side} className="gp-auto-side">
               <b className={`gp-sum-${side}`}>{side === "atk" ? "Yours" : "Opponent's"}</b>
-              <label className="check-row" title="This team's GP special goes off the moment it's full, every use, in every battle. Placing a launch pin on the chart unticks it.">
+              <label className="check-row" title={side === "atk" ? "Your GP special goes off the moment it's full, every use, in every battle. Placing a launch pin on the chart unticks it." : "The opponent launches its GP special the way the game's own opponent does. Placing a launch pin on the chart unticks it."}>
                 <input type="checkbox" checked={props.auto[side].on} onChange={(e) => props.onAuto(side, e.target.checked)} /> auto special
               </label>
               <span className="small">charge before the battle <ChargeInput c={n.c} need={n.need} pct={props.start[side]} onPct={(v) => props.onStart(side, v)} /></span>
@@ -447,9 +449,9 @@ export function GpLaunchSettings(props: {
         })}
       </div>
       <p className="muted small">
-        Auto special: the team launches its GP special as soon as it's full, every use. Unticked, it launches only at the
-        pins you place on a battle's chart{props.where === "generator" ? " (the team generator uses no pins: it isn't launched)" : " (none: never)"}.
-        The game's opponents use a more complicated algorithm to decide when to launch theirs than this.
+        Auto special: yours goes off as soon as it's full, every use. The opponent's goes off as in the game: once full, at
+        once in match 3 or when they are behind in matches won; otherwise each KO after that has a chance to set it off
+        (20% when your unit falls, 30% when theirs does). Unticked, a special launches only at the pins you place on a battle's chart{props.where === "generator" ? " (the team generator uses no pins: it isn't launched)" : " (none: never)"}.
       </p>
       <div className="settings-row gp-auto">
         <label className="check-row" title="The win rate and the team generator also play each battle with your GP special launched at other times, to find the best one">

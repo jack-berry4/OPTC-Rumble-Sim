@@ -100,10 +100,12 @@ export function compileEffect(e0: Effect, index: number, source: Source): Spec {
   const side = sideOf(e0);
   const notes: string[] = [];
   const c = e.condition;
-  const trig = c?.type === "trigger";
+  // a trigger joined to other conditions by "and" (Gedatsu 4697, Ripley 4705): those are checked at each event
+  const joined = c?.type === "multi" && String(c.conjunction).toLowerCase() !== "or" && (c.conditions as Any[])?.find((x) => x.type === "trigger");
+  const trig = joined || (c?.type === "trigger" ? c : undefined);
   const when: Spec["when"] =
     source !== "ability" ? { on: "use", condition: c }
-    : trig ? { on: "trigger", trigger: { event: String(c.stat), times: c.count, team: c.team }, condition: undefined }
+    : trig ? { on: "trigger", trigger: { event: String(trig.stat), times: trig.count, team: trig.team }, condition: joined ? { ...c, conditions: (c.conditions as Any[]).filter((x) => x !== joined) } : undefined }
     : e.onArrival ? { on: "appearance", condition: c }
     : { on: "always", condition: c };
   const pr = tg.priority as string | undefined;

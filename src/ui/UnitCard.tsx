@@ -6,6 +6,7 @@ import { kitFor, llbPartsActive } from "../engine/stats";
 import type { UnitSummary } from "../engine/types";
 import { UnitThumb } from "./UnitThumb";
 import { Typed } from "./Typed";
+import { ChargeTime } from "./ChargeTime";
 
 /**
  * Under the team lineups: the clicked unit's Rumble special and ability (at its levels and LLB in this battle). Slides
@@ -48,7 +49,7 @@ function CardBody(props: { db: UnitDb; unit: UnitSummary; tag: string; onClose: 
       <div className="unit-card-cols">
         {kit.specials.length > 0 && (
           <section>
-            <h5>Special <span className="muted">lv {spLv}{llb.includes("special") ? " · LLB" : ""} · CT {kit.specials[spLv - 1]?.cooldown ?? "?"}s</span></h5>
+            <h5>Special <span className="muted">lv {spLv}{llb.includes("special") ? " · LLB" : ""} · <ChargeTime unit={rec} member={m} /></span></h5>
             <ul className="kit-lines">{special.map((t, i) => <li key={i}><Typed text={t} /></li>)}</ul>
             {kit.superSpecial && (
               <>

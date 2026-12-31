@@ -49,11 +49,8 @@ const BY_ID = new Map<number, Profile>();
 for (const p of PROFILES) for (const id of p.ids) BY_ID.set(id, p);
 const WITH_REACH = PROFILES.filter((p) => p.reach !== undefined);
 
-/**
- * A Full attack adds this much time BEFORE the attack, while the game shows its "Full Attack" graphic: the unit waits,
- * then sets off; its wind-up and stay are a Normal attack's [C user 2026-11-17: the shape]. 0.75 s [M few samples,
- * measured from the label to the number].
- */
+/** A Full attack waits this long at its target before the attack plays, 30 ticks [C game code + 1 capture 2026-12-30; the
+ *  0.75 s was measured on videos, where it looked like a wait before setting off]. */
 export const FULL_EXTRA = 0.75;
 
 /**
@@ -71,6 +68,23 @@ export const decodedWindup = (firstHit: number) => firstHit / ATTACK_FPS;
 export const decodedStay = (frames: number) => frames / ATTACK_FPS;
 
 const pick = (r: Range, u: number) => (typeof r === "number" ? r : r[0] + (r[1] - r[0]) * u);
+
+/**
+ * The attack's hit frames that matter: `first`, where the damage lands, `next`, the one after it, where a KO'd unit goes
+ * down, and `last`, where a knock-back starts. The last four frames of a list are the blow itself and what follows, the
+ * ones before are cues: the damage lands on frame number (frames - 4), on the first with four [C game code 2026-12-31;
+ * captures: 7 units with 4, 5 and 6 frames; was: the second of every list that starts 15, 20].
+ */
+export function hitFrames(a: { hits?: number[]; firstHit: number } | undefined): { first: number; next: number; last: number } | undefined {
+  if (!a) return undefined;
+  const h = a.hits ?? [], k = Math.max(1, h.length - 4) - 1, first = h[k] ?? a.firstHit;
+  return { first, next: Math.max(first, h[k + 1] ?? first), last: Math.max(first, h.at(-1) ?? first) };
+}
+/** Ticks from the first to the last hit frame: a knock-back starts after the last one. Unknown: the most common, 19. */
+export const hitSpan = (a: { hits?: number[]; firstHit: number } | undefined) => { const f = hitFrames(a); return f ? f.last - f.first : 19; };
+
+/** Ticks from the damage to the KO'd unit going down. Unknown: 9, the most common. */
+export const koSpan = (a: { hits?: number[]; firstHit: number } | undefined) => { const f = hitFrames(a); return f ? f.next - f.first : 9; };
 
 /** `firstHit` / `frames`: the unit's decoded attack (UnitRecord.game.attack), if any. */
 export function timingFor(unitId: number, dice: Dice, key: number, firstHit?: number, frames?: number): Timing & TimingInfo {

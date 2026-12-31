@@ -29,20 +29,24 @@ Buffs and debuffs come in **levels**. Each level is worth a fixed amount:
 ## How long they last
 
 - **Ability buffs** hold while their owner is on the field, its ability isn't bound, and the ability's condition
-  holds. The simulator checks conditions every {{t:20}} and on every KO and entry. A unit that is KO'd, switched out or
-  forced out takes its ability's buffs with it at once.
+  holds. The simulator checks conditions every {{t:20}} and on every KO, entry and HP change. The buffs of a unit that is
+  KO'd or Forced Out end with its leaving animation, {{g:56 ticks}} later, or at once when a special did it; Ability Bind
+  only pauses them.
+- **"The teammate with the highest ATK"** and the like are picked once, before the first turn, among all 8 units
+  (one on the bench too), and stay the same all battle. The pick doesn't see the levels its own team's abilities give.
 - **Special buffs** last their duration in battle seconds ({{t:40}} a second, counted only while the clock runs); one
   with no duration lasts the rest of the battle.
 
 ## HP levels
 
 HP up raises the max HP but not the current HP (heals can then fill it). HP down lowers the max HP and brings the
-current HP down to it if it was above. A unit starting the battle, or coming in from the bench for the first time,
-joins at its full max HP with its HP-up abilities on.
+current HP down to it if it was above. HP levels reach the bench too: all 8 units start the battle at the max HP they
+have at that moment. If a unit giving HP falls while they wait, their HP drops with it, and it isn't filled up again when they
+come in.
 
 ## Half Stats
 
-Half Stats halves ATK, DEF, SPD and RCV (not HP), **buffs included**, rounded down, for its duration. Half ATK, Half DEF, Half SPD and
+Half Stats halves ATK, DEF, SPD and RCV (not HP), **buffs included**, rounded down, for its duration. Halving the same stat again adds to its time. Half ATK, Half DEF, Half SPD and
 Half RCV halve only that stat.
 
 ## Battle rules

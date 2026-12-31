@@ -18,7 +18,7 @@ export type DamageAttribute = Color | UnitClass | "all";
 export type EffectKind = "buff" | "debuff" | "hinderance" | "damage" | "recharge" | "boon" | "penalty" | "cleanse" | "evade";
 export type TargetElement = "self" | "crew" | "enemies" | UnitClass | Color;
 export type TargetingPriority = "highest" | "lowest" | "above" | "below" | "exactly";
-export type ConditionComparator = "above" | "exactly" | "below" | "remaining" | "first" | "after" | "more" | "less";
+export type ConditionComparator = "above" | "exactly" | "below" | "remaining" | "first" | "after" | "more" | "less" | "differs";
 export type ConditionType = "stat" | "time" | "crew" | "enemies" | "trigger" | "defeat" | "character";
 export type AttackEffectType = "fixed" | "cut" | "atk" | "atkbase" | "time" | "random";
 export type RechargeEffectType = "fixed" | "percentage" | "Special CT" | "RCV";
@@ -31,6 +31,8 @@ export interface Condition {
   team?: "crew" | "enemies";
   count?: number;
   relative?: boolean;
+  /** Time: "first N s" lasts through second N, "after N s" starts at N + 1 (wholeSeconds.ts). */
+  whole?: boolean;
 }
 
 export interface Targeting {
@@ -94,7 +96,7 @@ export type Pattern =
   | { action: "heal"; area: "Self" | "Small" | "Medium" | "Large"; level: number };
 
 export type Resilience =
-  | { type: "debuff"; attribute: Attribute; chance: number }
+  | { type: "debuff"; attribute: Attribute; chance: number; condition?: Condition }
   | { type: "damage"; attribute?: DamageAttribute; percentage: number }
   | { type: "dmgboost"; attribute?: DamageAttribute; amount: number }
   | { type: "healing"; amount: number; interval: number; condition?: Condition };
@@ -199,6 +201,8 @@ export interface UnitRecord {
   source: "optc-db" | "custom";
   /** Written from an announcement until OPTC-DB lists the unit (src/data/custom/, docs/PREVIEW_UNITS.md): its source. */
   preview?: string;
+  /** Release date of a unit without `game` data (YYYY-MM-DD). */
+  released?: string;
   /** Show this unit's portrait instead (Assault Rumble bosses use their base unit's). */
   portraitId?: number;
   /** Rumble team cost; 0 if unknown. */
@@ -233,6 +237,16 @@ export interface GameUnitData {
   released?: string;
   /** Max-level HP / ATK / RCV (maxHealth_ / maxAttackDamage_ / maxRestoration_). */
   stats: { hp: number; atk: number; rcv: number };
+  /**
+   * The Limit Break nodes from MstLimitBreak_, only where OPTC-DB's list differs (scripts/db/growth.ts); a unit's `lb`
+   * is this one then (buildDb.ts).
+   */
+  lb?: LimitBreak;
+  /**
+   * HP / ATK / RCV at LLB steps 1-5 (levels 105 / 110 / 120 / 130 / 150) from levelLimitBreakStatusesJson_, only where the
+   * formula of src/engine/stats.ts statsAtLevel differs (scripts/db/growth.ts).
+   */
+  llb?: [number, number, number][];
   /** unitSize_ (2 or 3): sprite size class; captures' unit_size. */
   unitSize: number;
   /** comboNum_: hits per attack; captures' combo. */

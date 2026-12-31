@@ -9,8 +9,10 @@ import { BOSS_TEAM_MAX, newBossId, type BossDef } from "../engine/boss";
 import { assaultLevelMult, bossStats, gameBossTeam, loadAssaultSeasons, seasonRules, specialEffects, type AssaultSeasons } from "../engine/gameKit";
 import type { GlobalRule } from "../engine/rules";
 import { UnitThumb } from "./UnitThumb";
-import type { ScoreStats } from "../sim/simulate";
+import type { ScoreStats, ValueStats } from "../sim/simulate";
 import type { SimResult } from "../sim/types";
+import { Segmented } from "./controls";
+import { usePersistedChoice } from "./persist";
 import { Typed } from "./Typed";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -119,13 +121,26 @@ export function BattleScore(props: { result: SimResult; settings: AssaultSetting
   );
 }
 
-/** A run's scores: average with its 95% range, spread, best / worst seeds, a histogram. */
+type ScoreView = "full" | "damage";
+/** The two views of a run's scores: what each number is called, and the line that says what's in it. */
+const SCORE_VIEWS: Record<ScoreView, { noun: string; Noun: string; about: string }> = {
+  full: { noun: "score", Noun: "Score", about: "The final score: (damage + life score) × the multipliers, such as the defeat bonus." },
+  damage: { noun: "damage", Noun: "Damage", about: "Only the damage dealt to the bosses: no life score, defeat bonus or other multipliers." },
+};
+
+/**
+ * A run's scores: average with its 95% range, spread, best / worst seeds, a histogram; of the full score or of the
+ * damage alone (user 2026-12-30). Both are collected during the run, so switching plays nothing again.
+ */
 export function ScoreSummary(props: { score: ScoreStats; onPick: (seed: number) => void }) {
-  const s = props.score;
-  const mean = s.sum / s.n;
-  const sd = Math.sqrt(Math.max(0, s.sumSq / s.n - mean * mean));
-  const margin = (1.96 * sd) / Math.sqrt(s.n);
-  // 30 bins from the lowest to the highest score
+  const [view, setView] = usePersistedChoice<ScoreView>("rumble-sim-score-view", ["full", "damage"], "full");
+  const { n, defeated, lifeSum, damage } = props.score;
+  const s: ValueStats = view === "damage" ? damage : props.score;
+  const { noun, Noun, about } = SCORE_VIEWS[view];
+  const mean = s.sum / n;
+  const sd = Math.sqrt(Math.max(0, s.sumSq / n - mean * mean));
+  const margin = (1.96 * sd) / Math.sqrt(n);
+  // 30 bins from the lowest to the highest value
   const BINS = 30;
   const width = (s.max - s.min) / BINS || 1;
   const bins = new Array<number>(BINS).fill(0);
@@ -133,36 +148,41 @@ export function ScoreSummary(props: { score: ScoreStats; onPick: (seed: number) 
   const top = Math.max(1, ...bins);
   return (
     <div className="score-summary">
-      <div className="stats">
-        <div className="stat"><div className="stat-label">Average score</div><div className="stat-value">{fmt(mean)}</div><div className="stat-sub">± {fmt(margin)} (95%), spread {fmt(sd)}</div></div>
-        <div className="stat"><div className="stat-label">Best / worst</div><div className="stat-value">{fmt(s.max)}</div><div className="stat-sub">worst {fmt(s.min)}</div></div>
-        <div className="stat"><div className="stat-label">Boss team defeated</div><div className="stat-value">{((s.defeated / s.n) * 100).toFixed(1)}%</div></div>
-        <div className="stat"><div className="stat-label">Avg damage / life</div><div className="stat-value">{fmt(s.damageSum / s.n)}</div><div className="stat-sub">life {fmt(s.lifeSum / s.n)}</div></div>
+      <div className="score-view">
+        <Segmented<ScoreView> label="Show" value={view} onChange={setView}
+          options={[{ value: "full", label: "Full score" }, { value: "damage", label: "Damage only" }]} />
+        <span className="muted small" aria-live="polite">{about}</span>
       </div>
-      {s.n > 1 && s.max > s.min && (
+      <div className="stats">
+        <div className="stat"><div className="stat-label">Average {noun}</div><div className="stat-value">{fmt(mean)}</div><div className="stat-sub">± {fmt(margin)} (95%), spread {fmt(sd)}</div></div>
+        <div className="stat"><div className="stat-label">Best / worst {noun}</div><div className="stat-value">{fmt(s.max)}</div><div className="stat-sub">worst {fmt(s.min)}</div></div>
+        <div className="stat"><div className="stat-label">Boss team defeated</div><div className="stat-value">{((defeated / n) * 100).toFixed(1)}%</div><div className="stat-sub">of {fmt(n)} battles</div></div>
+        {view === "full" && <div className="stat"><div className="stat-label">Avg damage / life</div><div className="stat-value">{fmt(damage.sum / n)}</div><div className="stat-sub">life {fmt(lifeSum / n)}</div></div>}
+      </div>
+      {n > 1 && s.max > s.min && (
         <>
-          <div className="score-hist" title="How often each score came up">
+          <div className="score-hist" role="img" title={`How often each ${noun} came up`} aria-label={`How often each ${noun} came up, from ${fmt(s.min)} to ${fmt(s.max)}`}>
             {bins.map((c, k) => (
-              <div key={k} className="hist-bar" style={{ height: `${(c / top) * 100}%` }} title={`${fmt(s.min + k * width)}–${fmt(s.min + (k + 1) * width)}: ${c} battle${c === 1 ? "" : "s"}`} />
+              <div key={k} className="hist-bar" style={{ height: `${(c / top) * 100}%` }} title={`${Noun} ${fmt(s.min + k * width)}–${fmt(s.min + (k + 1) * width)}: ${c} battle${c === 1 ? "" : "s"}`} />
             ))}
           </div>
-          <div className="winbar-axis muted"><span>{fmt(s.min)}</span><span>score</span><span>{fmt(s.max)}</span></div>
+          <div className="winbar-axis score-axis muted"><span>{fmt(s.min)}</span><span>{noun}</span><span>{fmt(s.max)}</span></div>
         </>
       )}
       <div className="seed-lists">
-        <SeedChips label="Best seeds" list={s.best} onPick={props.onPick} />
-        <SeedChips label="Worst seeds" list={s.worst} onPick={props.onPick} />
+        <SeedChips label={view === "damage" ? "Most damage seeds" : "Best seeds"} what={Noun} list={s.best} onPick={props.onPick} />
+        <SeedChips label={view === "damage" ? "Least damage seeds" : "Worst seeds"} what={Noun} list={s.worst} onPick={props.onPick} />
       </div>
     </div>
   );
 }
 
-function SeedChips(props: { label: string; list: { seed: number; score: number }[]; onPick: (s: number) => void }) {
+function SeedChips(props: { label: string; what: string; list: { seed: number; value: number }[]; onPick: (s: number) => void }) {
   return (
     <div className="stat seed-box">
       <div className="stat-label seed-head"><span>{props.label}</span></div>
       <div className="seed-scroll">
-        {props.list.map((x) => <button key={x.seed} className="seed-chip" title={`Score ${fmt(x.score)}: run this battle`} onClick={() => props.onPick(x.seed)}>{x.seed}</button>)}
+        {props.list.map((x) => <button key={x.seed} className="seed-chip" title={`${props.what} ${fmt(x.value)}: run this battle`} onClick={() => props.onPick(x.seed)}>{x.seed}</button>)}
       </div>
     </div>
   );

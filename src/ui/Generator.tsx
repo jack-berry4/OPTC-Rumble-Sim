@@ -458,9 +458,9 @@ export function GeneratorPanel(props: {
       } finally { lane.stop(); }
       setGpCtx(ctx);
       const g = modeOpts.gp;
-      // as in the GP runs: each side's special as soon as it's full unless its team has a plan (their plan comes with
+      // as in the GP runs: your special as soon as it's full, theirs as in the game, unless the team has a plan (their plan comes with
       // their team; yours is the timing search's, or as soon as it's full)
-      modeOpts = { ...modeOpts, gp: { ...g, atk: { ...g?.atk, startPct: ctx.inAtk, launch: { mode: "ready" } }, def: { ...g?.def, startPct: ctx.inDef, launch: { mode: "ready" } } }, gpScore: ctx.table };
+      modeOpts = { ...modeOpts, gp: { ...g, atk: { ...g?.atk, startPct: ctx.inAtk, launch: { mode: "ready" } }, def: { ...g?.def, startPct: ctx.inDef, launch: { mode: "game", no: gpp.match } } }, gpScore: ctx.table };
       def = gpp.teams.def[gpp.match] ?? def;
     } else setGpCtx(undefined);
     /** A battle summary as the search's fitness sums (Assault: the scores; else wins, or the whole-GP score, with a

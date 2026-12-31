@@ -57,6 +57,7 @@ export function conditionToString(condition: Any): string {
       return `When there is ${
         condition.comparator == "exactly"
           ? `${condition.comparator} ${condition.count} ${condition.type}`
+          : condition.comparator == "differs" ? `${condition.count ?? 1} or more, or ${condition.count ?? 1} or fewer, ${condition.type}`
           : `${condition.count} or ${condition.comparator} ${condition.type}`
       } ${condition.targets ? arrayToString(condition.targets) + " characters" : ""} ${
         condition.relative ? (condition.type == "crew" ? " than the enemy team" : " than your crew") : ""

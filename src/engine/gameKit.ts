@@ -42,6 +42,8 @@ export const loadAssaultSeasons = (): Promise<AssaultSeasons> =>
 
 const COLOR_IDS: Record<number, string> = { 1: "STR", 2: "DEX", 3: "QCK", 4: "PSY", 5: "INT" };
 const CLASS_IDS: Record<number, UnitClass> = { 1: "Fighter", 2: "Slasher", 3: "Striker", 4: "Shooter", 5: "Free Spirit", 6: "Driven", 7: "Cerebral", 8: "Powerhouse" };
+/** Rumble styles by their number in the game (season 18: "DBF Style enemies"). */
+const STYLE_IDS = ["BAL", "ATK", "DEF", "RCV", "SPT", "DBF"];
 /**
  * Character tag ids used in the season rules (MstCharacterTag_), named as the units' tags are. The season file brings
  * the names of the tags it uses (`tags`), so a new season's tag needs no line here; these cover an older file.
@@ -71,8 +73,12 @@ function targetFrom(t: GameEffect | undefined): Effect["targeting"] {
   const tokens = [
     ...((t.trademarks as number[] | undefined) ?? []).map((x) => `[${COLOR_IDS[x]}]`),
     ...((t.character_types as number[] | undefined) ?? []).map((x) => CLASS_IDS[x]),
+    ...((t.character_styles as number[] | undefined) ?? []).map((x) => STYLE_IDS[x] && `${STYLE_IDS[x]}-Style`),
   ].filter((x): x is string => !!x);
-  return { targets: (tokens.length ? tokens : [side]) as NonNullable<Effect["targeting"]>["targets"] };
+  return {
+    targets: (tokens.length ? tokens : [side]) as NonNullable<Effect["targeting"]>["targets"],
+    ...(t.ignore_target_self ? { excludes: ["self"] } : {}), // "teammates (not including self)": season 21 Shanks
+  };
 }
 function triggerCondition(tr: GameEffect | undefined): Condition | undefined {
   if (!tr || !tr.type) return undefined;
@@ -448,17 +454,21 @@ function withSide(e: Effect, side: "enemies" | "crew" | undefined): Effect {
  * do not count [C 2026-11-24]: the Lv 10 screens (Akainu 78,456 / 6,235 / 1,272, Kizaru 49,840 / 5,873 / 1,273,
  * Fujitora 45,878 / 5,291 / 1,295, Blackbeard ATK 6,012 / RCV 1,029) match without the +600, and so do the Damage over
  * Time ticks in the videos (Blackbeard 141,900 / Akainu 85,956 max HP with HP Up Lv 30). Also matches the Lv 1 / Lv 4
- * screens (Blackbeard, event 22): HP 19,759 / ATK 2,201 / RCV 228 and 36,157 / 2,485 / 235 (all within 1).
+ * screens (Blackbeard, event 22): HP 19,759 / ATK 2,201 / RCV 228 and 36,157 / 2,485 / 235. The deck's stat x the
+ * level's multiplier is cut to a whole number first, then x the bonus in 32-bit floats, rounded up [C game code
+ * 2026-12-31]: all of the screens above to the point.
  */
 export function bossStats(u: GameBossUnit, lv: { hp: number; atk: number; rcv: number }) {
   // Potentials + sockets scale with main special level / max, as for player units (rumbleBaseStats): Fujitora (special
   // Lv 6 of 8) shows 3/4 of the 40 on his Lv 10 screen (45,878 HP = 9,040 x 1.45 x 3.5; user, 2026-11-24).
   const max = u.specialMax || u.skillLevel || 1;
-  const f = (u.potentialsAndSockets * Math.min(u.skillLevel || max, max)) / max;
+  const r = Math.fround;
+  const f = r(r(Math.min(1, r((u.skillLevel || max) / max))) * u.potentialsAndSockets);
+  const stat = (v: number, coef: number, per: number) => Math.max(0, Math.ceil(r(r(r(f * r(per)) + 1) * Math.trunc(v * coef))));
   return {
-    hp: Math.round(u.stats.hp * (1 + 0.015 * f) * lv.hp),
-    atk: Math.round(u.stats.atk * (1 + 0.0075 * f) * lv.atk),
-    rcv: Math.round(u.stats.rcv * (1 + 0.0025 * f) * lv.rcv),
+    hp: stat(u.stats.hp, lv.hp, 0.015),
+    atk: stat(u.stats.atk, lv.atk, 0.0075),
+    rcv: stat(u.stats.rcv, lv.rcv, 0.0025),
     def: u.stats.def,
     spd: u.stats.spd,
   };
@@ -533,6 +543,10 @@ export function readSeasonRules(season: GameSeason, team: GameBossTeam, tags?: R
     for (const x of ids) { const n = tags?.[String(x)] ?? TAG_IDS[x]; if (n) names.push(n); else notes.push(`tag ${x}`); }
     return names.length ? { by: "tag", value: names[0]!, ...(names.length > 1 ? { also: names.slice(1) } : {}) } : undefined;
   };
+  const classTarget = (ids: number[] | undefined): GlobalRule["target"][] => {
+    const names = (ids ?? []).map((c) => CLASS_IDS[c]!);
+    return names.length ? [{ by: "class", value: names[0]!, ...(names.length > 1 ? { also: names.slice(1) } : {}) }] : [];
+  };
   let last30 = false;
   for (const d of season.rules) {
     if (d.trigger?.type === 2 && d.trigger.value_less_than_or_equal_to === 30) { last30 = true; continue; } // the built-in rule
@@ -547,7 +561,7 @@ export function readSeasonRules(season: GameSeason, team: GameBossTeam, tags?: R
       const t = d.target as { character_tags?: number[]; trademarks?: number[]; character_types?: number[] };
       const to: GlobalRule["target"][] = [
         ...(t.trademarks ?? []).map((c) => ({ by: "color" as const, value: COLOR_IDS[c]! })),
-        ...(t.character_types ?? []).map((c) => ({ by: "class" as const, value: CLASS_IDS[c]! })),
+        ...classTarget(t.character_types),
       ];
       const tag = t.character_tags?.length ? tagTarget(t.character_tags) : undefined;
       if (tag) to.push(tag);
@@ -558,7 +572,7 @@ export function readSeasonRules(season: GameSeason, team: GameBossTeam, tags?: R
     const pct = name.endsWith("DamageReceivedEnhancement") ? Math.round((Number(e.coefficient) - 1) * 100) : name.endsWith("DamageReduction") ? -Math.round(Number(e.coefficient) * 100) : 0;
     if (!pct || d.target?.team !== "ENEMY") { notes.push(`${d.target?.team} ${name}`); continue; }
     for (const c of (e.trademarks as number[] | undefined) ?? []) out.push({ enabled: true, side: "atk", target: { by: "color", value: COLOR_IDS[c]! }, effect: { kind: "damage", percent: pct } });
-    for (const c of (e.character_types as number[] | undefined) ?? []) out.push({ enabled: true, side: "atk", target: { by: "class", value: CLASS_IDS[c]! }, effect: { kind: "damage", percent: pct } });
+    for (const target of classTarget(e.character_types as number[] | undefined)) out.push({ enabled: true, side: "atk", target, effect: { kind: "damage", percent: pct } });
     const tag = (e.character_tags as number[] | undefined)?.length ? tagTarget(e.character_tags as number[]) : undefined;
     if (tag) out.push({ enabled: true, side: "atk", target: tag, effect: { kind: "damage", percent: pct } });
   }

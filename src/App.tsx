@@ -86,7 +86,7 @@ const teamsKey = (m: GameMode) => (m === "rumble" ? STORAGE_KEY : `rumble-sim-te
 /** Grand Party note under the generator's title: which GP specials go off. */
 const gpGeneratorNote = (gp: GpState, timing: boolean) => {
   const yours = timing ? "your special at its best time (below)" : gp.auto?.atk.on ? "your special as soon as it's full" : "";
-  const theirs = gp.auto?.def.on ? "the opponent's as soon as it's full" : "";
+  const theirs = gp.auto?.def.on ? "the opponent's as in the game" : "";
   const on = [yours, theirs].filter(Boolean);
   return `Grand Party: teams are rated with both GP leaders' abilities, the season's boosts and its rules. ${on.length ? `GP specials: ${on.join(", ")}; ` : "GP specials aren't launched (tick auto special below to count them); "}launch pins aren't used here.`;
 };
@@ -285,7 +285,7 @@ function Sim({ db }: { db: UnitDb }) {
     const l = (side === "atk" ? atk : def).leader;
     const r = l ? db.byId.get(l.member.unitId) : undefined;
     if (!l || !r || !db.hasDetail(r.id)) return { need: 0 };
-    const c = gpCondition(r);
+    const c = gpCondition(r, l);
     return { c, need: burstNeed(c, leaderBoost(r, gpSeason, l.boost).reqCutPct) };
   };
   /** Your GP leader has a GP special (its timing can be searched). */
@@ -294,11 +294,12 @@ function Sim({ db }: { db: UnitDb }) {
   /** The launch times the timing search tries (win rate, team generator), when it's on. */
   const gpSweepAt = mode === "gp" && atkHasGp && (gp.opt ?? DEFAULT_OPT).on ? launchOptions((gp.opt ?? DEFAULT_OPT).every) : undefined;
   /** The battle's Grand Party options: the season, each team's charge before the battle, and when its special goes
-   *  off: as soon as it's full (auto special, every battle: user 2026-12-01), else at its pins (none: never). */
+   *  off: auto special in every battle (yours as soon as it's full, user 2026-12-01; theirs as in the game), else at its pins (none: never). */
   const gpOptions = (st: GpState = gp): GpOptions => {
     const side = (s: Side): GpSideOptions => {
       const startPct = Math.min(100, st.start?.[s] ?? 0);
-      if (st.auto?.[s].on) return { startPct, launch: { mode: "ready" } };
+      // the opponent's goes off as the game's own opponent does it (in one match of a full GP: match 3 is known, the score isn't)
+      if (st.auto?.[s].on) return { startPct, launch: s === "def" ? { mode: "game", ...(gpSetup ? { no: gpSetup.match } : {}) } : { mode: "ready" } };
       return { startPct, launch: st.pins[s].length ? { mode: "times", times: st.pins[s] } : { mode: "never" } };
     };
     return { season: gpSeason, atk: side("atk"), def: side("def") };

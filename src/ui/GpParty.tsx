@@ -56,8 +56,9 @@ function PlanSelect(props: { value: GpPlan | null | undefined; onChange: (v: GpP
       <span>{SIDE_WORD[props.side]} GP special</span>
       <select className="gp-plan" value={v === null ? "" : String(v)} onChange={(e) => props.onChange(e.target.value === "" ? null : e.target.value === "never" || e.target.value === "best" ? e.target.value : Number(e.target.value))}
         aria-label={`${SIDE_WORD[props.side]} GP special in match ${props.match + 1}`}
-        title={`When ${props.side === "atk" ? "your" : "their"} GP special goes off in match ${props.match + 1} when you Run the GP. Not launched: it's saved for the next match (charge carries over, at most 100%).${props.side === "def" ? ' "The time worst for you": Run the GP first tries every time for them and uses the one you win least against.' : ""}`}>
-        <option value="">as soon as it's full</option>
+        title={`When ${props.side === "atk" ? "your" : "their"} GP special goes off in match ${props.match + 1} when you Run the GP. Not launched: it's saved for the next match (charge carries over, at most 100%).${props.side === "def" ? ' "Like the game\'s opponent": once full, at once in match 3 or when they are behind in matches won; otherwise each KO has a chance to set it off (level: 20% when your unit falls, 30% when theirs does; ahead: 40% when theirs does). "The time worst for you": Run the GP first tries every time for them and uses the one you win least against.' : ""}`}>
+        <option value="">{props.side === "def" ? "like the game's opponent" : "as soon as it's full"}</option>
+        {props.side === "def" && <option value="0">as soon as it's full</option>}
         {props.side === "def" && <option value="best">the time worst for you{v === "best" && props.found !== undefined ? ` (${launchShort(props.found ?? 0)})` : ""}</option>}
         {times.map((t) => <option key={t} value={t}>once full, from {t} s on</option>)}
         <option value="never">never: save it for the next match</option>

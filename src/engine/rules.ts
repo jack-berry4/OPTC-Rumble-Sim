@@ -9,7 +9,7 @@ export interface GlobalRule {
   side: "both" | "atk" | "def";
   /**
    * Which units: everyone, or by color ("QCK"), class ("Driven"), Rumble style ("ATK") or crew tag. Crew tags can list
-   * more tags in `also`: a unit with any of them counts.
+   * more tags in `also`, and classes more classes: a unit with any of them counts, once.
    */
   target: { by: "all" | "color" | "class" | "style" | "tag"; value: string; also?: string[] };
   /**
@@ -79,7 +79,7 @@ export function ruleMatches(rule: GlobalRule, rec: UnitRecord, side: "atk" | "de
   switch (rule.target.by) {
     case "all": return true;
     case "color": return rec.color === `[${v}]`;
-    case "class": return (rec.classes as string[]).includes(v);
+    case "class": return (rec.classes as string[]).some((c) => c === v || !!rule.target.also?.includes(c));
     case "style": return rec.style === v;
     case "tag": {
       const want = [v, ...(rule.target.also ?? [])].map((x) => x.toLowerCase()).filter(Boolean);
@@ -96,7 +96,7 @@ export function describeRule(r: GlobalRule): string {
   if (r.effect.kind === "game") return GAME_RULES[r.effect.id]?.text ?? "Game rule";
   const tags = [r.target.value, ...(r.target.also ?? [])].filter(Boolean).map((t) => `[${t}]`).join(" / ");
   const who = r.target.by === "all" ? "All units" : r.target.by === "tag" ? `${tags || "?"} units`
-    : `${r.target.value || "?"} ${r.target.by === "color" ? "units" : r.target.by === "class" ? "class" : "style"}`;
+    : `${[r.target.value || "?", ...(r.target.also ?? [])].join(" / ")} ${r.target.by === "color" ? "units" : r.target.by === "class" ? "class" : "style"}`;
   const pct = (p: number) => `${p >= 0 ? "+" : ""}${p}%`;
   const both = (p: number) => `deal ${Math.abs(p)}% ${p >= 0 ? "more" : "less"} damage and take ${Math.abs(p)}% ${p >= 0 ? "less" : "more"} damage`;
   const what = r.effect.kind === "buff" ? `${r.effect.attr} ${r.effect.level >= 0 ? "up" : "down"} lv ${Math.abs(r.effect.level)}`

@@ -1,3 +1,4 @@
+import type { Condition } from "../data/schema";
 import type { BattleEvent, CutIn, Frame, GameMode, Side, UnitSummary } from "../engine/types";
 import type { AssaultOutcome } from "../engine/assault";
 import type { GpOptions } from "../engine/gp";
@@ -45,6 +46,10 @@ export interface GpSideResult {
   /** Burst requirement (after the boost) and uses at the start. */
   need: number;
   uses: number;
+  /** What fills the gauge (a leader's LLB version can have its own). */
+  cond?: Condition;
+  /** "After N s of battle": the gauge is the battle clock (nothing carries over). */
+  byClock?: boolean;
   /** Battle times the burst was launched, and whether the gauge was full each time. */
   launches: { t: number; full: boolean }[];
   /** Battle times the gauge filled up (each use). */

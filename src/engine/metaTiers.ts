@@ -36,6 +36,12 @@ import { synergy } from "./synergy";
 import { boxValue } from "./boxValue";
 
 export type Tier = "S" | "A" | "B" | "C" | "D";
+/**
+ * The runs behind the tiers and the New Unit Breakdown were played before a change of the battle rules (docs/SIM_CHANGES.md
+ * R-T, 2026-12-31): both pages say so. False again once runs on the current rules are exported (docs/RUNS_2026-12-31.md).
+ */
+export const FROM_OLDER_RULES: boolean = true;
+
 export const TIERS: Tier[] = ["S", "A", "B", "C", "D"];
 /** The share of the winning mix for tier S and tier A. */
 export const MIX_S = 0.4, MIX_A = 0.1;

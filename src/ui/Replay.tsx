@@ -440,7 +440,7 @@ export function Replay(props: {
       }),
     };
   }, [frames, t, activeHold, hold, info, pauseOn, holds]);
-  const shown = useMemo(() => spreadStacked(frame), [frame]);
+  const shown = useMemo(() => spreadStacked(activeHold?.kind === "enter" ? frame : insideArt(frame)), [frame, activeHold]);
   /** Units drawn as animated sprites: sprite mode on and a baked animation for the unit (the rest keep their card). */
   const spriteUids = useMemo(() => {
     const out = new Set<string>();
@@ -1012,6 +1012,16 @@ export function Replay(props: {
  * Display only: units standing on (almost) the same spot are fanned out a little so each
  * one stays visible. The simulation positions are unchanged.
  */
+/**
+ * The game's field is wider than the drawn one: the few units resting past its edge (about 1% of the time) are shown at
+ * the edge. Drawing only; the battle uses their real place.
+ */
+function insideArt(frame: Frame | undefined): Frame | undefined {
+  const x0 = FIELD_ART.x + THUMB / 2, x1 = FIELD_ART.x + FIELD_ART.w - THUMB / 2;
+  if (!frame?.units.some((u) => u.state !== "bench" && (u.x < x0 || u.x > x1))) return frame;
+  return { ...frame, units: frame.units.map((u) => (u.state === "bench" ? u : { ...u, x: Math.min(x1, Math.max(x0, u.x)) })) };
+}
+
 function spreadStacked(frame: Frame | undefined): Frame | undefined {
   if (!frame) return frame;
   const seen = new Map<string, number>();

@@ -4,6 +4,21 @@
      reaches the public site in larger releases: rename it to "Version X.Y.Z (YYYY-MM-DD)" and bump package.json.
      Data-only updates need no entry. -->
 
+## Version 1.1.4 (2026-12-31)
+
+- **Ranges, targets and positions work as in the game:** who a special or a boss's range attack hits, which enemy a unit
+  goes for, where it stands, and how far knock-backs go.
+- **Battle rules rechecked against the game's own battle code and recordings of real battles:** hit chances, timings,
+  Paralysis, Confusion, Provoke, Shields, healing, KOs, bench HP and more. 14 recorded battles now play out hit for hit as
+  they did in the game. Results change for most teams.
+- **"When dealing damage" abilities also go off on special damage**, as in the game.
+- **Assault Rumble scores:** switch the results between the full score and the damage alone.
+- **Unit data checked against the game:** some abilities, resistances, tags, and the stats of Limit Break and Level
+  Limit Break units.
+- **Grand Party:** the opponent's GP special goes off the way the game's own opponent launches it, and "after N s of
+  battle" specials work as in the game.
+- **Special charge times** on units with a Rumble key now show the shorter time.
+
 ## Version 1.1.3 (2026-12-30)
 
 - **Supporters** (Ronja, Biblo, the 12th Anniversary Dragon and Garling ...) can't be on Rumble teams, so they're gone

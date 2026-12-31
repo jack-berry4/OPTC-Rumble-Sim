@@ -13,6 +13,7 @@ import { Typed } from "./Typed";
 import { UnitThumb } from "./UnitThumb";
 import "./tierList.css";
 import "./newUnits.css";
+import { FROM_OLDER_RULES } from "../engine/metaTiers";
 
 /** Whether there's anything to show (the button only appears then). */
 export const hasNewUnits = (db: UnitDb) => NEW_UNITS.some((w) => db.byId.has(w.id));
@@ -37,7 +38,7 @@ export function NewUnits(props: { db: UnitDb; onClose: () => void }) {
       <p className="muted small nu-intro">
         <b>{NEW_UNITS_TITLE}.</b> {NEW_UNITS_SOURCE} They're on the site as previews (marked PREVIEW in the unit search)
         until OPTC-DB adds their Rumble data, with each kit read from OPTC-DB's text. Not part of the Tier List: these notes come from
-        simulated battles of each unit at full build on many sample accounts and against today's strongest teams.
+        simulated battles of each unit at full build on many sample accounts and against today's strongest teams.{FROM_OLDER_RULES && " They were made before the latest battle rule update, so some may change."}
       </p>
       {shown.length === 0 && <p className="muted">No announced units right now.</p>}
       {shown.map((w) => <Card key={w.id} db={props.db} w={w} ready={ready} />)}

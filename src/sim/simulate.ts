@@ -41,22 +41,27 @@ export function gpScoreOf(t: GpScoreTable, r: SimResult): number {
 }
 
 
-/** Assault Rumble score over a run: mergeable sums, extremes and the best / worst seeds. */
-export interface ScoreStats {
-  n: number;
+/** One number per battle over a run (the score, or the damage alone): mergeable sums, extremes, best / worst seeds. */
+export interface ValueStats {
   sum: number;
   sumSq: number;
   min: number;
   max: number;
+  /** Highest / lowest values with their seeds (SEED_TOP each). */
+  best: { seed: number; value: number }[];
+  worst: { seed: number; value: number }[];
+  /** The values themselves (up to SCORE_SAMPLE_MAX), for the histogram. */
+  sample: number[];
+}
+
+/** Assault Rumble score over a run: the full score's figures, and the same ones for the damage alone. */
+export interface ScoreStats extends ValueStats {
+  n: number;
   /** Battles where every boss was at 0 HP at the end. */
   defeated: number;
-  damageSum: number;
   lifeSum: number;
-  /** Highest / lowest scores with their seeds (SEED_TOP each). */
-  best: { seed: number; score: number }[];
-  worst: { seed: number; score: number }[];
-  /** The scores themselves (up to SCORE_SAMPLE_MAX), for the histogram. */
-  sample: number[];
+  /** The damage score alone (AssaultOutcome.damage): no life score, no multipliers (the panel's "Damage only"). */
+  damage: ValueStats;
   /**
    * Per sampled battle (same order as `sample`): which of your bench places came in, bits 0-2 for the 1st-3rd sub
    * (the team generator: does a bench unit rumble in during the high-scoring runs, or only add life?).
@@ -67,24 +72,35 @@ export const SEED_TOP = 50;
 export const SCORE_SAMPLE_MAX = 20_000;
 
 function addScore(st: ScoreStats | undefined, seed: number, score: number, damage: number, life: number, defeated: boolean, bench: number): ScoreStats {
-  const x = st ?? { n: 0, sum: 0, sumSq: 0, min: Infinity, max: -Infinity, defeated: 0, damageSum: 0, lifeSum: 0, best: [], worst: [], sample: [], bench: [] };
-  x.n++; x.sum += score; x.sumSq += score * score; x.min = Math.min(x.min, score); x.max = Math.max(x.max, score);
+  const x = st ?? { ...noValues(), n: 0, defeated: 0, lifeSum: 0, damage: noValues(), bench: [] };
+  x.n++;
   if (defeated) x.defeated++;
-  x.damageSum += damage; x.lifeSum += life;
-  x.best = topSeeds([...x.best, { seed, score }], -1);
-  x.worst = topSeeds([...x.worst, { seed, score }], 1);
-  if (x.sample.length < SCORE_SAMPLE_MAX) { x.sample.push(score); (x.bench ??= []).push(bench); }
+  x.lifeSum += life;
+  if (x.sample.length < SCORE_SAMPLE_MAX) (x.bench ??= []).push(bench);
+  addValue(x, seed, score);
+  addValue(x.damage, seed, damage);
   return x;
 }
-const topSeeds = (list: { seed: number; score: number }[], dir: 1 | -1) => list.sort((a, b) => dir * (a.score - b.score) || a.seed - b.seed).slice(0, SEED_TOP);
+const noValues = (): ValueStats => ({ sum: 0, sumSq: 0, min: Infinity, max: -Infinity, best: [], worst: [], sample: [] });
+function addValue(x: ValueStats, seed: number, value: number): void {
+  x.sum += value; x.sumSq += value * value; x.min = Math.min(x.min, value); x.max = Math.max(x.max, value);
+  x.best = topSeeds([...x.best, { seed, value }], -1);
+  x.worst = topSeeds([...x.worst, { seed, value }], 1);
+  if (x.sample.length < SCORE_SAMPLE_MAX) x.sample.push(value);
+}
+const topSeeds = (list: { seed: number; value: number }[], dir: 1 | -1) => list.sort((a, b) => dir * (a.value - b.value) || a.seed - b.seed).slice(0, SEED_TOP);
+const mergeValues = (a: ValueStats, b: ValueStats): ValueStats => ({
+  sum: a.sum + b.sum, sumSq: a.sumSq + b.sumSq, min: Math.min(a.min, b.min), max: Math.max(a.max, b.max),
+  best: topSeeds([...a.best, ...b.best], -1), worst: topSeeds([...a.worst, ...b.worst], 1),
+  sample: [...a.sample, ...b.sample].slice(0, SCORE_SAMPLE_MAX),
+});
 
 export function mergeScores(a: ScoreStats | undefined, b: ScoreStats | undefined): ScoreStats | undefined {
   if (!a || !b) return a ?? b;
   return {
-    n: a.n + b.n, sum: a.sum + b.sum, sumSq: a.sumSq + b.sumSq, min: Math.min(a.min, b.min), max: Math.max(a.max, b.max),
-    defeated: a.defeated + b.defeated, damageSum: a.damageSum + b.damageSum, lifeSum: a.lifeSum + b.lifeSum,
-    best: topSeeds([...a.best, ...b.best], -1), worst: topSeeds([...a.worst, ...b.worst], 1),
-    sample: a.sample.length + b.sample.length <= SCORE_SAMPLE_MAX ? [...a.sample, ...b.sample] : [...a.sample, ...b.sample].slice(0, SCORE_SAMPLE_MAX),
+    ...mergeValues(a, b),
+    n: a.n + b.n, defeated: a.defeated + b.defeated, lifeSum: a.lifeSum + b.lifeSum,
+    damage: mergeValues(a.damage, b.damage),
     ...(a.bench && b.bench ? { bench: [...a.bench, ...b.bench].slice(0, SCORE_SAMPLE_MAX) } : {}),
   };
 }

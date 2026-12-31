@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { cellPos, inField, type Cell, type Vec } from "../engine/grid";
+import type { Vec } from "../engine/grid";
+import { cellPos, COLS, ROWS, START_CELLS, type Cell } from "../sim/field";
 import type { Side } from "../engine/types";
 import { fetchJson } from "../data/fetchData";
 import { distinctPoses, poseAt, spriteAt, type Layer, type Layout, type Placed } from "./fieldAnim";
@@ -16,18 +17,12 @@ import { distinctPoses, poseAt, spriteAt, type Layer, type Layout, type Placed }
  *
  * Without them the field stays plain.
  *
- * Coordinates are game pixels at battle start (the grid's frame, see engine/grid.ts). Tile positions are where a
+ * Coordinates are game pixels at battle start (see sim/field.ts). Tile positions are where a
  * unit's HP bar sits; its feet are GROUND_DY lower.
  */
 
 /** Feet below the HP bar at battle-start zoom (MEASURED, run 1: 140 for Buggy's crew, 181 for the taller Pacifistas). */
 export const GROUND_DY = 145;
-
-/** Start tiles (i, j) by slot 1-5, docs/SIMULATOR_HANDOFF.md section 3. */
-const START: Record<Side, Cell[]> = {
-  atk: [{ i: 1, j: -1 }, { i: 2, j: -1 }, { i: 3, j: -1 }, { i: 2, j: 0 }, { i: 0, j: 0 }],
-  def: [{ i: 3, j: -1 }, { i: 2, j: -1 }, { i: 1, j: -1 }, { i: 0, j: 0 }, { i: 2, j: 0 }],
-};
 
 const ART = "game-art/";
 /** The game's battle maps: Pirate Rumble's market plaza (also used for Grand Party) and Assault Rumble's lava field. */
@@ -43,14 +38,15 @@ function loadLayout(map: FieldMap): Promise<Layout | null> {
   return p;
 }
 
+/** The field's tiles that are on the drawn field, each half with its team's marker. */
 function tiles(side: Side): { c: Cell; p: Vec; slot: number }[] {
   const out: { c: Cell; p: Vec; slot: number }[] = [];
-  for (let i = -12; i <= 16; i++) {
-    for (let j = -10; j <= 10; j++) {
-      const p = cellPos(side, { i, j });
-      if (!inField(p)) continue;
-      const slot = START[side].findIndex((s) => s.i === i && s.j === j) + 1;
-      out.push({ c: { i, j }, p: { x: p.x, y: p.y + GROUND_DY }, slot });
+  for (let i = 1; i <= COLS; i++) {
+    if ((i <= COLS / 2) !== (side === "atk")) continue;
+    for (let j = 1; j <= ROWS; j++) {
+      const p = cellPos({ i, j });
+      if (p.x < 20 || p.x > 1060) continue;
+      out.push({ c: { i, j }, p: { x: p.x, y: p.y + GROUND_DY }, slot: START_CELLS[side].findIndex((s) => s.i === i && s.j === j) + 1 });
     }
   }
   return out;

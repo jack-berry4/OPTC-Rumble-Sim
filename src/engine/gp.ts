@@ -12,6 +12,7 @@
 import type { Condition, Effect, UnitRecord } from "../data/schema";
 import { stageRules } from "./gameRules";
 import type { GlobalRule } from "./rules";
+import { kitFor } from "./stats";
 import type { GpAt, GpLeaderConfig, Side } from "./types";
 import { fetchJson } from "../data/fetchData";
 
@@ -26,7 +27,16 @@ export type GpLaunch =
   | { mode: "times"; times: number[] }
   /** once full and not before `at` seconds (each use; the special timing search, user 2026-12-01) */
   | { mode: "after"; at: number }
+  /**
+   * As the game's own opponent does it [C game code 2026-12-31]. Once full it launches at once in match 3 or when it is
+   * behind in matches won; else it decides at each KO: level in matches, a KO of the other team's unit launches with
+   * `rates[0]` %, one of its own with `rates[1]` %; ahead, a KO of its own with `rates[2]` %. `no`: the match (0-2);
+   * `ahead`: its matches won less the other team's.
+   */
+  | { mode: "game"; no?: number; ahead?: number; rates?: [number, number, number] }
   | { mode: "never" };
+/** The game's launch rates in every season so far (opponentBurstRates). */
+export const GAME_LAUNCH_RATES: [number, number, number] = [20, 30, 40];
 
 /** One side's Grand Party state at the start of the battle (what earlier battles left behind) and its launch plan. */
 export interface GpSideOptions {
@@ -81,6 +91,8 @@ export interface GpSeasonRules {
   /** For both teams (the last-30-s rule, older seasons' plain stat rules). */
   rules: GlobalRule[];
   parts: GpBoostPart[];
+  /** How often the game's opponent launches at a KO, in % (GpLaunch "game"). */
+  launchRates?: [number, number, number];
   /** Parts of the game data this can't use. */
   notes: string[];
 }
@@ -173,7 +185,9 @@ export function gpSeasonRules(file: GpSeasonsFile, s: GpSeason): GpSeasonRules {
     notes.push(...r.notes);
     out.push({ when: p.when, reqCutPct: p.reqCutPct, extraUses: p.extraUses, rules: r.rules.map((x) => ({ ...x, source: `gp:${s.id}` })) });
   }
-  return { id: s.id, start: s.start, end: s.end, text: s.text, rules: a.rules.map((x) => ({ ...x, source: `gp:${s.id}` })), parts: out, notes };
+  const rates = s.opponentBurstRates as { A?: number; B?: number; C?: number } | null | undefined;
+  const launchRates = GAME_LAUNCH_RATES.map((d, i) => [rates?.A, rates?.B, rates?.C][i] ?? d) as [number, number, number];
+  return { id: s.id, start: s.start, end: s.end, text: s.text, rules: a.rules.map((x) => ({ ...x, source: `gp:${s.id}` })), parts: out, launchRates, notes };
 }
 
 const lc = (s: string | undefined) => (s ?? "").toLowerCase();
@@ -258,22 +272,28 @@ export function boostedLeadersText(season: GpSeasonRules | undefined): string {
 
 /** The leader's GP ability effects at its level (default 5). */
 export function gpAbility(rec: UnitRecord, leader: GpLeaderConfig): Effect[] {
-  const list = rec.kit.gpAbilities ?? [];
+  const list = kitFor(rec, leader.member).gpAbilities ?? [];
   return list[Math.min(list.length, Math.max(1, leader.abilityLevel ?? 5)) - 1] ?? [];
 }
 /** The leader's GP burst at its level (default 5). */
 export function gpBurst(rec: UnitRecord, leader: GpLeaderConfig): { uses: number; effects: Effect[] } | undefined {
-  const list = rec.kit.gpSpecials ?? [];
+  const list = kitFor(rec, leader.member).gpSpecials ?? [];
   return list[Math.min(list.length, Math.max(1, leader.burstLevel ?? 5)) - 1];
 }
-export function gpCondition(rec: UnitRecord): Condition | undefined {
-  return rec.kit.gpConditions?.[0];
+export function gpCondition(rec: UnitRecord, leader?: GpLeaderConfig): Condition | undefined {
+  return (leader ? kitFor(rec, leader.member) : rec.kit).gpConditions?.[0];
 }
 
-/** What the burst gauge needs: the condition's count, less the season's cut (in %, rounded up). */
+/**
+ * "After N s of battle": the game reads the battle clock itself, so the season's cut doesn't shorten it, a launch
+ * doesn't empty it (from N s on, every use left is ready) and nothing carries over [C game code 2026-12-31].
+ */
+export const byClock = (c: Condition | undefined) => lc(c?.type) === "time";
+
+/** What the burst gauge needs: the condition's count, less the season's cut (in %, rounded up; not for a time). */
 export function burstNeed(c: Condition | undefined, reqCutPct = 0): number {
   const n = c?.count ?? 0;
-  if (!reqCutPct) return n;
+  if (!reqCutPct || byClock(c)) return n;
   return Math.max(1, Math.ceil(n * (1 - reqCutPct / 100) - 1e-9));
 }
 export function burstUses(rec: UnitRecord, leader: GpLeaderConfig, extraUses = 0): number {

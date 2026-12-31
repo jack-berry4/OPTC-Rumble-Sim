@@ -4,7 +4,9 @@
  * goes through `runBattle`: single battles on the page, and win-rate runs, the team generator, Assault and Grand Party
  * in the workers (each request says which engine). The classic engine loads only when it is picked.
  */
+import type { GpSideOptions } from "../engine/gp";
 import { simulateBattle } from "./battle";
+import type { SimOptions } from "./types";
 
 export type EngineId = "current" | "classic";
 export const ENGINES: readonly EngineId[] = ["current", "classic"];
@@ -25,4 +27,11 @@ export function setEngine(e: EngineId | undefined): void {
 export const engineInUse = (): EngineId => engine;
 
 /** One battle on the engine in use. */
-export const runBattle: Sim = (...args) => (engine === "classic" && classic ? classic(...args) : simulateBattle(...args));
+export const runBattle: Sim = (...args) => (engine === "classic" && classic ? classic(args[0], args[1], args[2], forClassic(args[3])) : simulateBattle(...args));
+
+/** The classic engine doesn't know the game opponent's way to launch its GP special: there it goes off once full. */
+function forClassic(o: SimOptions): SimOptions {
+  if (!o.gp) return o;
+  const side = (s: GpSideOptions | undefined): GpSideOptions | undefined => (s?.launch?.mode === "game" ? { ...s, launch: { mode: "ready" } } : s);
+  return { ...o, gp: { ...o.gp, atk: side(o.gp.atk), def: side(o.gp.def) } };
+}

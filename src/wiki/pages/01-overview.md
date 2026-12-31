@@ -59,8 +59,7 @@ in seconds as the game writes them; 1 s is {{t:40}}.
 
 Most of a battle follows from the teams. These parts are rolled:
 
-- the dice of each regular hit (guard, miss, critical hit, knock-back);
-- where a unit walks back to after attacking;
+- the dice of each regular hit (miss, guard, critical hit, knock-back) and of Paralysis;
 - chances inside specials and abilities ("70% chance of Confusion", "2 random enemies");
 - the animation lengths of units whose attack hasn't been measured or read from the game (drawn once per battle).
 

@@ -126,7 +126,9 @@ export function stageRules(file: RumbleRulesFile, st: GameStage): { rules: Globa
     if (!t) return [{ by: "all", value: "" }];
     const out: GlobalRule["target"][] = [];
     for (const c of (t.trademarks as number[] | undefined) ?? []) out.push({ by: "color", value: COLOR_IDS[c] ?? String(c) });
-    for (const c of (t.character_types as number[] | undefined) ?? []) out.push({ by: "class", value: CLASS_IDS[c] ?? String(c) });
+    // one rule for all its classes: a unit with two of them gets it once (one effect in the game; audit 2026-12-31)
+    const classes = ((t.character_types as number[] | undefined) ?? []).map((c) => CLASS_IDS[c] ?? String(c));
+    if (classes.length) out.push({ by: "class", value: classes[0]!, ...(classes.length > 1 ? { also: classes.slice(1) } : {}) });
     const tags = ((t.character_tags as number[] | undefined) ?? []).map((x) => file.tags[String(x)]).filter((x): x is string => !!x);
     if (tags.length) out.push({ by: "tag", value: tags[0]!, ...(tags.length > 1 ? { also: tags.slice(1) } : {}) });
     return out.length ? out : [{ by: "all", value: "" }];

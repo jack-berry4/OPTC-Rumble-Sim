@@ -17,7 +17,7 @@ import { readCanvas, readImages, readVideo, SCREEN_NAMES, type ReadShot, type Re
 import { GP_KINDS, SURE, theirs, type ScreenKind } from "../import/screens";
 import { FEATURES } from "../features";
 import {
-  accountMaxCc, canLimitBreak, hasLbExpansion, keyAllowedAt, lbMaxNodes, maxLevelFor, rumbleDefSpd, rumbleStats, statUp, withDefaults,
+  accountMaxCc, canLimitBreak, hasLbExpansion, keyAllowedAt, lbMaxNodes, maxLevelFor, battleStats, statUp, withDefaults,
   POTENTIAL_MAX_LEVEL, SOCKET_MAX_LEVEL, type Cc, type PresetDef,
 } from "../engine/stats";
 import type { UnitRecord } from "../data/schema";
@@ -1189,7 +1189,7 @@ function BuildCheck(props: {
     return <div key={g} className="check-part"><div className="check-part-body">{body}</div>{badge(g)}</div>;
   };
 
-  const stats = { ...rumbleStats(unit, member, props.maxCc), ...rumbleDefSpd(unit, member) };
+  const stats = battleStats(unit, member, props.maxCc);
   const exactOn = !!member.exact;
   const others = props.facts.filter((f) => !(FACT_GROUPS[f.what] ?? []).length);
   return (
