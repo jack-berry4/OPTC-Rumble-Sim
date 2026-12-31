@@ -1,5 +1,6 @@
 {
-  "builtAt": "2026-12-30T03:31:14.519Z",
+  "builtAt": "2026-12-31T03:31:10.745Z",
+  "build": 2,
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
     "sha": "1b84f3d7873000754a87d3e6ee0834a4bb09f0c3",
@@ -21,7 +22,7 @@
     "sakuraDb": {
       "path": "../decomp/master_db_tool/sakura.db",
       "size": 158359552,
-      "mtime": "2026-12-30T03:30:57.518Z",
+      "mtime": "2026-12-31T03:30:54.986Z",
       "sha256": "cfc1e635de83a116e92a90dc6559499c517b37e741abec6916bc242379ed7cd8"
     },
     "dataTimestamp": "2026-12-23T11:10:16.000Z",
@@ -43,8 +44,8 @@
     "capture-2026-11-14": "battle capture rumble.json (user_pirates_arena_battle_id 385318673, started 2026-11-14T02:16:12.000Z)"
   },
   "counts": {
-    "units": 4690,
-    "withGame": 4665,
+    "units": 4695,
+    "withGame": 4670,
     "withKnown": 16,
     "withAttack": 4173
   }
