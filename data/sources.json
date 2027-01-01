@@ -1,17 +1,17 @@
 {
-  "builtAt": "2026-12-31T15:30:51.276Z",
+  "builtAt": "2027-01-01T15:30:54.403Z",
   "build": 3,
   "optcdb": {
     "repo": "2Shankz/optc-db.github.io",
-    "sha": "4c4dba55a398268c189bc14b9edf1f68e85c73de",
-    "date": "2026-12-31T06:43:27Z",
-    "message": "New Year Batch PVP Filters",
+    "sha": "b4885ec02a13bfea13339153735f92a792a1f8ff",
+    "date": "2027-01-01T11:41:09Z",
+    "message": "4661 Typo",
     "files": {
       "rumble.json": "6a98ab7f6e8b2d51abc43b53273863501416a20e7986a8f582a3526633ededac",
       "units.js": "ed286bb84e80ab589af869cece7eeb3cee170af20f94655dd579728580f1370b",
       "families.js": "a69415af43abea8c7cc2e4fc073ee761390b6bffff97e44874cda28b0168f1e8",
       "tags.js": "dbf5a1aec1972d4368d72dcb6377eb8e4ab49d9af9c8fd00043cb2245b0bb61f",
-      "details.js": "0d40fd1379aad92c98bbd5f9d257961028af4628924deeaf0eb5acbc107214f5",
+      "details.js": "4a72e94befc403f3255324bd14c8d5ae335a9e335f2d392987f6e842dcaaf6d6",
       "flags.js": "960e14d33b6ce58a46cb7fa57f3b11244c4c23c29b699bc451ca1b2b26fd7011",
       "cooldowns.js": "12c13bccfdb1cf7ea625d9c784e9340ae68769f48f5a8c1059d31e63042fba34",
       "aliases.js": "e387f052964747f1c4ba2bcd1535be9b6aa3aa505f5519b2ea95d48056371b87",
@@ -22,7 +22,7 @@
     "sakuraDb": {
       "path": "../decomp/master_db_tool/sakura.db",
       "size": 158359552,
-      "mtime": "2026-12-31T03:30:54.986Z",
+      "mtime": "2027-01-01T03:30:56.026Z",
       "sha256": "cfc1e635de83a116e92a90dc6559499c517b37e741abec6916bc242379ed7cd8"
     },
     "dataTimestamp": "2026-12-23T11:10:16.000Z",
